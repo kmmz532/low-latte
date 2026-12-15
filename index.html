@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.8.1/github-markdown-light.min.css" data-export data-dark="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.8.1/github-markdown-dark.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github.min.css" data-export data-dark="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github-dark.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" data-export>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.21/theme/material-darker.min.css">
   <style>
     .workspace > .tab-pane { min-width: 0; }
     .CodeMirror, .editor-toolbar { border: 0; border-radius: 0; }
@@ -26,6 +27,8 @@
     .markdown-body { overflow-wrap: anywhere; min-width: 0; min-height: 24rem; }
     .markdown-body table, .katex-display { max-width: 100%; overflow-x: auto; }
     .markdown-body img { max-width: 100%; }
+    [data-bs-theme="dark"] .CodeMirror-selected { background: var(--bs-secondary-bg); }
+    [data-bs-theme="dark"] .CodeMirror .CodeMirror-placeholder { color: var(--bs-secondary-color); }
     emoji-picker { width: 100%; max-width: 100%; }
     @media (min-width: 992px) {
       .workspace > .tab-pane { display: block; }
@@ -106,6 +109,6 @@
   <script src="https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js"></script>
-  <script src="./app.js?v=4"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>
