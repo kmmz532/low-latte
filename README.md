@@ -25,3 +25,7 @@ UTF-8、1 MB以下、50列・10,000行以内。CSVはカンマ、TSVはタブ区
 旧版: [markdown-studio](https://github.com/kmmz532/low-latte/tree/markdown-studio)。旧版の自動保存データには触れない。
 
 補足説明は画面内の「?」から参照できる。
+
+## AI・開発セッションの引き継ぎ
+
+[AGENTS.md](AGENTS.md) / [CLAUDE.md](CLAUDE.md) / [現在の進捗と再開手順](docs/HANDOFF.md) / [技術選定ナレッジ](docs/knowledge/libraries/README.md)
