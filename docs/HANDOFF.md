@@ -33,7 +33,7 @@
 | E05 Data Studio | 初期PC/スマホ2テスト成功（[49672421073](https://github.com/kmmz532/low-latte/actions/runs/49672421073)） |
 | E06 グラフ優先UI | PC/スマホの自動評価成功（[49672879866](https://github.com/kmmz532/low-latte/actions/runs/49672879866)） |
 | E07 ヘルプチップ | Bootstrap Dropdown利用、アプリJS追加なし。後続CIに失敗履歴あり（[49673476834](https://github.com/kmmz532/low-latte/actions/runs/49673476834)、[49673989676](https://github.com/kmmz532/low-latte/actions/runs/49673989676)）。各1成功・1失敗、終了時にbrowserContext.closeエラーも記録。ログを再確認して原因を切り分ける |
-| E08 起動・状態管理 | `d665ddaab69d0aabad9b711e7dcc660b571d4d43` で起動失敗の明示、空白領域縮小、数値列なしの制御、同一ファイル再選択対応。`305aa6ace0db8c2fcbf771578f40ab9af70e1575` で回帰テスト追加。最新確認時のテスト [49674275869](https://github.com/kmmz532/low-latte/actions/runs/49674275869): completed / failure。実機の読み込み停止原因は未確定 |
+| E08 起動・状態管理 | `d665ddaab69d0aabad9b711e7dcc660b571d4d43` で起動失敗の明示、空白領域縮小、数値列なしの制御、同一ファイル再選択対応。`305aa6ace0db8c2fcbf771578f40ab9af70e1575` で回帰テスト追加。最新確認時のテスト [49674275869](https://github.com/kmmz532/low-latte/actions/runs/49674275869): completed / failure（4件中3件成功。Desktop Chrome、起動失敗時の表示、文字列のみCSV・再選択は成功。Pixel 7のみ30秒でタイムアウトし、後処理のbrowserContext.closeエラーも発生。タイムアウトした具体的な操作は未特定）。実機の読み込み停止原因は未確定 |
 | 公開 | [49674274565](https://github.com/kmmz532/low-latte/actions/runs/49674274565) は成功。公開成功はブラウザ動作成功を意味しない |
 | 技術台帳 | 8分野156候補を登録。全候補の最新バージョン・ライセンス・性能は監査していない |
 
