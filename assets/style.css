@@ -1,25 +1,52 @@
 .workspace > .tab-pane { min-width: 0; }
-.CodeMirror, .editor-toolbar { border: 0; border-radius: 0; }
-.CodeMirror { color: var(--bs-body-color); background: var(--bs-body-bg); }
+.btn-icon { min-width: 36px; min-height: 36px; color: var(--bs-body-color); }
+.btn-icon:hover, .btn-icon:focus-visible { background: var(--bs-tertiary-bg); }
+.nav-underline .nav-link { color: var(--bs-secondary-color); padding: .5rem 0; }
+.nav-underline .nav-link.active { color: var(--bs-body-color); border-bottom-color: var(--bs-primary); }
+.editor-shell { min-width: 0; }
+.EasyMDEContainer .CodeMirror, .EasyMDEContainer .editor-toolbar { border: 0; border-radius: 0; }
+.EasyMDEContainer .CodeMirror {
+  color: var(--bs-body-color);
+  background: var(--bs-body-bg);
+  font-size: 1rem;
+  line-height: 1.6;
+  padding: .75rem;
+}
 .CodeMirror-cursor { border-color: var(--bs-body-color); }
 .CodeMirror .cm-header { font-size: 1em; }
-.editor-toolbar { --tool-size: 32px; display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid var(--bs-border-color); overflow-x: auto; }
+.EasyMDEContainer .editor-toolbar {
+  --tool-size: 32px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--bs-border-color);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--bs-secondary-bg) transparent;
+  border-radius: var(--bs-border-radius) var(--bs-border-radius) 0 0;
+}
 .editor-toolbar button { flex: 0 0 var(--tool-size); width: var(--tool-size); margin: 0; color: var(--bs-body-color); }
 .editor-toolbar button.active, .editor-toolbar button:hover { background: var(--bs-tertiary-bg); border-color: var(--bs-border-color); }
 .editor-toolbar i.separator { flex: 0 0 auto; border-color: var(--bs-border-color); }
 .editor-toolbar.fullscreen, .editor-toolbar.fullscreen::before, .editor-toolbar.fullscreen::after { background: var(--bs-body-bg); }
+.editor-statusbar { padding: .375rem .75rem; color: var(--bs-secondary-color); }
 .markdown-body { overflow-wrap: anywhere; min-width: 0; min-height: 24rem; }
 .markdown-body table, .katex-display { max-width: 100%; overflow-x: auto; }
 .markdown-body img { max-width: 100%; }
 [data-bs-theme="dark"] .CodeMirror-selected { background: var(--bs-secondary-bg); }
 [data-bs-theme="dark"] .CodeMirror .CodeMirror-placeholder { color: var(--bs-secondary-color); }
+.cm-s-material-darker span.cm-comment { color: #a8b3bf; }
 emoji-picker { width: 100%; max-width: 100%; }
 @media (min-width: 992px) {
   .workspace > .tab-pane { display: block; }
-  .CodeMirror:not(.CodeMirror-fullscreen), #preview { height: max(24rem, calc(100dvh - 11rem)); overflow: auto; }
+  .CodeMirror:not(.CodeMirror-fullscreen), #preview { height: max(24rem, calc(100dvh - 9rem)); overflow: auto; }
 }
 @media (any-pointer: coarse) {
-  [data-tippy-content] { min-width: 44px; min-height: 44px; }
-  .editor-toolbar { --tool-size: 40px; }
-  .editor-toolbar button { min-height: var(--tool-size); }
+  .btn-icon { min-width: 44px; min-height: 44px; }
+  .editor-toolbar { --tool-size: 36px; }
+  .editor-toolbar button { min-height: 40px; }
+}
+@media (max-width: 991.98px) {
+  .editor-shell .editor-toolbar:not(.fullscreen) { position: sticky; top: 0; z-index: 5; background: var(--bs-body-bg); }
 }

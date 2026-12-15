@@ -2,7 +2,8 @@ const { test, expect, devices } = require('@playwright/test');
 
 for (const profile of ['Desktop Chrome', 'Pixel 7']) {
   test.describe(profile, () => {
-    test.use(devices[profile]);
+    const { defaultBrowserType, ...device } = devices[profile];
+    test.use(device);
     test('initialization, editing, preview and help', async ({ page }) => {
       const errors = [];
       page.on('requestfailed', request => console.error(request.url(), request.failure()?.errorText));
@@ -11,6 +12,10 @@ for (const profile of ['Desktop Chrome', 'Pixel 7']) {
       await page.goto('http://127.0.0.1:8765/', { waitUntil: 'load' });
       await expect(page.locator('.CodeMirror')).toBeVisible({ timeout: 30000 }).catch(async error => { console.error('Initialization:', await page.locator('#load-error').textContent()); throw error; });
       await expect(page.locator('#load-error')).toBeHidden();
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'dark');
+      await page.locator('#theme').click();
+      await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'light');
       await page.locator('.CodeMirror').click();
       await page.keyboard.type('# Smoke test');
       if (profile === 'Pixel 7') await page.locator('#preview-tab').tap();

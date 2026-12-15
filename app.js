@@ -1,4 +1,4 @@
-import { $, initHelp, initTheme, notify } from './assets/ui.js?v=9';
+import { $, initHelp, initTheme } from './assets/ui.js?v=9';
 import { render, renderDocument } from './assets/render.js?v=9';
 import { createEmojiTool } from './assets/emoji.js?v=9';
 import { initFiles } from './assets/files.js?v=9';
