@@ -6,6 +6,7 @@
 
 - [ADR-001: ライブラリ優先・自作コード最小化](001-library-first.md)
 - [ADR-002: フォールバックの原則不採用と例外](002-fallback-policy.md)
+- [ADR-003: プロダクトを固定しない](003-product-flexibility.md)
 
 ## テンプレート
 
