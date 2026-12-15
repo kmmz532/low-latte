@@ -24,3 +24,5 @@ AGENTS.mdとHANDOFFの関連項目、現在のソース・テスト・CIを確�
 AIは開発手段であり、製品に生成AI機能を必ず搭載するという意味ではない。参照研究: [AI時代のソフトウェア開発](../research/ai-development.md)。
 
 関連: [軽量化・コンテキスト管理](efficiency.md)、[文書設計](documentation.md)、[文献探索](literature-search.md)。
+
+詳細なコンテキスト取得・コスト評価・文書言語の選択は [軽量化の手引き](efficiency.md) を参照。個々の利用者の会話文体や合図は共有指示に記載しない。

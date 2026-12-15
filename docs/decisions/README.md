@@ -14,6 +14,8 @@
 
 - [ADR-006: 長期ナレッジの分離と軽量な入口](006-portable-knowledge.md)
 
+- [ADR-006: 再利用可能なナレッジとAI指示の言語](006-portable-knowledge.md)
+
 ## テンプレート
 
 - ID・タイトル・日付

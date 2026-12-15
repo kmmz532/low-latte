@@ -27,7 +27,6 @@ Google Scholar、ACM DL、IEEE Xplore、CiNii Research、J-STAGE、出版社・�
 | R19 | [Do Users Write More Insecure Code with AI Assistants? (2023)](https://doi.org/10.1145/3576915.3623157) | AI支援・安全性 |
 | R20 | [How AI Impacts Skill Formation (2026)](https://arxiv.org/abs/2601.20245) | AI支援・学習 |
 | R21 | [Do Context Files Help Coding Agents? (2026)](https://aclanthology.org/2026.realm-1.5/) | エージェント文脈 |
-
 | R22 | [Lost in the Middle (2024)](https://aclanthology.org/2024.tacl-1.9/) | 長文脈 |
 | R23 | [LLMLingua (2023)](https://arxiv.org/abs/2310.05736) | 文脈圧縮 |
 | R24 | [SWE-agent (2024)](https://arxiv.org/abs/2405.15793) | AI操作環境 |
@@ -42,6 +41,21 @@ Google Scholar、ACM DL、IEEE Xplore、CiNii Research、J-STAGE、出版社・�
 - [軽量化・文書構造研究](efficiency.md)
 - [論文探索手順](../knowledge/literature-search.md)
 - [2026-12-16追加検索記録](searches/2026-12-16-efficiency.md)
+
+| R22 | [Lost in the Middle: How Language Models Use Long Contexts (2024)](https://aclanthology.org/2024.tacl-1.9/) | 長文脈 |
+| R23 | [LLMLingua: Compressing Prompts for Accelerated Inference of Large Language Models (2023)](https://aclanthology.org/2023.emnlp-main.825/) | 圧縮 |
+| R24 | [SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering (2024)](https://arxiv.org/abs/2405.15793) | ツール設計 |
+| R25 | [SWE-Pruner: Self-Adaptive Context Pruning for Coding Agents (2026)](https://arxiv.org/abs/2601.16746) | 文脈削減 |
+| R26 | [How organisation of architecture documentation affects architectural knowledge retrieval (2016)](https://doi.org/10.1016/j.scico.2015.10.014) | 文書構造 |
+| R27 | [JavaScript Dead Code Identification, Elimination, and Empirical Assessment (2023)](https://ieeexplore.ieee.org/abstract/document/10108937) | Web性能 |
+| R28 | [Guidelines for Performing Systematic Literature Reviews in Software Engineering (2007)](https://ebse.webspace.durham.ac.uk/ebse-bibliography/guidelines-for-performing-systematic-literature-reviews-in-software-engineering/) | 文献調査・技術報告 |
+| R29 | [Guidelines for Snowballing in Systematic Literature Studies and a Replication in Software Engineering (2014)](https://doi.org/10.1145/2601248.2601268) | 引用探索 |
+| R30 | [PRISMA-S (2021)](https://doi.org/10.1186/s13643-020-01542-z) | 検索報告 |
+| R31 | [Language Model Tokenizers Introduce Unfairness Between Languages (2023)](https://arxiv.org/abs/2305.15425) | 言語・トークン |
+| R32 | [Do All Languages Cost the Same? (2023)](https://aclanthology.org/2023.emnlp-main.614/) | 多言語APIコスト |
+| R33 | [Large Language Models for Code Generation from Multilingual Prompts: A Curated Benchmark and a Study on Code Quality (2026)](https://arxiv.org/abs/2607.14816) | 多言語コード生成 |
+
+論文探索の手順は [文献検索ナレッジ](../knowledge/literature-search.md) を参照。
 
 ## 調査記録テンプレート
 

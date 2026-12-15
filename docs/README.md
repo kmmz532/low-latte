@@ -50,3 +50,7 @@
 ## 長期的な再利用
 
 [汎用ナレッジ](knowledge/README.md) は他のプロジェクトでも利用する。研究根拠はresearch、固有の判断・実測はdecisions/experiments、現在地はHANDOFFに分ける。詳細は [文書設計](knowledge/documentation.md) を参照。
+
+- [軽量化・文書構造の研究](research/efficiency.md)
+- [汎用の軽量化・コンテキスト運用](knowledge/efficiency.md)
+- [論文探索の方法](knowledge/literature-search.md)
