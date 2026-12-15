@@ -1,7 +1,8 @@
 export const $ = id => document.getElementById(id);
 
 export function initHelp() {
-  tippy('[data-tippy-content]', { placement: 'bottom', touch: true });
+  if (!window.tippy) return;
+  tippy('[data-tippy-content]', { placement: 'bottom', trigger: 'mouseenter focus click', touch: true });
   document.addEventListener('keydown', event => { if (event.key === 'Escape') tippy.hideAll(); });
 }
 
@@ -11,6 +12,7 @@ export function notify(message) {
 }
 
 export function initTheme(cm, picker) {
+  const button = $('theme');
   const preference = matchMedia('(prefers-color-scheme: dark)');
   let theme;
   try { theme = localStorage.getItem('low-latte-theme'); } catch {}
@@ -20,12 +22,13 @@ export function initTheme(cm, picker) {
     const dark = theme ? theme === 'dark' : preference.matches;
     document.documentElement.dataset.bsTheme = dark ? 'dark' : 'light';
     cm.setOption('theme', dark ? 'material-darker' : 'default');
-    $('theme').firstElementChild.className = 'fa ' + (dark ? 'fa-sun-o' : 'fa-moon-o');
+    button.firstElementChild.className = 'fa ' + (dark ? 'fa-sun-o' : 'fa-moon-o');
     styles.forEach(link => { link.href = dark ? link.dataset.dark : link.dataset.light; });
     picker.classList.toggle('dark', dark);
     picker.classList.toggle('light', !dark);
+    button.setAttribute('aria-pressed', String(dark));
   };
-  $('theme').onclick = () => {
+  button.onclick = () => {
     theme = document.documentElement.dataset.bsTheme === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem('low-latte-theme', theme); } catch {}
     applyTheme();

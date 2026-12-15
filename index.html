@@ -14,13 +14,13 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" data-export>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.21/theme/material-darker.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tippy.js@6.3.7/dist/tippy.css">
-  <link rel="stylesheet" href="./assets/style.css">
+  <link rel="stylesheet" href="./assets/style.css?v=7">
 </head>
 <body class="bg-body-tertiary">
   <nav class="navbar bg-body border-bottom">
     <div class="container-fluid px-2 px-lg-4 flex-nowrap gap-1">
       <a class="navbar-brand fw-semibold fs-6 me-auto" href="./"><i class="fa fa-pencil-square-o text-primary me-1" aria-hidden="true"></i>Markdown Studio</a>
-      <button type="button" id="theme" class="btn btn-sm btn-outline-secondary" aria-label="配色を切り替える"><i class="fa fa-moon-o" aria-hidden="true"></i></button>
+      <button type="button" id="theme" aria-pressed="false" class="btn btn-sm btn-outline-secondary" aria-label="配色を切り替える"><i class="fa fa-moon-o" aria-hidden="true"></i></button>
       <button type="button" class="btn btn-sm text-secondary p-1 border-0" data-tippy-content="Markdownを編集し、自動保存やファイル出力ができる。本文はブラウザで処理するが、CDNや外部画像の取得には通信が発生する。" aria-label="ヘルプ"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button>
       <div class="dropdown">
         <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="操作メニュー"><i class="fa fa-ellipsis-v px-1" aria-hidden="true"></i><span class="d-none d-lg-inline"> メニュー</span></button>
@@ -86,6 +86,6 @@
   <script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tippy.js@6.3.7/dist/tippy-bundle.umd.min.js"></script>
-  <script type="module" src="./app.js?v=6"></script>
+  <script type="module" src="./app.js?v=7"></script>
 </body>
 </html>

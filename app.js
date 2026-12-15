@@ -1,4 +1,4 @@
-import { $, initHelp, initTheme } from './assets/ui.js';
+import { $, initHelp, initTheme, notify } from './assets/ui.js';
 import { render, renderDocument } from './assets/render.js';
 import { createEmojiTool } from './assets/emoji.js';
 import { initFiles } from './assets/files.js';
@@ -30,16 +30,21 @@ try {
   let revision = 0;
   const update = async () => {
     const current = ++revision;
-    const content = await renderDocument(editor.value());
-    if (current !== revision) return;
-    const scroll = preview.scrollTop;
-    preview.replaceChildren(...content.childNodes);
-    preview.scrollTop = scroll;
+    try {
+      const content = await renderDocument(editor.value());
+      if (current !== revision) return;
+      const scroll = preview.scrollTop;
+      preview.replaceChildren(...content.childNodes);
+      preview.scrollTop = scroll;
+    } catch (error) {
+      if (current === revision) notify('プレビューを更新できなかった');
+      console.error(error);
+    }
   };
   const refresh = _.debounce(update, 200);
   cm.on('change', () => { ++revision; refresh(); });
   $('edit-tab').addEventListener('shown.bs.tab', () => cm.refresh());
-  $('preview-tab').addEventListener('shown.bs.tab', update);
+  $('preview-tab').addEventListener('shown.bs.tab', () => refresh.flush());
   update();
 } catch (error) {
   $('load-error').classList.remove('d-none');
