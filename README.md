@@ -4,28 +4,29 @@
 
 ## 現在: Data Studio
 
-CSV・TSVをブラウザで読み込み、表検索・並べ替え・ページング、棒・折れ線・散布図・ヒストグラム、平均・合計・最小・最大・件数集計、PNG/SVG出力を提供する。
+CSV・TSVをブラウザで可視化する。棒・折れ線・散布図・ヒストグラム、集計、表の検索・並べ替え・ページング、画像出力に対応する。入力データは送信・永続化しない。利用条件と制約は [製品仕様](docs/product.md) を参照。
 
-UTF-8、1 MB以下、50列・10,000行以内。CSVはカンマ、TSVはタブ区切り。先頭行の列名は空欄・重複不可。Papa Parseによる型変換を利用するため数値風の識別子の先頭ゼロ等は保持されない場合がある。日付型の自動推定は未対応。表の検索はグラフに反映しない。データは永続化・送信しない。CDN接続は必要。
+## 開発
 
-| ライブラリ | 用途 |
-| --- | --- |
-| Bootstrap 5.3.3 | UI・ヘルプチップ（JS bundle / Popper含む） |
-| Font Awesome 4.7.0 | アイコン |
-| Papa Parse 5.5.3 | CSV・TSV解析、型変換 |
-| Grid.js 6.2.0 | 表、検索、ソート、ページング |
-| Vega 6.4.0 | データ変換・描画 |
-| Vega-Lite 6.5.0 | 宣言的なグラフ仕様 |
-| Vega-Embed 7.3.0 | 埋め込み・出力 |
+ビルド不要。ルートで静的HTTPサーバーを起動する。外部CDNへの接続が必要。
 
-ビルド不要。GitHub Pagesはmainを公開する。ローカルでは静的HTTPサーバーを利用する。
+```sh
+python3 -m http.server 8765 --bind 127.0.0.1
+```
 
-[開発原則](docs/principles.md) / [研究資料](docs/README.md) / [素材管理](docs/assets.md)
+ブラウザで http://127.0.0.1:8765/ を開く。別の端末でテストを実行する。
 
-旧版: [markdown-studio](https://github.com/kmmz532/low-latte/tree/markdown-studio)。旧版の自動保存データには触れない。
+```sh
+npm install --no-save --package-lock=false @playwright/test@1.58.2
+npx playwright install chromium
+npx playwright test tests/smoke.spec.cjs --workers=1 --trace retain-on-failure
+node --check app.js
+```
 
-補足説明は画面内の「?」から参照できる。
+Linuxの追加依存・CI条件は [ワークフロー](.github/workflows/smoke.yml) を参照。生成物はコミットしない。通常の公開元は main。
 
-## AI・開発セッションの引き継ぎ
+## 資料
 
-[AGENTS.md](AGENTS.md) / [CLAUDE.md](CLAUDE.md) / [現在の進捗と再開手順](docs/HANDOFF.md) / [技術選定ナレッジ](docs/knowledge/libraries/README.md)
+[文書索引](docs/README.md) · [製品仕様](docs/product.md) · [開発原則](docs/principles.md) · [現在の進捗](docs/HANDOFF.md) · [AI向け指示](AGENTS.md)
+
+旧プロダクトは `markdown-studio` ブランチに保存している。旧版の自動保存データには触れない。

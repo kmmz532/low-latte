@@ -5,6 +5,8 @@
 | 目的 | 参照先 |
 | --- | --- |
 | AI向けの共通指示 | [AGENTS.md](../AGENTS.md) |
+| 現行製品の要件・設計・制約 | [製品仕様](product.md) |
+| 利用・起動・テスト手順 | [README](../README.md) |
 | 現在地・再開方法 | [HANDOFF](HANDOFF.md) |
 | プロジェクトの方針 | [開発原則](principles.md) |
 | 長期的に再利用する方法・技術 | [ナレッジ](knowledge/README.md) |
