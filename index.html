@@ -38,7 +38,7 @@
   </nav>
   <main class="container-fluid px-2 px-lg-4 py-2">
     <input type="file" id="file" accept=".md,.markdown,.txt,text/plain,text/markdown" hidden>
-    <div id="load-error" class="alert alert-danger d-none" role="alert">必要なライブラリを読み込めなかった。ネットワーク接続を確認して再読み込みしてほしい。</div>
+    <div id="load-error" class="alert alert-danger d-none" role="alert">初期化できなかった。</div>
     <div class="nav nav-pills nav-fill d-lg-none mb-2" role="tablist" aria-label="表示切り替え">
       <button class="nav-link active" id="edit-tab" data-bs-toggle="tab" data-bs-target="#edit-pane" type="button" role="tab" aria-controls="edit-pane" aria-selected="true">編集</button>
       <button class="nav-link" id="preview-tab" data-bs-toggle="tab" data-bs-target="#preview-pane" type="button" role="tab" aria-controls="preview-pane" aria-selected="false">プレビュー</button>
@@ -46,7 +46,7 @@
     <div class="row g-2 g-lg-3 tab-content workspace">
       <section class="col-lg-6 tab-pane active" id="edit-pane" role="tabpanel" aria-labelledby="edit-tab">
         <div class="border rounded bg-body overflow-hidden">
-          <textarea id="editor" aria-label="Markdown本文"></textarea>
+          <textarea id="editor" class="form-control border-0" rows="12" aria-label="Markdown本文"></textarea>
         </div>
       </section>
       <section class="col-lg-6 tab-pane" id="preview-pane" role="tabpanel" aria-labelledby="preview-tab">
@@ -86,6 +86,6 @@
   <script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tippy.js@6.3.7/dist/tippy-bundle.umd.min.js"></script>
-  <script type="module" src="./app.js?v=7"></script>
+  <script type="module" src="./app.js?v=8"></script>
 </body>
 </html>

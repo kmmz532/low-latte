@@ -1,21 +1,21 @@
-import { $, notify } from './ui.js';
+import { $, notify } from './ui.js?v=8';
 
 export function createEmojiTool() {
-  const modal = bootstrap.Modal.getOrCreateInstance($('emoji-modal'));
+  const modal = () => bootstrap.Modal.getOrCreateInstance($('emoji-modal'));
   const picker = document.querySelector('emoji-picker');
   let library;
   const load = () => library ||= import('https://cdn.jsdelivr.net/npm/emoji-picker-element@1.29.1/index.js').catch(error => { library = null; throw error; });
   const toolbar = {
     name: 'emoji', className: 'fa fa-smile-o', title: '絵文字',
     action: async () => {
-      try { await load(); modal.show(); }
+      try { await load(); modal().show(); }
       catch { notify('絵文字一覧を読み込めなかった'); }
     }
   };
   function attach(cm) {
     picker.addEventListener('emoji-click', event => {
       if (event.detail.unicode) cm.replaceSelection(event.detail.unicode);
-      modal.hide();
+      modal().hide();
     });
     $('emoji-modal').addEventListener('hidden.bs.modal', () => cm.focus());
     cm.on('inputRead', async (instance, change) => {

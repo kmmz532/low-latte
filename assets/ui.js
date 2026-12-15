@@ -1,14 +1,20 @@
 export const $ = id => document.getElementById(id);
 
 export function initHelp() {
-  if (!window.tippy) return;
-  tippy('[data-tippy-content]', { placement: 'bottom', trigger: 'mouseenter focus click', touch: true });
-  document.addEventListener('keydown', event => { if (event.key === 'Escape') tippy.hideAll(); });
+  if (typeof window.tippy === 'function') {
+    tippy('[data-tippy-content]', { placement: 'bottom', trigger: 'mouseenter focus click', touch: true });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') tippy.hideAll(); });
+  } else if (window.bootstrap?.Tooltip) {
+    document.querySelectorAll('[data-tippy-content]').forEach(button => new bootstrap.Tooltip(button, {
+      title: button.dataset.tippyContent, trigger: 'hover focus click'
+    }));
+  }
 }
 
 export function notify(message) {
   $('status').textContent = message;
-  bootstrap.Toast.getOrCreateInstance($('notice')).show();
+  if (window.bootstrap?.Toast) bootstrap.Toast.getOrCreateInstance($('notice')).show();
+  else console.warn(message);
 }
 
 export function initTheme(cm, picker) {
@@ -24,8 +30,8 @@ export function initTheme(cm, picker) {
     cm.setOption('theme', dark ? 'material-darker' : 'default');
     button.firstElementChild.className = 'fa ' + (dark ? 'fa-sun-o' : 'fa-moon-o');
     styles.forEach(link => { link.href = dark ? link.dataset.dark : link.dataset.light; });
-    picker.classList.toggle('dark', dark);
-    picker.classList.toggle('light', !dark);
+    picker?.classList.toggle('dark', dark);
+    picker?.classList.toggle('light', !dark);
     button.setAttribute('aria-pressed', String(dark));
   };
   button.onclick = () => {
