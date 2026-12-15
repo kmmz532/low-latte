@@ -1,5 +1,8 @@
 .btn-icon { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; }
-#chart { min-height: 270px; min-width: 0; }
+#chart { min-width: 0; }
+#summary:not(:empty) { margin-top: .25rem; }
+#settings .form-select:disabled { color: var(--bs-secondary-color); }
+.gridjs-container { max-width: 100%; }
 #chart.vega-embed { display: block; }
 #chart svg { max-width: 100%; }
 #table { min-width: 0; }

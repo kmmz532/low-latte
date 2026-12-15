@@ -6,6 +6,11 @@ const showError = error => {
 };
 const clearError = () => $('error').classList.add('d-none');
 let dataset, grid, chart, drawing = Promise.resolve(), chartRevision = 0;
+function chartStatus(message, busy = false) {
+  $('chart-status').textContent = message;
+  $('chart').setAttribute('aria-busy', String(busy));
+  $('chart-spinner').classList.toggle('d-none', !busy);
+}
 
 function parseData(text, delimiter) {
   const config = { delimiter, skipEmptyLines: 'greedy' };
@@ -33,6 +38,9 @@ function updateControls() {
   const fields = histogram ? dataset.fields.filter(field => field.type === 'quantitative') : dataset.fields;
   options($('x'), fields);
   if (fields.some(field => field.field === previousX)) $('x').value = previousX;
+  $('mark').disabled = false;
+  $('mark').querySelector('[value="histogram"]').disabled = !dataset.fields.some(field => field.type === 'quantitative');
+  $('x').disabled = !fields.length;
   $('y').disabled = histogram;
   $('aggregate').disabled = histogram || $('y').value === 'count';
 }
@@ -61,18 +69,19 @@ function draw() {
   const revision = ++chartRevision;
   let spec;
   try { spec = chartSpec(); } catch (error) {
-    $('chart-status').textContent = '設定を確認してほしい。';
-    $('chart').setAttribute('aria-busy', 'false');
+    chart?.finalize();
+    chart = undefined;
+    $('chart').replaceChildren();
+    chartStatus('設定を確認してほしい。');
     showError(error);
     return;
   }
   const title = $('mark').selectedOptions[0].text;
-  $('chart-status').textContent = 'グラフを更新中…';
-  $('chart').setAttribute('aria-busy', 'true');
+  chartStatus('グラフを更新中…', true);
   drawing = drawing.then(async () => {
     if (revision !== chartRevision) return;
-    clearError();
     chart?.finalize();
+    chart = undefined;
     $('chart').replaceChildren();
     chart = await vegaEmbed('#chart', spec, {
       renderer: 'svg', actions: { export: true, source: false, compiled: false, editor: false },
@@ -80,12 +89,11 @@ function draw() {
     });
     if (revision !== chartRevision) return;
     $('chart-title').textContent = title;
-    $('chart-status').textContent = spec.encoding.x.title + ' × ' + spec.encoding.y.title;
-    $('chart').setAttribute('aria-busy', 'false');
+    chartStatus(spec.encoding.x.title + ' × ' + spec.encoding.y.title);
   }).catch(error => {
     if (revision !== chartRevision) return;
-    $('chart-status').textContent = 'グラフの更新に失敗した。';
-    $('chart').setAttribute('aria-busy', 'false');
+    $('chart').replaceChildren();
+    chartStatus('グラフの更新に失敗した。');
     showError(error);
   });
   return drawing;
@@ -111,23 +119,37 @@ function load(text, name, delimiter = ',') {
 }
 
 try {
-  if (!window.Papa || !window.gridjs || !window.vegaEmbed) throw new Error('必要なライブラリを読み込めなかった。');
+  const missing = ['bootstrap', 'Papa', 'gridjs', 'vega', 'vegaLite', 'vegaEmbed'].filter(name => !window[name]);
+  if (missing.length) throw new Error('必要なライブラリを読み込めなかった: ' + missing.join(', '));
   $('settings').onsubmit = event => event.preventDefault();
   $('settings').onchange = event => {
+    if (!dataset) return;
+    clearError();
     if (event.target.id === 'mark' || event.target.id === 'y') updateControls();
     draw();
   };
   $('open-file').onclick = () => $('file').click();
-  $('sample').onclick = () => { $('file').value = ''; try { load(sample, 'サンプル'); } catch (error) { showError(error); } };
+  $('sample').onclick = () => { $('file').value = ''; clearError(); try { load(sample, 'サンプル'); } catch (error) { showError(error); } };
   $('file').onchange = async () => {
     const [file] = $('file').files;
     if (!file) return;
+    clearError();
     try {
       if (file.size > 1024 * 1024) throw new Error('1 MB以下のファイルを選択してほしい。');
       const text = await file.text();
       if ($('file').files[0] !== file) return;
       load(text, file.name, /\.tsv$/i.test(file.name) ? '\t' : ',');
-    } catch (error) { showError(error); }
+    } catch (error) {
+      if ($('file').files[0] === file) showError(error);
+    } finally {
+      if ($('file').files[0] === file) $('file').value = '';
+    }
   };
+  $('open-file').disabled = false;
+  $('sample').disabled = false;
   load(sample, 'サンプル');
-} catch (error) { showError(error); }
+} catch (error) {
+  chartStatus('アプリの起動に失敗した。');
+  showError(error);
+  console.error(error);
+}
