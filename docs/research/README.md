@@ -28,6 +28,21 @@ Google Scholar、ACM DL、IEEE Xplore、CiNii Research、J-STAGE、出版社・�
 | R20 | [How AI Impacts Skill Formation (2026)](https://arxiv.org/abs/2601.20245) | AI支援・学習 |
 | R21 | [Do Context Files Help Coding Agents? (2026)](https://aclanthology.org/2026.realm-1.5/) | エージェント文脈 |
 
+| R22 | [Lost in the Middle (2024)](https://aclanthology.org/2024.tacl-1.9/) | 長文脈 |
+| R23 | [LLMLingua (2023)](https://arxiv.org/abs/2310.05736) | 文脈圧縮 |
+| R24 | [SWE-agent (2024)](https://arxiv.org/abs/2405.15793) | AI操作環境 |
+| R25 | [SWE-Pruner (2026)](https://arxiv.org/abs/2601.16746) | 文脈削減 |
+| R26 | [How organisation of architecture documentation affects architectural knowledge retrieval (2016)](https://doi.org/10.1016/j.scico.2015.10.014) | 文書構造 |
+| R27 | [JavaScript Dead Code Identification, Elimination, and Empirical Assessment (2023)](https://ieeexplore.ieee.org/document/10108937) | Web性能 |
+| R28 | [Guidelines for performing Systematic Literature Reviews in Software Engineering (2007)](https://ebse.webspace.durham.ac.uk/ebse-bibliography/guidelines-for-performing-systematic-literature-reviews-in-software-engineering/) | 文献調査・技術報告 |
+| R29 | [Guidelines for snowballing in systematic literature studies (2014)](https://doi.org/10.1145/2601248.2601268) | 引用探索 |
+| R30 | [PRISMA-S (2021)](https://doi.org/10.1186/s13643-020-01542-z) | 検索報告 |
+| R31 | [Context Has a Price (2026)](https://arxiv.org/abs/2611.22238) | 文脈・キャッシュ |
+
+- [軽量化・文書構造研究](efficiency.md)
+- [論文探索手順](../knowledge/literature-search.md)
+- [2026-12-16追加検索記録](searches/2026-12-16-efficiency.md)
+
 ## 調査記録テンプレート
 
 - 書誌・URL・確認日・確認範囲

@@ -12,6 +12,8 @@
 
 - [ADR-005: AI開発に必要な文脈と検証を優先](005-ai-development.md)
 
+- [ADR-006: 長期ナレッジの分離と軽量な入口](006-portable-knowledge.md)
+
 ## テンプレート
 
 - ID・タイトル・日付

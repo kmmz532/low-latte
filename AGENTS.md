@@ -5,7 +5,7 @@
 ## 開始時
 
 - [開発原則](docs/principles.md) と [引き継ぎ](docs/HANDOFF.md) の関連項目を確認し、最新main・対象コード・差分・CIを照合する。古い記録より現行コード・実測を優先。
-- 必要な分野の [ライブラリ台帳](docs/knowledge/libraries/README.md)、[研究・ADR・実験索引](docs/README.md)、[AI開発手順](docs/knowledge/ai-development.md) を必要時に参照する。全資料の一括読込は不要。
+- 必要な分野の [ライブラリ台帳](docs/knowledge/libraries/README.md)、[研究・ADR・実験索引](docs/README.md)、[AI開発手順](docs/knowledge/ai-development.md) を必要時に参照する。全資料の一括読込は不要。[軽量化・取得範囲](docs/knowledge/efficiency.md) と [文献探索](docs/knowledge/literature-search.md) は関連作業時に参照。
 
 ## 固有の原則
 

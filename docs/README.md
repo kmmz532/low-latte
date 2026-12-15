@@ -46,3 +46,7 @@
 
 - [AI時代のソフトウェア開発研究](research/ai-development.md)
 - [AI開発手順](knowledge/ai-development.md)
+
+## 長期的な再利用
+
+[汎用ナレッジ](knowledge/README.md) は他のプロジェクトでも利用する。研究根拠はresearch、固有の判断・実測はdecisions/experiments、現在地はHANDOFFに分ける。詳細は [文書設計](knowledge/documentation.md) を参照。

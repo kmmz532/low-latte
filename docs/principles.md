@@ -93,3 +93,7 @@ git push origin markdown-studio
 ## AI時代の開発
 
 AIによる調査・設計・実装・検証を積極的に活用する。AIの利用自体や生成量を目的とせず、受入条件を満たした成果、検証を含む開発コスト、保守性・安全性で評価する。共通のAI指示は必要最小限に保ち、詳細資料は必要に応じて参照する。依存・API・研究文献の実在確認、仕様に基づくテスト、重要な判断の説明可能性を重視する。AIを製品に必ず組み込む必要はない。詳細は [研究](research/ai-development.md) と [AI開発手順](knowledge/ai-development.md) を参照。
+
+## 長期的な軽量化と知識の再利用
+
+製品の実行負荷、AIの文脈・費用、文書の探索・保守負荷を別々に評価する。必要な機能と検証を犠牲にせず、既存機能・部分取得・正本と索引を活用する。知識は特定製品に限定せず [汎用ナレッジ](knowledge/README.md) に蓄積する。具体的な方法は [軽量化](knowledge/efficiency.md)、[文書設計](knowledge/documentation.md)、[文献探索](knowledge/literature-search.md)。
