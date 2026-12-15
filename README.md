@@ -50,3 +50,7 @@ Settings → Pages → Deploy from a branch → main / (root) → Save
 - `assets/files.js`: 読み込み・コピー・出力
 - `assets/scroll.js`: 編集とプレビューのスクロール連携
 - `assets/style.css`: ライブラリの標準スタイルで不足する調整
+
+## 開発方針・研究資料
+
+[docs/README.md](docs/README.md) に論文調査、開発原則、設計判断、実験計画をまとめる。ライブラリの積極的な利用と自作コードの最小化を基本とし、合理的な根拠がある場合に限り例外を認める。詳細は [開発原則](docs/principles.md) を参照。

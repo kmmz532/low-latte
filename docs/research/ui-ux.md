@@ -1,0 +1,15 @@
+# UI・UX / HCI
+
+## R03: Heuristic Evaluation of User Interfaces (1990)
+
+Nielsen, Molich. [書誌・概要](https://doi.org/10.1145/97243.97281)。評価者がUIを点検する方法。評価項目の整備に利用するが、実ユーザーによる検証の代替とはしない。
+
+## R04: Target Size Study for One-Handed Thumb Use (2006)
+
+Parhi, Karlson, Bederson. [公開抄録](https://www.microsoft.com/en-us/research/publication/target-size-study-for-one-handed-thumb-use-on-small-touchscreen-devices/) を確認。片手親指操作の実験で、単発操作と連続操作についてそれぞれ9.2 mm、9.6 mm程度の操作対象を提案している。
+
+適用仮説: タップ対象の大きさと配置を変えることで誤操作が減る。物理寸法をCSS pxに直接同一視しない。現代のスマートフォン、ブラウザの拡大設定、操作内容の違いを考慮する。
+
+既存ツール: Bootstrapのレイアウト・ボタン・タブ、Tippy.jsのヘルプ。WCAG等の標準仕様は論文とは別の根拠として参照する。
+
+実験: [E01](../experiments/README.md#e01-スマホ操作性)。現時点で効果未測定。
