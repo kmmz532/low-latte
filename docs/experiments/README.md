@@ -4,8 +4,8 @@
 
 | 対象 | 内容 |
 | --- | --- |
-| [Markdown Studio](markdown-studio.md) | E01操作領域、E02起動、E03差分DOM、E04命名 |
-| [Data Studio](data-studio.md) | E05初期実装、E06グラフ優先UI、E07ヘルプ、E08起動状態 |
+| [Markdown Studio（現行、復帰前の記録）](markdown-studio.md) | E01操作領域、E02起動、E03差分DOM、E04命名 |
+| [Data Studio（保存版）](data-studio.md) | E05初期実装、E06グラフ優先UI、E07ヘルプ、E08起動状態 |
 | [開発環境](development.md) | E09 AI開発、E10文脈・言語・軽量化 |
 
 記録する場合: 目的・根拠・仮説 / 比較元・条件 / 方法・受入条件 / 結果・生データへの参照 / 限界・採否。重要な記録のみ追加し、完了済みの関連実験はまとめる。

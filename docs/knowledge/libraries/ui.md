@@ -21,7 +21,7 @@
 | [Headless UI](https://headlessui.com/) | React/Vueの操作部品 | スタイル・依存環境 | 候補 |
 | [shadcn/ui](https://ui.shadcn.com/) | 編集可能なコンポーネントコード | コピー後の保守責任、自作コードとの区別 | 候補 |
 | [Floating UI](https://floating-ui.com/) | ツールチップ・ポップオーバーの位置計算 | 開閉・フォーカス管理のAPI範囲 | 候補 |
-| [Tippy.js](https://atomiks.github.io/tippyjs/) | ツールチップ | 旧版でCDN障害、保守状況を確認 | 過去採用 |
+| [Tippy.js](https://atomiks.github.io/tippyjs/) | ツールチップ | 旧版でCDN障害、保守状況を確認 | 現行採用 |
 | [Font Awesome](https://fontawesome.com/) | アイコン | 版・Free/Pro・フォントライセンス | 現行採用 |
 | [Lucide](https://lucide.dev/) | 一貫したSVGアイコン | 必要アイコン、描画方式 | 候補 |
 | [Iconify](https://iconify.design/) | 多様なアイコンセット | セットごとのライセンス、外部取得 | 候補 |

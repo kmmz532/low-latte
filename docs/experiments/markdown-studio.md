@@ -1,6 +1,6 @@
 # Markdown Studio — E01〜E04（2026-12-16）
 
-旧版 [markdown-studio](https://github.com/kmmz532/low-latte/tree/markdown-studio) に保存済み。以下は当時の限定条件の記録であり、現在の製品の要件ではない。
+復帰元の旧版は `markdown-studio` ブランチに保存済み。2026-12-16にmainへ復帰した。以下は復帰前の限定条件での測定であり、現行版での再検証が必要。現行要件は [製品仕様](../product.md)。
 
 ## E01 操作領域
 

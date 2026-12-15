@@ -4,8 +4,8 @@
 
 | 候補・公式資料 | 委譲できる処理・適用条件 | 制約・比較点 | 状態 |
 | --- | --- | --- | --- |
-| [Papa Parse](https://www.papaparse.com/) | CSV解析・ストリーミング・出力 | 型推定で先頭ゼロを失わないか | 現行採用 |
-| [Grid.js](https://gridjs.io/) | 表検索・ソート・ページング | 大規模データと仮想化を検証 | 現行採用 |
+| [Papa Parse](https://www.papaparse.com/) | CSV解析・ストリーミング・出力 | 型推定で先頭ゼロを失わないか | 過去採用 |
+| [Grid.js](https://gridjs.io/) | 表検索・ソート・ページング | 大規模データと仮想化を検証 | 過去採用 |
 | [Tabulator](https://tabulator.info/) | 編集可能な表・仮想DOM・集計 | 機能範囲、設定量 | 候補 |
 | [TanStack Table](https://tanstack.com/table/latest) | ヘッドレス表ロジック | 表のUIは自分で用意 | 候補 |
 | [AG Grid](https://www.ag-grid.com/) | 高機能データグリッド | Community/Enterpriseの機能境界 | 候補 |
