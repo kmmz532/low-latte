@@ -7,7 +7,9 @@ GitHub Pages で動作する、ブラウザ完結型 Markdown エディタ。
 - 編集ツールバー、文字数表示、自動保存
 - Markdown ファイルの読み込み・コピー・保存
 - HTML エクスポートとコードのシンタックスハイライト
-- レスポンシブレイアウト
+- スマートフォンの編集・プレビュー切り替え、PCの2カラム表示
+- ダークモード、全画面編集、PCでのプレビュースクロール同期（編集→プレビュー）
+- 検索付き絵文字ピッカー、Mermaidコードブロック、KaTeX数式（$...$ / $...$）
 
 ## 公開
 
@@ -30,5 +32,8 @@ Settings → Pages → Deploy from a branch → main / (root) → Save
 | Highlight.js 11.11.1 | コードの色付け | BSD-3-Clause |
 | FileSaver.js 2.0.5 | ファイル保存 | MIT |
 | Lodash 4.17.21 | プレビュー更新のdebounce | MIT |
+| Mermaid 12.0.0 | 図表の描画（必要時に読み込み） | MIT |
+| KaTeX 0.19.1 | 数式の描画 | MIT |
+| emoji-picker-element 1.x | 絵文字の検索・入力（必要時に読み込み） | Apache-2.0 |
 
 すべてCDN経由で読み込む。本文はサーバーに送信しないが、ライブラリやMarkdownに含まれる外部画像等の取得にはネットワーク通信が発生する。自動保存はブラウザのローカルストレージを使用する。

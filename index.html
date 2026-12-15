@@ -1,94 +1,111 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" data-bs-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#ffffff">
   <meta name="description" content="ブラウザでMarkdownを編集・プレビュー・出力できる無料エディタ">
   <title>Markdown Studio</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/easymde@2.21.0/dist/easymde.min.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.8.1/github-markdown-light.min.css" data-export>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github.min.css" data-export>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.8.1/github-markdown-light.min.css" data-export data-dark="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.8.1/github-markdown-dark.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github.min.css" data-export data-dark="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github-dark.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" data-export>
   <style>
-    .CodeMirror { border: 0; border-radius: 0; }
-    .editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px 8px; border: 0; border-bottom: 1px solid var(--bs-border-color); border-radius: 0; }
-    .editor-toolbar button { flex: 0 0 30px; margin: 0; }
-    .editor-toolbar button.table { width: 30px; margin: 0; }
-    .editor-toolbar i.separator { flex: 0 0 auto; }
+    .workspace > .tab-pane { min-width: 0; }
+    .CodeMirror, .editor-toolbar { border: 0; border-radius: 0; }
+    .CodeMirror { color: var(--bs-body-color); background: var(--bs-body-bg); }
+    .CodeMirror-cursor { border-color: var(--bs-body-color); }
+    .CodeMirror .cm-header { font-size: 1em; }
+    .editor-toolbar { display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid var(--bs-border-color); overflow-x: auto; }
+    .editor-toolbar button { flex: 0 0 32px; width: 32px; margin: 0; color: var(--bs-body-color); }
+    .editor-toolbar button.active, .editor-toolbar button:hover { background: var(--bs-tertiary-bg); border-color: var(--bs-border-color); }
+    .editor-toolbar i.separator { flex: 0 0 auto; border-color: var(--bs-border-color); }
+    .editor-toolbar.fullscreen, .editor-toolbar.fullscreen::before, .editor-toolbar.fullscreen::after { background: var(--bs-body-bg); }
     .markdown-body { overflow-wrap: anywhere; min-width: 0; min-height: 24rem; }
-    .markdown-body table { display: block; max-width: 100%; overflow-x: auto; }
+    .markdown-body table, .katex-display { max-width: 100%; overflow-x: auto; }
+    .markdown-body img { max-width: 100%; }
+    emoji-picker { width: 100%; max-width: 100%; }
+    @media (min-width: 992px) {
+      .workspace > .tab-pane { display: block; }
+      .CodeMirror:not(.CodeMirror-fullscreen), #preview { height: max(24rem, calc(100dvh - 11rem)); overflow: auto; }
+    }
     @media (any-pointer: coarse) {
       button[data-bs-toggle="tooltip"] { min-width: 44px; min-height: 44px; }
-      .CodeMirror .cm-header { font-size: 1em; }
+      .editor-toolbar button { flex-basis: 40px; width: 40px; min-height: 40px; }
     }
   </style>
 </head>
 <body class="bg-body-tertiary">
-  <nav class="navbar bg-white border-bottom">
-    <div class="container-fluid px-lg-4">
-      <a class="navbar-brand fw-semibold" href="./"><i class="fa fa-pencil-square-o text-primary me-2" aria-hidden="true"></i>Markdown Studio</a>
-      <a class="btn btn-sm btn-outline-secondary" href="https://github.com/kmmz532/low-latte"><i class="fa fa-github me-1" aria-hidden="true"></i>GitHub</a>
+  <nav class="navbar bg-body border-bottom">
+    <div class="container-fluid px-2 px-lg-4 flex-nowrap gap-1">
+      <a class="navbar-brand fw-semibold fs-6 me-auto" href="./"><i class="fa fa-pencil-square-o text-primary me-1" aria-hidden="true"></i>Markdown Studio</a>
+      <button type="button" id="theme" class="btn btn-sm btn-outline-secondary" aria-label="配色を切り替える"><i class="fa fa-moon-o" aria-hidden="true"></i></button>
+      <button type="button" class="btn btn-sm text-secondary p-1 border-0" data-bs-toggle="tooltip" data-bs-title="Markdownを編集し、自動保存やファイル出力ができる。本文はブラウザで処理するが、CDNや外部画像の取得には通信が発生する。" aria-label="ヘルプ"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button>
+      <div class="dropdown">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="操作メニュー"><i class="fa fa-ellipsis-v px-1" aria-hidden="true"></i><span class="d-none d-lg-inline"> メニュー</span></button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><button type="button" id="open" class="dropdown-item"><i class="fa fa-folder-open-o fa-fw me-2" aria-hidden="true"></i>開く</button></li>
+          <li><button type="button" id="copy" class="dropdown-item"><i class="fa fa-files-o fa-fw me-2" aria-hidden="true"></i>コピー</button></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><button type="button" id="save-md" class="dropdown-item"><i class="fa fa-download fa-fw me-2" aria-hidden="true"></i>Markdown (.md) を保存</button></li>
+          <li><button type="button" id="save-html" class="dropdown-item"><i class="fa fa-download fa-fw me-2" aria-hidden="true"></i>HTML (.html) を保存</button></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><a class="dropdown-item" href="https://github.com/kmmz532/low-latte"><i class="fa fa-github fa-fw me-2" aria-hidden="true"></i>GitHub</a></li>
+        </ul>
+      </div>
     </div>
   </nav>
-  <main class="container-fluid px-2 px-lg-4 py-2 py-lg-3">
-    <div class="d-flex align-items-center justify-content-between gap-2 mb-2 mb-lg-3">
-      <div class="d-flex flex-wrap gap-2">
-        <input type="file" id="file" accept=".md,.markdown,.txt,text/plain,text/markdown" hidden>
-        <button type="button" id="open" class="btn btn-outline-secondary bg-white"><i class="fa fa-folder-open-o me-1" aria-hidden="true"></i> 開く</button>
-        <button type="button" id="copy" class="btn btn-outline-secondary bg-white"><i class="fa fa-files-o me-1" aria-hidden="true"></i> コピー</button>
-        <div class="dropdown">
-          <button type="button" class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="fa fa-download me-1" aria-hidden="true"></i> 保存</button>
-          <ul class="dropdown-menu dropdown-menu-end">
-            <li><button type="button" class="dropdown-item" id="save-md">Markdown (.md)</button></li>
-            <li><button type="button" class="dropdown-item" id="save-html">HTML (.html)</button></li>
-          </ul>
-        </div>
-      </div>
-      <button type="button" class="btn btn-sm text-secondary p-1 lh-1 border-0" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Markdownを編集しながらプレビューを確認し、MarkdownまたはHTMLとして保存できる。" aria-label="Markdownエディタのヘルプ"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button>
-    </div>
+  <main class="container-fluid px-2 px-lg-4 py-2">
+    <input type="file" id="file" accept=".md,.markdown,.txt,text/plain,text/markdown" hidden>
     <div id="load-error" class="alert alert-danger d-none" role="alert">必要なライブラリを読み込めなかった。ネットワーク接続を確認して再読み込みしてほしい。</div>
-    <div class="row g-2 g-lg-3">
-      <section class="col-lg-6" aria-labelledby="editor-title">
-        <div class="card shadow-sm h-100">
-          <div class="card-header bg-white py-0 px-2 px-lg-3 d-flex align-items-center">
-            <h2 id="editor-title" class="h6 fw-normal mb-0 d-flex align-items-center"><i class="fa fa-code text-secondary me-2" aria-hidden="true"></i>エディタ <button type="button" class="btn btn-sm text-secondary p-1 lh-1 border-0" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="ツールバーから書式を設定できる。入力内容はブラウザに自動保存される。" aria-label="編集のヘルプ"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button></h2>
-          </div>
-          <div class="card-body p-0">
-            <textarea id="editor" aria-label="Markdown本文"># Markdown Studio
-
-Markdownで文章を書いてみよう。
-
-- **太字** や *斜体*
-- [リンク](https://github.com/)
-- [ ] タスクリスト
-</textarea>
-          </div>
+    <div class="nav nav-pills nav-fill d-lg-none mb-2" role="tablist" aria-label="表示切り替え">
+      <button class="nav-link active" id="edit-tab" data-bs-toggle="tab" data-bs-target="#edit-pane" type="button" role="tab" aria-controls="edit-pane" aria-selected="true">編集</button>
+      <button class="nav-link" id="preview-tab" data-bs-toggle="tab" data-bs-target="#preview-pane" type="button" role="tab" aria-controls="preview-pane" aria-selected="false">プレビュー</button>
+    </div>
+    <div class="row g-2 g-lg-3 tab-content workspace">
+      <section class="col-lg-6 tab-pane active" id="edit-pane" role="tabpanel" aria-labelledby="edit-tab">
+        <div class="border rounded bg-body overflow-hidden">
+          <textarea id="editor" aria-label="Markdown本文"></textarea>
         </div>
       </section>
-      <section class="col-lg-6" aria-labelledby="preview-title">
-        <div class="card shadow-sm h-100">
-          <div class="card-header bg-white py-0 px-2 px-lg-3 d-flex align-items-center">
-            <h2 id="preview-title" class="h6 fw-normal mb-0 d-flex align-items-center"><i class="fa fa-eye text-secondary me-2" aria-hidden="true"></i>プレビュー <button type="button" class="btn btn-sm text-secondary p-1 lh-1 border-0" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="編集したMarkdownがリアルタイムでHTMLに変換される。" aria-label="プレビューのヘルプ"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button></h2>
-          </div>
-          <article id="preview" class="card-body markdown-body p-3 p-md-4 rounded-bottom"></article>
-        </div>
+      <section class="col-lg-6 tab-pane" id="preview-pane" role="tabpanel" aria-labelledby="preview-tab">
+        <article id="preview" class="markdown-body bg-body border rounded p-3 p-md-4"></article>
       </section>
     </div>
-    <footer class="d-flex flex-wrap justify-content-between gap-2 text-secondary small mt-3">
-      <button type="button" class="btn btn-sm text-secondary p-1 lh-1 border-0" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="本文はブラウザ内で処理する。外部画像やCDNの読み込みではネットワーク通信が発生する。" aria-label="データの取り扱い"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button>
-      <span id="status" role="status">準備中</span>
-    </footer>
   </main>
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" aria-live="polite" aria-atomic="true">
+    <div id="notice" class="toast" role="status">
+      <div class="d-flex"><div id="status" class="toast-body"></div><button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="閉じる"></button></div>
+    </div>
+  </div>
+  <div class="modal" id="replace-modal" tabindex="-1" aria-labelledby="replace-title">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header"><h2 id="replace-title" class="modal-title fs-6">文章を置き換える？</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="閉じる"></button></div>
+        <div class="modal-body">現在の文章は選択したファイルの内容で上書きされる。</div>
+        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">キャンセル</button><button type="button" id="replace" class="btn btn-primary" data-bs-dismiss="modal">置き換える</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="modal" id="emoji-modal" tabindex="-1" aria-labelledby="emoji-title">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header"><h2 id="emoji-title" class="modal-title fs-6">絵文字</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="閉じる"></button></div>
+        <div class="modal-body"><emoji-picker></emoji-picker></div>
+      </div>
+    </div>
+  </div>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/easymde@2.21.0/dist/easymde.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/15.0.12/lib/marked.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/lib/marked.umd.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.min.js"></script>
-  <script src="./app.js?v=3"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js"></script>
+  <script src="./app.js?v=4"></script>
 </body>
 </html>
