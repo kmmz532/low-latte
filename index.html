@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridjs@6.2.0/dist/theme/mermaid.min.css">
-  <link rel="stylesheet" href="./assets/style.css?v=2">
+  <link rel="stylesheet" href="./assets/style.css?v=3">
 </head>
 <body class="bg-body-tertiary">
   <nav class="navbar bg-white border-bottom py-1"><div class="container-fluid px-3 px-lg-4">
@@ -23,6 +23,10 @@
         <button id="open-file" type="button" class="btn btn-primary btn-sm"><i class="fa fa-folder-open-o me-1" aria-hidden="true"></i>CSV・TSVを開く</button>
         <input id="file" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" hidden>
         <button id="sample" type="button" class="btn btn-outline-secondary btn-sm">サンプル</button>
+        <div class="dropdown ms-auto">
+          <button type="button" id="file-help-button" class="btn btn-sm btn-icon text-body-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-controls="file-help" aria-label="ファイル形式と取り扱いのヘルプ"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button>
+          <div id="file-help" class="dropdown-menu dropdown-menu-end help-panel p-3 small text-wrap" aria-labelledby="file-help-button"><strong class="d-block mb-1">読み込み形式</strong>UTF-8のCSV・TSV。先頭行は重複のない列名。1 MB・50列・10,000行以内。<hr class="my-2">データはブラウザ内で処理し、サーバーへ送信しない。</div>
+        </div>
       </div>
       <div id="summary" role="status" class="small text-body-secondary mt-2 text-break"></div>
     </section>
@@ -33,7 +37,13 @@
         <div id="chart" class="w-100" aria-labelledby="chart-title" aria-busy="true"></div>
       </div></div></section>
       <section class="col-lg-4"><div class="card"><div class="card-body p-2 p-sm-3">
-        <h2 class="h6 mb-2"><i class="fa fa-sliders me-1" aria-hidden="true"></i>グラフ設定</h2>
+        <div class="d-flex align-items-center mb-1">
+        <h2 class="h6 mb-0"><i class="fa fa-sliders me-1" aria-hidden="true"></i>グラフ設定</h2>
+        <div class="dropdown ms-auto">
+          <button type="button" id="settings-help-button" class="btn btn-sm btn-icon text-body-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-controls="settings-help" aria-label="グラフ設定のヘルプ"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button>
+          <div id="settings-help" class="dropdown-menu dropdown-menu-end help-panel p-3 small text-wrap" aria-labelledby="settings-help-button"><strong class="d-block mb-1">グラフ設定</strong>設定は自動で反映される。X軸・Y軸は列を指定する。集計は同じX軸の値をまとめる。ヒストグラムは数値の分布を件数で表示する。</div>
+        </div>
+        </div>
         <form id="settings" class="row g-2">
           <div class="col-6 col-lg-12"><label class="form-label small mb-1" for="mark">種類</label><select id="mark" class="form-select"><option value="bar">棒グラフ</option><option value="line">折れ線グラフ</option><option value="point">散布図</option><option value="histogram">ヒストグラム</option></select></div>
           <div class="col-6 col-lg-12"><label class="form-label small mb-1" for="aggregate">集計</label><select id="aggregate" class="form-select"><option value="mean">平均</option><option value="sum">合計</option><option value="min">最小</option><option value="max">最大</option><option value="">集計なし</option></select></div>
@@ -43,14 +53,20 @@
       </div></div></section>
     </div>
     <section class="card mt-2"><div class="card-body p-2 p-sm-3">
-      <h2 class="h6">元データ</h2><div id="table"></div>
-      <p class="small text-body-secondary mb-0">表の検索はグラフに反映しない。</p>
+      <div class="d-flex align-items-center mb-1">
+        <h2 class="h6 mb-0">元データ</h2>
+        <div class="dropdown ms-auto">
+          <button type="button" id="table-help-button" class="btn btn-sm btn-icon text-body-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-controls="table-help" aria-label="元データのヘルプ"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button>
+          <div id="table-help" class="dropdown-menu dropdown-menu-end help-panel p-3 small text-wrap" aria-labelledby="table-help-button"><strong class="d-block mb-1">表の操作</strong>列名で並べ替え、検索欄で絞り込める。表の検索はグラフに反映されず、グラフは読み込んだ全データを対象とする。</div>
+        </div>
+      </div>
+      <div id="table"></div>
     </div></section>
     <footer class="small py-3 text-body-secondary">
-      <details class="mb-2"><summary>ファイル形式・データの取り扱い</summary><p class="mt-1 mb-0">UTF-8、先頭行は列名。1 MB・50列・10,000行以内。読み込んだデータはブラウザ内で処理する。グラフは全データを対象とする。</p></details>
       <a href="https://github.com/kmmz532/low-latte/tree/main/docs">研究資料</a> · <a href="https://github.com/kmmz532/low-latte/tree/markdown-studio">旧版 Markdown Studio（ソース）</a>
     </footer>
   </main>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.5.3/papaparse.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/gridjs@6.2.0/dist/gridjs.umd.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/vega@6.4.0"></script>

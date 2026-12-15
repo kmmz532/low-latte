@@ -10,7 +10,7 @@ UTF-8、1 MB以下、50列・10,000行以内。CSVはカンマ、TSVはタブ区
 
 | ライブラリ | 用途 |
 | --- | --- |
-| Bootstrap 5.3.3 | UI |
+| Bootstrap 5.3.3 | UI・ヘルプチップ（JS bundle / Popper含む） |
 | Font Awesome 4.7.0 | アイコン |
 | Papa Parse 5.5.3 | CSV・TSV解析、型変換 |
 | Grid.js 6.2.0 | 表、検索、ソート、ページング |
@@ -23,3 +23,5 @@ UTF-8、1 MB以下、50列・10,000行以内。CSVはカンマ、TSVはタブ区
 [開発原則](docs/principles.md) / [研究資料](docs/README.md) / [素材管理](docs/assets.md)
 
 旧版: [markdown-studio](https://github.com/kmmz532/low-latte/tree/markdown-studio)。旧版の自動保存データには触れない。
+
+補足説明は画面内の「?」から参照できる。

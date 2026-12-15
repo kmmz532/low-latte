@@ -21,3 +21,7 @@ Parhi, Karlson, Bederson. [公開抄録](https://www.microsoft.com/en-us/researc
 ## Data Studioへの適用 (R11・R12)
 
 Shneiderman (1996) の情報探索指針とSecklerら (2014) のフォーム研究の公開抄録を確認した。グラフを先に表示し、短い設定と詳細データを後に配置する仮説を採用する。詳しくは [E06](../experiments/E06-data-studio-ui.md)。
+
+## R13: The Minimal Manual (1987)
+
+[IBM公開抄録](https://research.ibm.com/publications/the-minimal-manual)を確認。2つの実験で簡潔な操作学習資料と従来資料を比較し、学習の効率改善を報告している。補足説明を必要時に提示する方針の参考とするが、ヘルプチップの優位性を直接示すものではない。ユーザー指定の設計方針と研究知見を区別する。詳細は [E07](../experiments/E07-context-help.md)。

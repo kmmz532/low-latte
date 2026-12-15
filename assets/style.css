@@ -9,3 +9,5 @@
   .form-select, .form-control, .btn, .gridjs-search input, .gridjs-pages button { min-height: 44px; }
   .btn-icon, .gridjs-pages button { min-width: 44px; }
 }
+
+.help-panel { --bs-dropdown-min-width: 0; width: min(18rem, calc(100vw - 2rem)); overflow-wrap: anywhere; }
