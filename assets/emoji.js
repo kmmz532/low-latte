@@ -32,7 +32,10 @@ export function createEmojiTool() {
         if (emoji?.unicode && currentCursor.line === to.line && currentCursor.ch === to.ch && cm.getRange(from, to) === shortcodeMatch[1]) {
           cm.replaceRange(emoji.unicode, from, to, '+input');
         }
-      } catch { /* Keep the original shortcode if the database is unavailable. */ }
+      } catch (error) {
+        notify('絵文字データを読み込めなかった');
+        console.warn('Emoji lookup', error);
+      }
     });
   }
   return { toolbar, picker, attach };

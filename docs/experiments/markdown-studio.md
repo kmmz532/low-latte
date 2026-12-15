@@ -35,3 +35,11 @@ R07参照。Marked/DOMPurify/Highlight.js/KaTeXの共通レンダラーで repla
 ## E04 識別子
 
 R05/R06参照。曖昧なrevision/current/content等を記述的な名前に変更、行数維持。[CI 49671400379](https://github.com/kmmz532/low-latte/actions/runs/49671400379)成功。人による理解度・時間の比較は未実施。[旧詳細](https://github.com/kmmz532/low-latte/blob/1eccf8f3276846cb2463fcc19e9254953dd4161a/docs/experiments/E04-code-quality.md)。
+
+## E11 オフライン編集・数式・必要時描画
+
+2026-12-16 / 基準: 180ef9a3665054010d2f28dc12e0f2bac061bb5d。復帰時CIは成功（49678015800）。公式資料: [Service Worker](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers)、[Cache.addAll](https://developer.mozilla.org/en-US/docs/Web/API/Cache/addAll)、[KaTeX](https://katex.org/docs/autorender)、[Mermaid](https://mermaid.js.org/config/usage)。
+
+仮説: モバイルで非表示のプレビューを再生成しなければ不要な処理を減らせる。固定資産を利用者の明示操作で保存すれば初回通信量への影響を抑えつつオフライン編集を可能にできる。標準APIと既存KaTeXを使用し、新規実行時ライブラリは追加しない。受入条件は、表示時に最新本文、math/latexフェンスの描画、失敗時の原文と通知、HTML/Markdown出力、サニタイズ、オフライン再読込と編集。追加テストは tests/features.spec.cjs。SW準備に失敗した場合はキャッシュを破棄し通知する。任意依存と外部画像のオフライン利用は保証しない。
+
+現段階では新規CI結果・実機のインストール・通信量・入力応答の比較は未測定。morphdomはE03の同期DOM更新結果だけでは導入せず、描画全体と追加配布コストを比較して判断する。

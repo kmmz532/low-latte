@@ -1,5 +1,5 @@
 import { $, notify } from './ui.js?v=9';
-import { renderDocument } from './render.js?v=9';
+import { renderDocument } from './render.js?v=15';
 
 const download = (content, name, mime) => saveAs(new Blob([content], { type: mime + ';charset=utf-8' }), name);
 const exportStyles = () => [...document.head.querySelectorAll('link[data-export]')]
@@ -7,20 +7,22 @@ const exportStyles = () => [...document.head.querySelectorAll('link[data-export]
 
 export function initFiles(editor) {
   let filename = 'document';
-  let pendingFile;
+  let pendingFile, readRevision = 0;
   const fileInput = $('file');
   const modal = $('replace-modal');
   const replaceModal = bootstrap.Modal.getOrCreateInstance(modal);
 
   async function readFile(file) {
+    const revision = ++readRevision;
     const originalMarkdown = editor.value();
     try {
       const importedMarkdown = await file.text();
+      if (revision !== readRevision) return;
       if (editor.value() !== originalMarkdown) return notify('編集中の文章を保護するため、読み込みを中止した');
       editor.value(importedMarkdown);
       filename = file.name.replace(/\.[^.]+$/, '') || 'document';
       notify(file.name + ' を開いた');
-    } catch { notify('ファイルを読み込めなかった'); }
+    } catch { if (revision === readRevision) notify('ファイルを読み込めなかった'); }
   }
 
   $('open').onclick = () => fileInput.click();
@@ -28,6 +30,7 @@ export function initFiles(editor) {
     const [file] = fileInput.files;
     fileInput.value = '';
     if (!file) return;
+    ++readRevision;
     if (file.size > 2 * 1024 * 1024) return notify('2 MB以下のファイルを選択してほしい。');
     if (!editor.value()) return readFile(file);
     pendingFile = file;

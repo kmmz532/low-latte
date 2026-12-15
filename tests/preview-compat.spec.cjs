@@ -13,7 +13,7 @@ for (const profile of ['Desktop Chrome', 'Pixel 7']) {
       await page.addScriptTag({ path: require.resolve('morphdom/dist/morphdom-umd.js') });
       if (profile === 'Pixel 7') await page.locator('#preview-tab').tap();
       const checks = await page.evaluate(async () => {
-        const { renderDocument } = await import('/assets/render.js?v=9');
+        const { renderDocument } = await import('/assets/render.js?v=15');
         const preview = document.querySelector('#preview');
         const text = '# Original\n\nKeep this selection.\n\n' +
           'Paragraph with <img src="data:image/png;base64,AA==" onerror="window.e03Unsafe = true">.\n\n' +

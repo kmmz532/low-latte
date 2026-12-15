@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "Markdown Studio",
+  "short_name": "Markdown",
+  "lang": "ja",
+  "description": "ブラウザ完結型Markdownエディタ",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8f9fa",
+  "theme_color": "#0d6efd",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

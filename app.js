@@ -1,8 +1,9 @@
 import { $, initHelp, initTheme } from './assets/ui.js?v=9';
-import { render, renderDocument } from './assets/render.js?v=9';
-import { createEmojiTool } from './assets/emoji.js?v=13';
-import { initFiles } from './assets/files.js?v=13';
+import { render, renderDocument } from './assets/render.js?v=15';
+import { createEmojiTool } from './assets/emoji.js?v=15';
+import { initFiles } from './assets/files.js?v=15';
 import { initScrollSync } from './assets/scroll.js?v=13';
+import { initOffline } from './assets/pwa.js?v=15';
 
 const report = (stage, error) => {
   console.error(stage, error);
@@ -45,8 +46,11 @@ try {
   stage = 'ファイル操作の初期化';
   initFiles(editor);
 
-  let previewRevision = 0;
+  const desktop = matchMedia('(min-width: 992px)');
+  const isPreviewVisible = () => desktop.matches || $('preview-pane').classList.contains('active');
+  let previewRevision = 0, previewDirty = true;
   const update = async () => {
+    if (!previewDirty || !isPreviewVisible()) return;
     const renderRevision = ++previewRevision;
     try {
       const renderedDocument = await renderDocument(editor.value());
@@ -54,14 +58,21 @@ try {
       const previousScrollTop = preview.scrollTop;
       preview.replaceChildren(...renderedDocument.childNodes);
       preview.scrollTop = previousScrollTop;
+      previewDirty = false;
     } catch (error) {
       if (renderRevision === previewRevision) report('プレビューの更新', error);
     }
   };
   const schedulePreview = _.debounce(update, 200);
-  cm.on('change', () => { ++previewRevision; schedulePreview(); });
+  cm.on('change', () => {
+    ++previewRevision;
+    previewDirty = true;
+    if (isPreviewVisible()) schedulePreview();
+  });
   $('edit-tab').addEventListener('shown.bs.tab', () => cm.refresh());
-  $('preview-tab').addEventListener('shown.bs.tab', () => schedulePreview.flush());
+  $('preview-tab').addEventListener('shown.bs.tab', update);
+  desktop.addEventListener('change', update);
+  initOffline();
   update();
 } catch (error) {
   report(stage, error);

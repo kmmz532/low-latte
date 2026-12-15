@@ -13,7 +13,7 @@ for (const profile of ['Desktop Chrome', 'Pixel 7']) {
       await page.addScriptTag({ path: require.resolve('morphdom/dist/morphdom-umd.js') });
       if (profile === 'Pixel 7') await page.locator('#preview-tab').tap();
       const results = await page.evaluate(async () => {
-        const { renderDocument } = await import('/assets/render.js?v=9');
+        const { renderDocument } = await import('/assets/render.js?v=15');
         const preview = document.querySelector('#preview');
         const methods = {
           replace: target => preview.replaceChildren(...target.childNodes),
