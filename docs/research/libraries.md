@@ -8,7 +8,7 @@
 
 適用仮説: 必要な機能をライブラリに委譲しつつ、実際の利用目的、通信量、起動への影響を把握することで、再利用のメリットを維持できる。利用数の一律制限はしない。
 
-現行の調査対象: Bootstrap/Popper/Tippy、EasyMDE/CodeMirror、Marked、DOMPurify、Highlight.js、Lodash、FileSaver、Mermaid、KaTeX、emoji-picker-element。詳細なAPI・バージョン・ライセンスは公式資料と照合する。
+Markdown Studio時点の調査対象: Bootstrap/Popper/Tippy、EasyMDE/CodeMirror、Marked、DOMPurify、Highlight.js、Lodash、FileSaver、Mermaid、KaTeX、emoji-picker-element。詳細なAPI・バージョン・ライセンスは公式資料と照合する。
 
 実験: [E02](../experiments/README.md#e02-依存関係と起動安定性)。
 
@@ -17,3 +17,7 @@
 ## 2026-12-16: 測定への適用
 
 出版社公開本文の抄録・導入を再確認。DepPruneはOSファイルシステム上のアクセスを追跡する。low-latteでは同じ手法をそのまま使用せず、Playwrightのネットワーク観測を起動測定に利用する。未使用の判定には各機能の動作も確認する必要がある。
+
+## 選定ナレッジ
+
+分野別の候補と選定手順は [ライブラリ台帳](../knowledge/libraries/README.md) に管理する。研究結果と未検証の候補情報を区別する。
