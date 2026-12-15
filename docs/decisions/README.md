@@ -10,6 +10,8 @@
 
 - [ADR-004: Data Studioへの転換](004-data-studio.md)
 
+- [ADR-005: AI開発に必要な文脈と検証を優先](005-ai-development.md)
+
 ## テンプレート
 
 - ID・タイトル・日付

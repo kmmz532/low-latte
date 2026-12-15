@@ -25,20 +25,22 @@ for (const profile of ['Desktop Chrome', 'Pixel 7']) {
         await page.setViewportSize(device.viewport);
       }
       for (const id of ['file-help', 'settings-help', 'table-help']) {
-        const button = page.locator('#' + id + '-button');
-        const panel = page.locator('#' + id);
-        await expect(panel).toBeHidden();
-        if (profile === 'Pixel 7') await button.tap();
-        else await button.click();
-        await expect(panel).toBeVisible();
-        await expect(button).toHaveAttribute('aria-expanded', 'true');
-        const bounds = await panel.boundingBox();
-        expect(bounds.x).toBeGreaterThanOrEqual(-1);
-        expect(bounds.x + bounds.width).toBeLessThanOrEqual(device.viewport.width + 1);
-        if (profile === 'Pixel 7') await button.tap();
-        else await page.keyboard.press('Escape');
-        await expect(panel).toBeHidden();
-        await expect(button).toHaveAttribute('aria-expanded', 'false');
+        await test.step('Help: ' + id, async () => {
+          const button = page.locator('#' + id + '-button');
+          const panel = page.locator('#' + id);
+          await expect(panel).toBeHidden();
+          if (profile === 'Pixel 7') await button.tap();
+          else await button.click();
+          await expect(panel).toBeVisible();
+          await expect(button).toHaveAttribute('aria-expanded', 'true');
+          const bounds = await panel.boundingBox();
+          expect(bounds.x).toBeGreaterThanOrEqual(-1);
+          expect(bounds.x + bounds.width).toBeLessThanOrEqual(device.viewport.width + 1);
+          if (profile === 'Pixel 7') await button.tap();
+          else await page.keyboard.press('Escape');
+          await expect(panel).toBeHidden();
+          await expect(button).toHaveAttribute('aria-expanded', 'false');
+        });
       }
       await page.locator('#file-help-button').focus();
       await page.keyboard.press('Enter');

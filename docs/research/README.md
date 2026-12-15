@@ -18,8 +18,15 @@ Google Scholar、ACM DL、IEEE Xplore、CiNii Research、J-STAGE、出版社・�
 | R10 | [Vega-Lite: A Grammar of Interactive Graphics (2017)](https://doi.org/10.1109/TVCG.2016.2599030) | 可視化 |
 | R11 | [The Eyes Have It (1996)](https://drum.lib.umd.edu/items/155a868e-fb83-4115-9899-9187ea8c0498) | 情報可視化UI |
 | R12 | [Designing Usable Web Forms (2014)](https://research.google/pubs/designing-usable-web-forms-empirical-evaluation-of-web-form-improvement-guidelines/) | フォーム |
-
 | R13 | [The Minimal Manual (1987)](https://doi.org/10.1207/s15327051hci0302_2) | 操作学習・説明 |
+| R14 | [The Impact of AI on Developer Productivity (2023)](https://www.microsoft.com/en-us/research/publication/the-impact-of-ai-on-developer-productivity-evidence-from-github-copilot/) | AI支援・実装時間 |
+| R15 | [The Effects of Generative AI on High-Skilled Work (2026)](https://doi.org/10.1287/mnsc.2025.00535) | AI支援・実務生産性 |
+| R16 | [Measuring the Impact of Early-2025 AI on Experienced Open-Source Developer Productivity (2025)](https://arxiv.org/abs/2507.09089) | AI支援・OSS保守 |
+| R17 | [Evaluating AGENTS.md (2026)](https://arxiv.org/abs/2602.11988) | エージェント文脈 |
+| R18 | [We Have a Package for You! (2025)](https://www.usenix.org/conference/usenixsecurity25/presentation/spracklen) | 供給網・架空依存 |
+| R19 | [Do Users Write More Insecure Code with AI Assistants? (2023)](https://doi.org/10.1145/3576915.3623157) | AI支援・安全性 |
+| R20 | [How AI Impacts Skill Formation (2026)](https://arxiv.org/abs/2601.20245) | AI支援・学習 |
+| R21 | [Do Context Files Help Coding Agents? (2026)](https://aclanthology.org/2026.realm-1.5/) | エージェント文脈 |
 
 ## 調査記録テンプレート
 

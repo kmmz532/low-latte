@@ -43,3 +43,6 @@
 - [UIフレームワーク候補](research/ui-frameworks.md)
 
 - [開発ナレッジ・ライブラリ選定台帳](knowledge/README.md)
+
+- [AI時代のソフトウェア開発研究](research/ai-development.md)
+- [AI開発手順](knowledge/ai-development.md)
