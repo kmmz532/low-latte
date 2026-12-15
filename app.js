@@ -5,7 +5,7 @@ const showError = error => {
   $('error').classList.remove('d-none');
 };
 const clearError = () => $('error').classList.add('d-none');
-let dataset, grid, chart, drawing = Promise.resolve();
+let dataset, grid, chart, drawing = Promise.resolve(), chartRevision = 0;
 
 function parseData(text, delimiter) {
   const config = { delimiter, skipEmptyLines: 'greedy' };
@@ -50,7 +50,7 @@ function chartSpec() {
   return {
     $schema: 'https://vega.github.io/schema/vega-lite/v6.json',
     data: { values: dataset.values },
-    width: 'container', height: 300, autosize: { type: 'fit', contains: 'padding' },
+    width: 'container', height: 250, autosize: { type: 'fit', contains: 'padding' },
     mark: { type: histogram ? 'bar' : mark, tooltip: true },
     encoding: { x: xEncoding, y: yEncoding },
     config: { view: { stroke: null }, axis: { labelLimit: 100, titleLimit: 180 } }
@@ -58,17 +58,36 @@ function chartSpec() {
 }
 
 function draw() {
+  const revision = ++chartRevision;
   let spec;
-  try { spec = chartSpec(); } catch (error) { showError(error); return; }
+  try { spec = chartSpec(); } catch (error) {
+    $('chart-status').textContent = '設定を確認してほしい。';
+    $('chart').setAttribute('aria-busy', 'false');
+    showError(error);
+    return;
+  }
+  const title = $('mark').selectedOptions[0].text;
+  $('chart-status').textContent = 'グラフを更新中…';
+  $('chart').setAttribute('aria-busy', 'true');
   drawing = drawing.then(async () => {
+    if (revision !== chartRevision) return;
     clearError();
     chart?.finalize();
     $('chart').replaceChildren();
     chart = await vegaEmbed('#chart', spec, {
       renderer: 'svg', actions: { export: true, source: false, compiled: false, editor: false },
-      i18n: { PNG_ACTION: 'PNGで保存', SVG_ACTION: 'SVGで保存' }
+      i18n: { PNG_ACTION: 'PNGで保存', SVG_ACTION: 'SVGで保存', CLICK_TO_VIEW_ACTIONS: '画像を保存' }
     });
-  }).catch(showError);
+    if (revision !== chartRevision) return;
+    $('chart-title').textContent = title;
+    $('chart-status').textContent = spec.encoding.x.title + ' × ' + spec.encoding.y.title;
+    $('chart').setAttribute('aria-busy', 'false');
+  }).catch(error => {
+    if (revision !== chartRevision) return;
+    $('chart-status').textContent = 'グラフの更新に失敗した。';
+    $('chart').setAttribute('aria-busy', 'false');
+    showError(error);
+  });
   return drawing;
 }
 
@@ -84,7 +103,8 @@ function load(text, name, delimiter = ',') {
   grid = new gridjs.Grid({
     columns: dataset.fields.map(field => field.title),
     data: dataset.values.map(row => dataset.fields.map(field => row[field.field])),
-    search: true, sort: true, pagination: { limit: 10 }, resizable: true
+    search: true, sort: true, pagination: { limit: 10 }, resizable: true,
+    language: { search: { placeholder: 'データを検索' }, pagination: { previous: '前へ', next: '次へ', showing: '表示', results: '件', of: '/' }, noRecordsFound: '該当データなし' }
   }).render($('table'));
   $('summary').textContent = name + ' · ' + dataset.values.length + ' 行 / ' + dataset.fields.length + ' 列';
   return draw();
@@ -92,9 +112,12 @@ function load(text, name, delimiter = ',') {
 
 try {
   if (!window.Papa || !window.gridjs || !window.vegaEmbed) throw new Error('必要なライブラリを読み込めなかった。');
-  $('settings').onsubmit = event => { event.preventDefault(); draw(); };
-  $('mark').onchange = updateControls;
-  $('y').onchange = updateControls;
+  $('settings').onsubmit = event => event.preventDefault();
+  $('settings').onchange = event => {
+    if (event.target.id === 'mark' || event.target.id === 'y') updateControls();
+    draw();
+  };
+  $('open-file').onclick = () => $('file').click();
   $('sample').onclick = () => { $('file').value = ''; try { load(sample, 'サンプル'); } catch (error) { showError(error); } };
   $('file').onchange = async () => {
     const [file] = $('file').files;

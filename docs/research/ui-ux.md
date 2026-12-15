@@ -17,3 +17,7 @@ Parhi, Karlson, Bederson. [公開抄録](https://www.microsoft.com/en-us/researc
 ## 標準仕様による補足（2026-12-16）
 
 [WCAG 2.2](https://www.w3.org/TR/WCAG22/) の2.5.8と2.5.5を確認。44×44 CSS pxを本プロジェクトのスマホ操作領域の設計目標とする。適合性全体や利用者の操作精度は別途評価する。
+
+## Data Studioへの適用 (R11・R12)
+
+Shneiderman (1996) の情報探索指針とSecklerら (2014) のフォーム研究の公開抄録を確認した。グラフを先に表示し、短い設定と詳細データを後に配置する仮説を採用する。詳しくは [E06](../experiments/E06-data-studio-ui.md)。

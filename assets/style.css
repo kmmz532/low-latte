@@ -1,9 +1,11 @@
-#chart { min-height: 320px; }
+.btn-icon { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; }
+#chart { min-height: 270px; min-width: 0; }
 #chart.vega-embed { display: block; }
 #chart svg { max-width: 100%; }
 #table { min-width: 0; }
 .gridjs-search { width: 100%; max-width: 24rem; }
 .gridjs-search input { width: 100%; }
 @media (any-pointer: coarse) {
-  .form-select, .form-control, .btn { min-height: 44px; }
+  .form-select, .form-control, .btn, .gridjs-search input, .gridjs-pages button { min-height: 44px; }
+  .btn-icon, .gridjs-pages button { min-width: 44px; }
 }

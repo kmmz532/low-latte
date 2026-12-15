@@ -15,8 +15,10 @@ Google Scholar、ACM DL、IEEE Xplore、CiNii Research、J-STAGE、出版社・�
 | R07 | [Efficient and Flexible Incremental Parsing (1998)](https://doi.org/10.1145/293677.293678) | アルゴリズム |
 | R08 | [Detecting and Removing Bloated Dependencies in CommonJS Packages (2025)](https://doi.org/10.1016/j.jss.2025.112509) | 依存関係 |
 | R09 | [Non-Flaky and Nearly-Optimal Time-based Treatment of Asynchronous Wait Web Tests](https://orbilu.uni.lu/handle/10993/62356) | テスト |
-
 | R10 | [Vega-Lite: A Grammar of Interactive Graphics (2017)](https://doi.org/10.1109/TVCG.2016.2599030) | 可視化 |
+
+| R11 | [The Eyes Have It (1996)](https://drum.lib.umd.edu/items/155a868e-fb83-4115-9899-9187ea8c0498) | 情報可視化UI |
+| R12 | [Designing Usable Web Forms (2014)](https://research.google/pubs/designing-usable-web-forms-empirical-evaluation-of-web-form-improvement-guidelines/) | フォーム |
 
 ## 調査記録テンプレート
 
