@@ -8,6 +8,17 @@ const sanitize = html => DOMPurify.sanitize(html, {
 const render = markdown => sanitize(marked.parse(markdown, { gfm: true }));
 
 try {
+  const helpButtons = [...document.querySelectorAll('button[data-bs-toggle="tooltip"]')];
+  const tooltips = helpButtons.map(button => new bootstrap.Tooltip(button, {
+    trigger: matchMedia('(hover: hover)').matches ? 'hover focus' : 'click focus',
+    container: 'body'
+  }));
+  document.addEventListener('pointerdown', event => {
+    tooltips.forEach((tooltip, i) => { if (!helpButtons[i].contains(event.target)) tooltip.hide(); });
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') tooltips.forEach(tooltip => tooltip.hide());
+  });
   const editor = new EasyMDE({
     element: $('editor'),
     autoDownloadFontAwesome: false,

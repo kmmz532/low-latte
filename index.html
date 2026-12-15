@@ -28,9 +28,10 @@
   <main class="container-fluid px-3 px-lg-4 py-4">
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
       <div>
-        <p class="text-primary small fw-semibold mb-1">WRITING WORKSPACE</p>
-        <h1 class="h3 fw-bold mb-1">Markdownエディタ</h1>
-        <p class="text-secondary mb-0">書きながら確認し、好きな形式で保存する。</p>
+        <div class="d-flex align-items-center gap-2">
+          <h1 class="h3 fw-bold mb-0">Markdownエディタ</h1>
+          <button type="button" class="btn btn-sm text-secondary p-1 lh-1 border-0" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Markdownを編集しながらプレビューを確認し、MarkdownまたはHTMLとして保存できる。" aria-label="Markdownエディタのヘルプ"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button>
+        </div>
       </div>
       <div class="d-flex flex-wrap gap-2">
         <input type="file" id="file" accept=".md,.markdown,.txt,text/plain,text/markdown" hidden>
@@ -50,7 +51,7 @@
       <section class="col-lg-6" aria-labelledby="editor-title">
         <div class="card shadow-sm h-100">
           <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-            <h2 id="editor-title" class="h6 mb-0"><i class="fa fa-code text-secondary me-2" aria-hidden="true"></i>エディタ</h2>
+            <h2 id="editor-title" class="h6 mb-0"><i class="fa fa-code text-secondary me-2" aria-hidden="true"></i>エディタ <button type="button" class="btn btn-sm text-secondary p-1 lh-1 border-0" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="ツールバーから書式を設定できる。入力内容はブラウザに自動保存される。" aria-label="編集のヘルプ"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button></h2>
             <span class="badge text-bg-light">Markdown</span>
           </div>
           <div class="card-body p-0">
@@ -86,7 +87,7 @@ console.log("Hello, Markdown!");
       <section class="col-lg-6" aria-labelledby="preview-title">
         <div class="card shadow-sm h-100">
           <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-            <h2 id="preview-title" class="h6 mb-0"><i class="fa fa-eye text-secondary me-2" aria-hidden="true"></i>プレビュー</h2>
+            <h2 id="preview-title" class="h6 mb-0"><i class="fa fa-eye text-secondary me-2" aria-hidden="true"></i>プレビュー <button type="button" class="btn btn-sm text-secondary p-1 lh-1 border-0" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="編集したMarkdownがリアルタイムでHTMLに変換される。" aria-label="プレビューのヘルプ"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button></h2>
             <span class="badge text-bg-light">HTML</span>
           </div>
           <article id="preview" class="card-body markdown-body p-3 p-md-4 rounded-bottom"></article>
@@ -94,7 +95,7 @@ console.log("Hello, Markdown!");
       </section>
     </div>
     <footer class="d-flex flex-wrap justify-content-between gap-2 text-secondary small mt-3">
-      <span><i class="fa fa-shield me-1" aria-hidden="true"></i> 本文はブラウザ内で処理。外部画像やCDNは通信が発生する。</span>
+      <button type="button" class="btn btn-sm text-secondary p-1 lh-1 border-0" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="本文はブラウザ内で処理する。外部画像やCDNの読み込みではネットワーク通信が発生する。" aria-label="データの取り扱い"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button>
       <span id="status" role="status">準備中</span>
     </footer>
   </main>
