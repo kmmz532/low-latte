@@ -105,7 +105,8 @@ try {
     const range = preview.scrollHeight - preview.clientHeight;
     if (!canSync() || range <= 0) return;
     const { height, clientHeight } = cm.getScrollInfo();
-    cm.scrollTo(null, preview.scrollTop / range * Math.max(0, height - clientHeight));
+    expectedEditorScroll = preview.scrollTop / range * Math.max(0, height - clientHeight);
+    cm.scrollTo(null, expectedEditorScroll);
     expectedEditorScroll = cm.getScrollInfo().top;
   });
 
