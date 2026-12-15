@@ -16,6 +16,11 @@ for (const profile of ['Desktop Chrome', 'Pixel 7']) {
       await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'dark');
       await page.locator('#theme').click();
       await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'light');
+      if (profile === 'Pixel 7') {
+        await expect(page.locator('.editor-toolbar')).toHaveCSS('display', 'grid');
+        expect(await page.locator('.editor-toolbar').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+        await expect(page.locator('.editor-toolbar button.emoji')).toBeInViewport();
+      }
       await page.locator('.CodeMirror').click();
       await page.keyboard.type('# Smoke test');
       if (profile === 'Pixel 7') await page.locator('#preview-tab').tap();

@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" data-export>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.21/theme/material-darker.min.css">
   <link rel="stylesheet" href="https://unpkg.com/tippy.js@6.3.7/dist/tippy.css">
-  <link rel="stylesheet" href="./assets/style.css?v=11">
+  <link rel="stylesheet" href="./assets/style.css?v=12">
 </head>
 <body class="bg-body-tertiary">
   <nav class="navbar bg-body border-bottom py-1">
@@ -39,7 +39,7 @@
   <main class="container-fluid px-2 px-lg-4 py-2">
     <input type="file" id="file" accept=".md,.markdown,.txt,text/plain,text/markdown" hidden>
     <div id="load-error" class="alert alert-danger d-none" role="alert">初期化できなかった。</div>
-    <div class="nav nav-underline nav-fill d-lg-none mb-2 border-bottom gap-0" role="tablist" aria-label="表示切り替え">
+    <div class="nav nav-underline nav-justified d-lg-none mb-2 border-bottom gap-0" role="tablist" aria-label="表示切り替え">
       <button class="nav-link active" id="edit-tab" data-bs-toggle="tab" data-bs-target="#edit-pane" type="button" role="tab" aria-controls="edit-pane" aria-selected="true">編集</button>
       <button class="nav-link" id="preview-tab" data-bs-toggle="tab" data-bs-target="#preview-pane" type="button" role="tab" aria-controls="preview-pane" aria-selected="false">プレビュー</button>
     </div>

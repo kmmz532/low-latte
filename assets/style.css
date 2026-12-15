@@ -50,3 +50,15 @@ emoji-picker { width: 100%; max-width: 100%; }
 @media (max-width: 991.98px) {
   .editor-shell .editor-toolbar:not(.fullscreen) { position: sticky; top: 0; z-index: 5; background: var(--bs-body-bg); }
 }
+
+@media (max-width: 575.98px) {
+  .EasyMDEContainer .editor-toolbar:not(.fullscreen) {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    overflow: visible;
+  }
+  .editor-toolbar:not(.fullscreen) button { width: 100%; min-width: 0; height: 40px; padding: 0; }
+  .editor-toolbar:not(.fullscreen) i.separator { display: none; }
+}
+[data-bs-theme="dark"] .EasyMDEContainer .CodeMirror-focused .CodeMirror-selected { background: var(--bs-secondary-bg); }
+.cm-s-material-darker span.cm-formatting-code-block { color: var(--bs-secondary-color); }
