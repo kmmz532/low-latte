@@ -8,6 +8,8 @@
 - [ADR-002: フォールバックの原則不採用と例外](002-fallback-policy.md)
 - [ADR-003: プロダクトを固定しない](003-product-flexibility.md)
 
+- [ADR-004: Data Studioへの転換](004-data-studio.md)
+
 ## テンプレート
 
 - ID・タイトル・日付

@@ -16,6 +16,8 @@ Google Scholar、ACM DL、IEEE Xplore、CiNii Research、J-STAGE、出版社・�
 | R08 | [Detecting and Removing Bloated Dependencies in CommonJS Packages (2025)](https://doi.org/10.1016/j.jss.2025.112509) | 依存関係 |
 | R09 | [Non-Flaky and Nearly-Optimal Time-based Treatment of Asynchronous Wait Web Tests](https://orbilu.uni.lu/handle/10993/62356) | テスト |
 
+| R10 | [Vega-Lite: A Grammar of Interactive Graphics (2017)](https://doi.org/10.1109/TVCG.2016.2599030) | 可視化 |
+
 ## 調査記録テンプレート
 
 - 書誌・URL・確認日・確認範囲

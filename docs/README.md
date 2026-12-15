@@ -30,3 +30,8 @@
 ## 探索の方向
 
 既存機能の改善を続けること自体は目的ではない。論文起点の企画と、ライブラリの機能から着想する企画の両方を探索する。現在のプロダクトを維持する案、組み替える案、別のものに置き換える案を同等に扱う。
+
+現在のプロダクト: Data Studio。旧Markdown Studioは [markdown-studio](https://github.com/kmmz532/low-latte/tree/markdown-studio) に保存。
+
+- [可視化研究 R10](research/visualization.md)
+- [素材管理](assets.md)
