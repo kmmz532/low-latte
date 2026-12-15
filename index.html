@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="ブラウザでMarkdownを編集・プレビュー・出力できる無料エディタ">
+  <title>Markdown Studio</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/easymde@2.21.0/dist/easymde.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.8.1/github-markdown-light.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github.min.css">
+  <style>
+    .CodeMirror { border: 0; border-radius: 0; }
+    .editor-toolbar { border: 0; border-bottom: 1px solid var(--bs-border-color); border-radius: 0; }
+    .markdown-body { overflow-wrap: anywhere; min-height: 24rem; }
+  </style>
+</head>
+<body class="bg-body-tertiary">
+  <nav class="navbar bg-white border-bottom">
+    <div class="container-fluid px-lg-4">
+      <a class="navbar-brand fw-semibold" href="./"><i class="fa fa-pencil-square-o text-primary me-2" aria-hidden="true"></i>Markdown Studio</a>
+      <a class="btn btn-sm btn-outline-secondary" href="https://github.com/kmmz532/low-latte"><i class="fa fa-github me-1" aria-hidden="true"></i>GitHub</a>
+    </div>
+  </nav>
+  <main class="container-fluid px-3 px-lg-4 py-4">
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+      <div>
+        <p class="text-primary small fw-semibold mb-1">WRITING WORKSPACE</p>
+        <h1 class="h3 fw-bold mb-1">Markdownエディタ</h1>
+        <p class="text-secondary mb-0">書きながら確認し、好きな形式で保存する。</p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <input type="file" id="file" accept=".md,.markdown,.txt,text/plain,text/markdown" hidden>
+        <button type="button" id="open" class="btn btn-outline-secondary bg-white"><i class="fa fa-folder-open-o me-1" aria-hidden="true"></i> 開く</button>
+        <button type="button" id="copy" class="btn btn-outline-secondary bg-white"><i class="fa fa-files-o me-1" aria-hidden="true"></i> コピー</button>
+        <div class="dropdown">
+          <button type="button" class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="fa fa-download me-1" aria-hidden="true"></i> 保存</button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><button type="button" class="dropdown-item" id="save-md">Markdown (.md)</button></li>
+            <li><button type="button" class="dropdown-item" id="save-html">HTML (.html)</button></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div id="load-error" class="alert alert-danger d-none" role="alert">必要なライブラリを読み込めなかった。ネットワーク接続を確認して再読み込みしてほしい。</div>
+    <div class="row g-3">
+      <section class="col-lg-6" aria-labelledby="editor-title">
+        <div class="card shadow-sm h-100">
+          <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h2 id="editor-title" class="h6 mb-0"><i class="fa fa-code text-secondary me-2" aria-hidden="true"></i>エディタ</h2>
+            <span class="badge text-bg-light">Markdown</span>
+          </div>
+          <div class="card-body p-0">
+            <textarea id="editor" aria-label="Markdown本文"># Markdown Studio
+
+Markdownで文章を書いてみよう。
+
+## できること
+
+- **太字** や *斜体*
+- [リンク](https://github.com/)
+- タスクリスト
+- コードブロック
+
+| 機能 | 対応 |
+| --- | --- |
+| リアルタイムプレビュー | 対応 |
+| 自動保存 | 対応 |
+| ファイル出力 | 対応 |
+
+- [x] エディタを開く
+- [ ] 最初の文章を書く
+
+```javascript
+console.log("Hello, Markdown!");
+```
+
+> 入力内容はブラウザに自動保存される。
+</textarea>
+          </div>
+        </div>
+      </section>
+      <section class="col-lg-6" aria-labelledby="preview-title">
+        <div class="card shadow-sm h-100">
+          <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h2 id="preview-title" class="h6 mb-0"><i class="fa fa-eye text-secondary me-2" aria-hidden="true"></i>プレビュー</h2>
+            <span class="badge text-bg-light">HTML</span>
+          </div>
+          <article id="preview" class="card-body markdown-body p-3 p-md-4 rounded-bottom"></article>
+        </div>
+      </section>
+    </div>
+    <footer class="d-flex flex-wrap justify-content-between gap-2 text-secondary small mt-3">
+      <span><i class="fa fa-shield me-1" aria-hidden="true"></i> 本文はブラウザ内で処理。外部画像やCDNは通信が発生する。</span>
+      <span id="status" role="status">準備中</span>
+    </footer>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/easymde@2.21.0/dist/easymde.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/15.0.12/lib/marked.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.min.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
