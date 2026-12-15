@@ -25,6 +25,7 @@ Settings → Pages → Deploy from a branch → main / (root) → Save
 | --- | --- | --- |
 | Bootstrap 5.3.3 | UI・レイアウト | MIT |
 | Tippy.js 6.3.7 | ヘルプのホバー・タップ表示 | MIT |
+| Popper.js 2.11.8 | Tippy.jsの表示位置計算 | MIT |
 | Font Awesome 4.7.0 | アイコン | SIL OFL / MIT |
 | EasyMDE 2.21.0 | 編集・自動保存（CodeMirrorを内包） | MIT |
 | Marked 15.0.12 | Markdown変換 | MIT |
