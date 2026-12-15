@@ -1,8 +1,8 @@
 import { $, initHelp, initTheme } from './assets/ui.js?v=9';
 import { render, renderDocument } from './assets/render.js?v=9';
-import { createEmojiTool } from './assets/emoji.js?v=9';
-import { initFiles } from './assets/files.js?v=9';
-import { initScrollSync } from './assets/scroll.js';
+import { createEmojiTool } from './assets/emoji.js?v=13';
+import { initFiles } from './assets/files.js?v=13';
+import { initScrollSync } from './assets/scroll.js?v=13';
 
 const report = (stage, error) => {
   console.error(stage, error);
@@ -45,23 +45,23 @@ try {
   stage = 'ファイル操作の初期化';
   initFiles(editor);
 
-  let revision = 0;
+  let previewRevision = 0;
   const update = async () => {
-    const current = ++revision;
+    const renderRevision = ++previewRevision;
     try {
-      const content = await renderDocument(editor.value());
-      if (current !== revision) return;
-      const scroll = preview.scrollTop;
-      preview.replaceChildren(...content.childNodes);
-      preview.scrollTop = scroll;
+      const renderedDocument = await renderDocument(editor.value());
+      if (renderRevision !== previewRevision) return;
+      const previousScrollTop = preview.scrollTop;
+      preview.replaceChildren(...renderedDocument.childNodes);
+      preview.scrollTop = previousScrollTop;
     } catch (error) {
-      if (current === revision) report('プレビューの更新', error);
+      if (renderRevision === previewRevision) report('プレビューの更新', error);
     }
   };
-  const refresh = _.debounce(update, 200);
-  cm.on('change', () => { ++revision; refresh(); });
+  const schedulePreview = _.debounce(update, 200);
+  cm.on('change', () => { ++previewRevision; schedulePreview(); });
   $('edit-tab').addEventListener('shown.bs.tab', () => cm.refresh());
-  $('preview-tab').addEventListener('shown.bs.tab', () => refresh.flush());
+  $('preview-tab').addEventListener('shown.bs.tab', () => schedulePreview.flush());
   update();
 } catch (error) {
   report(stage, error);
