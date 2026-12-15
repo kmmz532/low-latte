@@ -14,10 +14,15 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github.min.css" data-export>
   <style>
     .CodeMirror { border: 0; border-radius: 0; }
-    .editor-toolbar { border: 0; border-bottom: 1px solid var(--bs-border-color); border-radius: 0; }
-    .markdown-body { overflow-wrap: anywhere; min-height: 24rem; }
+    .editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px 8px; border: 0; border-bottom: 1px solid var(--bs-border-color); border-radius: 0; }
+    .editor-toolbar button { flex: 0 0 30px; margin: 0; }
+    .editor-toolbar button.table { width: 30px; margin: 0; }
+    .editor-toolbar i.separator { flex: 0 0 auto; }
+    .markdown-body { overflow-wrap: anywhere; min-width: 0; min-height: 24rem; }
+    .markdown-body table { display: block; max-width: 100%; overflow-x: auto; }
     @media (any-pointer: coarse) {
       button[data-bs-toggle="tooltip"] { min-width: 44px; min-height: 44px; }
+      .CodeMirror .cm-header { font-size: 1em; }
     }
   </style>
 </head>
@@ -28,12 +33,8 @@
       <a class="btn btn-sm btn-outline-secondary" href="https://github.com/kmmz532/low-latte"><i class="fa fa-github me-1" aria-hidden="true"></i>GitHub</a>
     </div>
   </nav>
-  <main class="container-fluid px-3 px-lg-4 py-4">
-    <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
-      <div class="d-flex align-items-center gap-2">
-        <h1 class="h3 fw-bold mb-0">Markdownエディタ</h1>
-        <button type="button" class="btn btn-sm text-secondary p-1 lh-1 border-0" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Markdownを編集しながらプレビューを確認し、MarkdownまたはHTMLとして保存できる。" aria-label="Markdownエディタのヘルプ"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button>
-      </div>
+  <main class="container-fluid px-2 px-lg-4 py-2 py-lg-3">
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-2 mb-lg-3">
       <div class="d-flex flex-wrap gap-2">
         <input type="file" id="file" accept=".md,.markdown,.txt,text/plain,text/markdown" hidden>
         <button type="button" id="open" class="btn btn-outline-secondary bg-white"><i class="fa fa-folder-open-o me-1" aria-hidden="true"></i> 開く</button>
@@ -46,50 +47,31 @@
           </ul>
         </div>
       </div>
+      <button type="button" class="btn btn-sm text-secondary p-1 lh-1 border-0" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Markdownを編集しながらプレビューを確認し、MarkdownまたはHTMLとして保存できる。" aria-label="Markdownエディタのヘルプ"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button>
     </div>
     <div id="load-error" class="alert alert-danger d-none" role="alert">必要なライブラリを読み込めなかった。ネットワーク接続を確認して再読み込みしてほしい。</div>
-    <div class="row g-3">
+    <div class="row g-2 g-lg-3">
       <section class="col-lg-6" aria-labelledby="editor-title">
         <div class="card shadow-sm h-100">
-          <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-            <h2 id="editor-title" class="h6 mb-0"><i class="fa fa-code text-secondary me-2" aria-hidden="true"></i>エディタ <button type="button" class="btn btn-sm text-secondary p-1 lh-1 border-0" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="ツールバーから書式を設定できる。入力内容はブラウザに自動保存される。" aria-label="編集のヘルプ"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button></h2>
-            <span class="badge text-bg-light">Markdown</span>
+          <div class="card-header bg-white py-0 px-2 px-lg-3 d-flex align-items-center">
+            <h2 id="editor-title" class="h6 fw-normal mb-0 d-flex align-items-center"><i class="fa fa-code text-secondary me-2" aria-hidden="true"></i>エディタ <button type="button" class="btn btn-sm text-secondary p-1 lh-1 border-0" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="ツールバーから書式を設定できる。入力内容はブラウザに自動保存される。" aria-label="編集のヘルプ"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button></h2>
           </div>
           <div class="card-body p-0">
             <textarea id="editor" aria-label="Markdown本文"># Markdown Studio
 
 Markdownで文章を書いてみよう。
 
-## できること
-
 - **太字** や *斜体*
 - [リンク](https://github.com/)
-- タスクリスト
-- コードブロック
-
-| 機能 | 対応 |
-| --- | --- |
-| リアルタイムプレビュー | 対応 |
-| 自動保存 | 対応 |
-| ファイル出力 | 対応 |
-
-- [x] エディタを開く
-- [ ] 最初の文章を書く
-
-```javascript
-console.log("Hello, Markdown!");
-```
-
-> 入力内容はブラウザに自動保存される。
+- [ ] タスクリスト
 </textarea>
           </div>
         </div>
       </section>
       <section class="col-lg-6" aria-labelledby="preview-title">
         <div class="card shadow-sm h-100">
-          <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-            <h2 id="preview-title" class="h6 mb-0"><i class="fa fa-eye text-secondary me-2" aria-hidden="true"></i>プレビュー <button type="button" class="btn btn-sm text-secondary p-1 lh-1 border-0" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="編集したMarkdownがリアルタイムでHTMLに変換される。" aria-label="プレビューのヘルプ"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button></h2>
-            <span class="badge text-bg-light">HTML</span>
+          <div class="card-header bg-white py-0 px-2 px-lg-3 d-flex align-items-center">
+            <h2 id="preview-title" class="h6 fw-normal mb-0 d-flex align-items-center"><i class="fa fa-eye text-secondary me-2" aria-hidden="true"></i>プレビュー <button type="button" class="btn btn-sm text-secondary p-1 lh-1 border-0" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="編集したMarkdownがリアルタイムでHTMLに変換される。" aria-label="プレビューのヘルプ"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button></h2>
           </div>
           <article id="preview" class="card-body markdown-body p-3 p-md-4 rounded-bottom"></article>
         </div>
