@@ -1,8 +1,11 @@
-# 文献調査
+# 文献索引
 
-初回調査日: 2026-12-16
+2026-12-16整理。公開書誌・抄録中心の探索であり、全文精読・体系的レビュー・独立再現ではない。研究結果は将来の技術や異なる条件に一般化しない。新しい根拠があれば訂正・再評価する。
 
-Google Scholar、ACM DL、IEEE Xplore、CiNii Research、J-STAGE、出版社・著者の公開資料を利用する。初回は公開書誌・抄録を中心とした探索であり、網羅的レビューや全文精読ではない。確認範囲を明記する。
+- [開発・UI・アルゴリズム・品質（R01〜R13）](foundations.md)
+- [AI・軽量化・文書（R14〜R27、R31〜R34）](ai-development.md)
+- [文献探索（R28〜R30）](../knowledge/literature-search.md)
+- [追加検索記録](searches/2026-12-16-efficiency.md)
 
 | ID | 文献 | 分野 |
 | --- | --- | --- |
@@ -27,21 +30,6 @@ Google Scholar、ACM DL、IEEE Xplore、CiNii Research、J-STAGE、出版社・�
 | R19 | [Do Users Write More Insecure Code with AI Assistants? (2023)](https://doi.org/10.1145/3576915.3623157) | AI支援・安全性 |
 | R20 | [How AI Impacts Skill Formation (2026)](https://arxiv.org/abs/2601.20245) | AI支援・学習 |
 | R21 | [Do Context Files Help Coding Agents? (2026)](https://aclanthology.org/2026.realm-1.5/) | エージェント文脈 |
-| R22 | [Lost in the Middle (2024)](https://aclanthology.org/2024.tacl-1.9/) | 長文脈 |
-| R23 | [LLMLingua (2023)](https://arxiv.org/abs/2310.05736) | 文脈圧縮 |
-| R24 | [SWE-agent (2024)](https://arxiv.org/abs/2405.15793) | AI操作環境 |
-| R25 | [SWE-Pruner (2026)](https://arxiv.org/abs/2601.16746) | 文脈削減 |
-| R26 | [How organisation of architecture documentation affects architectural knowledge retrieval (2016)](https://doi.org/10.1016/j.scico.2015.10.014) | 文書構造 |
-| R27 | [JavaScript Dead Code Identification, Elimination, and Empirical Assessment (2023)](https://ieeexplore.ieee.org/document/10108937) | Web性能 |
-| R28 | [Guidelines for performing Systematic Literature Reviews in Software Engineering (2007)](https://ebse.webspace.durham.ac.uk/ebse-bibliography/guidelines-for-performing-systematic-literature-reviews-in-software-engineering/) | 文献調査・技術報告 |
-| R29 | [Guidelines for snowballing in systematic literature studies (2014)](https://doi.org/10.1145/2601248.2601268) | 引用探索 |
-| R30 | [PRISMA-S (2021)](https://doi.org/10.1186/s13643-020-01542-z) | 検索報告 |
-| R31 | [Context Has a Price (2026)](https://arxiv.org/abs/2611.22238) | 文脈・キャッシュ |
-
-- [軽量化・文書構造研究](efficiency.md)
-- [論文探索手順](../knowledge/literature-search.md)
-- [2026-12-16追加検索記録](searches/2026-12-16-efficiency.md)
-
 | R22 | [Lost in the Middle: How Language Models Use Long Contexts (2024)](https://aclanthology.org/2024.tacl-1.9/) | 長文脈 |
 | R23 | [LLMLingua: Compressing Prompts for Accelerated Inference of Large Language Models (2023)](https://aclanthology.org/2023.emnlp-main.825/) | 圧縮 |
 | R24 | [SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering (2024)](https://arxiv.org/abs/2405.15793) | ツール設計 |
@@ -54,17 +42,8 @@ Google Scholar、ACM DL、IEEE Xplore、CiNii Research、J-STAGE、出版社・�
 | R31 | [Language Model Tokenizers Introduce Unfairness Between Languages (2023)](https://arxiv.org/abs/2305.15425) | 言語・トークン |
 | R32 | [Do All Languages Cost the Same? (2023)](https://aclanthology.org/2023.emnlp-main.614/) | 多言語APIコスト |
 | R33 | [Large Language Models for Code Generation from Multilingual Prompts: A Curated Benchmark and a Study on Code Quality (2026)](https://arxiv.org/abs/2607.14816) | 多言語コード生成 |
+| R34 | [Context Has a Price (2026)](https://arxiv.org/abs/2611.22238) | 文脈・キャッシュ |
 
-論文探索の手順は [文献検索ナレッジ](../knowledge/literature-search.md) を参照。
+重複していたR22〜R30を統合。旧R31のうち Context Has a Price をR34へ変更し、言語トークナイザー研究をR31とする。書誌は既存記録から引き継いだもので、今回全件を原典と再照合したわけではない。
 
-## 調査記録テンプレート
-
-- 書誌・URL・確認日・確認範囲
-- 研究課題と対象（言語、端末、参加者、データセット等）
-- 提案手法・評価方法・結果
-- 著者が述べる限界／本プロジェクトへの外的妥当性
-- 実装済みライブラリと候補（公式資料・ライセンス）
-- 適用仮説・比較対象・評価指標
-- 採用状況と設計判断・実験へのリンク
-
-未確認項目は未確認と記載する。論文、標準仕様、公式技術文書、自分たちの判断を分ける。
+新規調査: [探索・評価・記録手順](../knowledge/literature-search.md) を参照。原典、確認範囲、対象、結果、限界、適用仮説を残す。

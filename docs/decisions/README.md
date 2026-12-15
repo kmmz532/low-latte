@@ -1,29 +1,15 @@
 # 設計判断 (ADR)
 
-開発上重要な判断、特に [開発原則](../principles.md) からの例外はここに記録する。
+採用済みの判断も再評価・撤回可能。現行の要件、根拠、比較結果を優先する。重要な変更は理由・代替案・適用範囲・検証・再評価条件を記録する。軽微な修正には個別ADRを要求しない。
 
-## 記録済み
+| ID | 2026-12-16の判断・理由 | 状態 |
+| --- | --- | --- |
+| ADR-001 | ライブラリ優先、自作最小化。R08は不要依存の評価の参考で、再利用を否定しない。仕様・性能・安全性等で合理的な例外を許容。 | 方針採用・定量効果未検証 |
+| ADR-002 | フォールバック一律禁止から原則不採用へ。強い理由があれば両経路を検証し採用。 | 方針採用 |
+| ADR-003 | プロダクト固定なし。旧mainを名前付きブランチに保存し、mainで次を開発。データを保護。 | 方針採用 |
+| ADR-004 | Markdown StudioからData Studioへ。R10の宣言的可視化で別用途の再利用を試す。旧版は markdown-studio (`321c4b432459d30cf7aa779d34a58c6505da877f`) に保存。 | 初期実装採用、E05〜E08参照 |
+| ADR-005 | 短いAI指示と必要時参照、公式根拠、仕様に基づくテスト、失敗時の標準トレース。R14〜R21を参考。 | 採用、効果未検証 |
+| ADR-006 | 汎用ナレッジと製品記録を分離、AI入口の英語を試験採用。個人の会話設定は含めない。R31〜R33。 | 採用、効果未検証 |
+| ADR-007 | 過去の文書・コード・判断を固定要件とせず、重複資料を廃止統合する。重要な実測と根拠は保持、詳細はGit履歴へ。 | 採用、再評価可能 |
 
-- [ADR-001: ライブラリ優先・自作コード最小化](001-library-first.md)
-- [ADR-002: フォールバックの原則不採用と例外](002-fallback-policy.md)
-- [ADR-003: プロダクトを固定しない](003-product-flexibility.md)
-
-- [ADR-004: Data Studioへの転換](004-data-studio.md)
-
-- [ADR-005: AI開発に必要な文脈と検証を優先](005-ai-development.md)
-
-- [ADR-006: 長期ナレッジの分離と軽量な入口](006-portable-knowledge.md)
-
-- [ADR-006: 再利用可能なナレッジとAI指示の言語](006-portable-knowledge.md)
-
-## テンプレート
-
-- ID・タイトル・日付
-- 状態: 提案 / 採用 / 保留 / 棄却 / 廃止
-- 背景と要求
-- 比較した選択肢（既存API・ライブラリ・自作）
-- 論文・仕様・実測・不具合の再現などの根拠
-- 決定と理由
-- 開発原則からの例外の有無、範囲、必要性
-- 利点・欠点・リスク・維持コスト
-- 評価結果、または今後の検証方法と再評価条件
+現行方針は [開発原則](../principles.md)、評価は [実験](../experiments/README.md)。過去の個別ADRの詳細（整理前）: [001](https://github.com/kmmz532/low-latte/blob/1eccf8f3276846cb2463fcc19e9254953dd4161a/docs/decisions/001-library-first.md) / [002](https://github.com/kmmz532/low-latte/blob/1eccf8f3276846cb2463fcc19e9254953dd4161a/docs/decisions/002-fallback-policy.md) / [003](https://github.com/kmmz532/low-latte/blob/1eccf8f3276846cb2463fcc19e9254953dd4161a/docs/decisions/003-product-flexibility.md) / [004](https://github.com/kmmz532/low-latte/blob/1eccf8f3276846cb2463fcc19e9254953dd4161a/docs/decisions/004-data-studio.md) / [005](https://github.com/kmmz532/low-latte/blob/1eccf8f3276846cb2463fcc19e9254953dd4161a/docs/decisions/005-ai-development.md) / [006](https://github.com/kmmz532/low-latte/blob/1eccf8f3276846cb2463fcc19e9254953dd4161a/docs/decisions/006-portable-knowledge.md)。

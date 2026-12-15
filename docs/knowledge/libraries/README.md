@@ -49,7 +49,7 @@
 - [Shoelaceの公式README](https://github.com/shoelace-style/shoelace): 後継はWeb Awesome。新規開発は後継候補を含めて比較。
 - [DuckDB-Wasmの公式資料](https://duckdb.org/docs/clients/wasm/overview): Arrowによるデータ交換。Data StudioのSQL分析を試す候補だが、起動・メモリを測る必要がある。
 - [ffmpeg.wasmの性能資料](https://github.com/ffmpegwasm/ffmpeg.wasm/blob/main/apps/website/docs/performance.md): ネイティブFFmpegとの性能差がある。ブラウザ完結の価値と計算コストを比較する。
-- [E03](../../experiments/E03-preview.md): morphdomは比較実験済み。採用判断は用途依存であり、全アプリで有利という結論ではない。
+- [E03](../../experiments/markdown-studio.md#e03-dom差分更新): morphdomは比較実験済み。採用判断は用途依存であり、全アプリで有利という結論ではない。
 
 ## 比較記録テンプレート
 

@@ -11,4 +11,4 @@
 - JavaScript Dead Code Identification Elimination Empirical Assessment Lacuna mobile web apps 10108937
 - How organisation of architecture documentation affects architectural knowledge retrieval 2016
 
-検索結果の総件数は未取得。上記は追加確認の記録であり、以前の探索の全検索式を再現したものではない。採用: R22〜R31（関連性、書誌・原典への参照があるため）。Diátaxisは実務資料。検索結果に含まれる二次解説・転載は原典が確認可能なら採用しない。R25/R31はプレプリントとして記録。全文精読、網羅性、独立した質評価は未実施。次回は各文献の被引用研究・反証・正式出版版を確認する。
+検索結果の総件数は未取得。上記は追加確認の記録であり、以前の探索の全検索式を再現したものではない。採用: R22〜R30・R34（当時R31）（関連性、書誌・原典への参照があるため）。Diátaxisは実務資料。検索結果に含まれる二次解説・転載は原典が確認可能なら採用しない。R25/R34はプレプリントとして記録。全文精読、網羅性、独立した質評価は未実施。次回は各文献の被引用研究・反証・正式出版版を確認する。
