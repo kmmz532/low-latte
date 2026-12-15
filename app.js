@@ -8,16 +8,49 @@ const sanitize = html => DOMPurify.sanitize(html, {
 const render = markdown => sanitize(marked.parse(markdown, { gfm: true }));
 
 try {
+  // Use pointer events instead of assuming that an entire device is hover-only or touch-only.
   const helpButtons = [...document.querySelectorAll('button[data-bs-toggle="tooltip"]')];
-  const tooltips = helpButtons.map(button => new bootstrap.Tooltip(button, {
-    trigger: matchMedia('(hover: hover)').matches ? 'hover focus' : 'click focus',
+  const tooltips = new Map(helpButtons.map(button => [button, new bootstrap.Tooltip(button, {
+    trigger: 'manual',
+    animation: false,
     container: 'body'
-  }));
+  })]));
+  let activeHelp = null;
+  const hideHelp = () => {
+    if (activeHelp) tooltips.get(activeHelp).hide();
+    activeHelp = null;
+  };
+  const showHelp = button => {
+    if (activeHelp === button) return;
+    hideHelp();
+    tooltips.get(button).show();
+    activeHelp = button;
+  };
+  for (const button of helpButtons) {
+    button.addEventListener('pointerenter', event => {
+      if (event.pointerType === 'mouse') showHelp(button);
+    });
+    button.addEventListener('pointerleave', event => {
+      if (event.pointerType === 'mouse' && activeHelp === button && !button.matches(':focus-visible')) hideHelp();
+    });
+    button.addEventListener('focus', () => {
+      if (button.matches(':focus-visible')) showHelp(button);
+    });
+    button.addEventListener('blur', () => {
+      if (activeHelp === button) hideHelp();
+    });
+    button.addEventListener('click', event => {
+      // A real tap must work even on hybrid devices reporting hover capability.
+      if (event.pointerType === 'mouse') showHelp(button);
+      else if (activeHelp === button) hideHelp();
+      else showHelp(button);
+    });
+  }
   document.addEventListener('pointerdown', event => {
-    tooltips.forEach((tooltip, i) => { if (!helpButtons[i].contains(event.target)) tooltip.hide(); });
+    if (activeHelp && !activeHelp.contains(event.target)) hideHelp();
   });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') tooltips.forEach(tooltip => tooltip.hide());
+    if (event.key === 'Escape') hideHelp();
   });
   const editor = new EasyMDE({
     element: $('editor'),

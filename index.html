@@ -16,6 +16,9 @@
     .CodeMirror { border: 0; border-radius: 0; }
     .editor-toolbar { border: 0; border-bottom: 1px solid var(--bs-border-color); border-radius: 0; }
     .markdown-body { overflow-wrap: anywhere; min-height: 24rem; }
+    @media (any-pointer: coarse) {
+      button[data-bs-toggle="tooltip"] { min-width: 44px; min-height: 44px; }
+    }
   </style>
 </head>
 <body class="bg-body-tertiary">
@@ -106,6 +109,6 @@ console.log("Hello, Markdown!");
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.min.js"></script>
-  <script src="./app.js"></script>
+  <script src="./app.js?v=2"></script>
 </body>
 </html>
