@@ -19,4 +19,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: |
           python3 -m http.server 8765 --bind 127.0.0.1 &
-          npx playwright test tests/smoke.spec.cjs --workers=1
+          npx playwright test tests/smoke.spec.cjs tests/startup.spec.cjs --workers=1 --reporter=list,json
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-research-results
+          path: test-results/
+          if-no-files-found: warn

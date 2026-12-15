@@ -30,6 +30,7 @@ try {
     status: ['autosave', 'lines', 'words']
   });
   const cm = editor.codemirror;
+  editor.toolbar_div.querySelectorAll('button').forEach(button => { button.tabIndex = 0; });
   const preview = $('preview');
   cm.getInputField().setAttribute('aria-label', 'Markdown本文');
 

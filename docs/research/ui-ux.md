@@ -13,3 +13,7 @@ Parhi, Karlson, Bederson. [公開抄録](https://www.microsoft.com/en-us/researc
 既存ツール: Bootstrapのレイアウト・ボタン・タブ、Tippy.jsのヘルプ。WCAG等の標準仕様は論文とは別の根拠として参照する。
 
 実験: [E01](../experiments/README.md#e01-スマホ操作性)。現時点で効果未測定。
+
+## 標準仕様による補足（2026-12-16）
+
+[WCAG 2.2](https://www.w3.org/TR/WCAG22/) の2.5.8と2.5.5を確認。44×44 CSS pxを本プロジェクトのスマホ操作領域の設計目標とする。適合性全体や利用者の操作精度は別途評価する。

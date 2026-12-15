@@ -20,7 +20,21 @@ for (const profile of ['Desktop Chrome', 'Pixel 7']) {
         await expect(page.locator('.editor-toolbar')).toHaveCSS('display', 'grid');
         expect(await page.locator('.editor-toolbar').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
         await expect(page.locator('.editor-toolbar button.emoji')).toBeInViewport();
+        for (const width of [320, 360, 393, 430, 575, 768]) {
+          await page.setViewportSize({ width, height: 850 });
+          await expect(page.locator('.editor-toolbar')).toHaveCSS('display', 'grid');
+          const sizes = await page.locator('.editor-toolbar button:visible').evaluateAll(buttons => buttons.map(button => { const { width, height } = button.getBoundingClientRect(); return { width, height }; }));
+          expect(sizes.length).toBeGreaterThan(0);
+          expect(sizes.every(size => size.width >= 43.9 && size.height >= 43.9)).toBe(true);
+          expect(await page.locator('.editor-toolbar').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+        }
+        await page.setViewportSize(device.viewport);
       }
+      const tools = page.locator('.editor-toolbar button:visible');
+      await expect(tools.first()).toHaveAttribute('tabindex', '0');
+      await tools.first().focus();
+      await page.keyboard.press('Tab');
+      await expect(tools.nth(1)).toBeFocused();
       await page.locator('.CodeMirror').click();
       await page.keyboard.type('# Smoke test');
       if (profile === 'Pixel 7') await page.locator('#preview-tab').tap();
