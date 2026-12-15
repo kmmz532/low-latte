@@ -44,7 +44,7 @@ emoji-picker { width: 100%; max-width: 100%; }
 }
 @media (any-pointer: coarse) {
   .btn-icon { min-width: 44px; min-height: 44px; }
-  .editor-toolbar { --tool-size: 36px; }
+  .EasyMDEContainer .editor-toolbar { --tool-size: 36px; }
   .editor-toolbar button { min-height: 40px; }
 }
 @media (max-width: 991.98px) {
