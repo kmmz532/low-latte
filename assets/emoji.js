@@ -1,4 +1,4 @@
-import { $, notify } from './ui.js?v=8';
+import { $, notify } from './ui.js?v=9';
 
 export function createEmojiTool() {
   const modal = () => bootstrap.Modal.getOrCreateInstance($('emoji-modal'));

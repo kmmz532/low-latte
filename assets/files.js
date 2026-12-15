@@ -1,5 +1,5 @@
-import { $, notify } from './ui.js?v=8';
-import { renderDocument } from './render.js?v=8';
+import { $, notify } from './ui.js?v=9';
+import { renderDocument } from './render.js?v=9';
 
 const download = (content, name, mime) => saveAs(new Blob([content], { type: mime + ';charset=utf-8' }), name);
 const exportStyles = () => [...document.head.querySelectorAll('link[data-export]')]

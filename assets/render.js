@@ -30,8 +30,8 @@ async function renderDiagram(mermaid, code) {
 export async function renderDocument(markdown) {
   const body = document.createElement('article');
   body.append(DOMPurify.sanitize(parse(markdown), { ...sanitizeOptions, RETURN_DOM_FRAGMENT: true }));
-  if (window.hljs) body.querySelectorAll('pre code:not(.language-mermaid)').forEach(block => hljs.highlightElement(block));
-  window.renderMathInElement?.(body, {
+  body.querySelectorAll('pre code:not(.language-mermaid)').forEach(block => hljs.highlightElement(block));
+  renderMathInElement(body, {
     delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
     throwOnError: false, trust: false
   });
