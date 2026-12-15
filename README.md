@@ -57,3 +57,5 @@ Settings → Pages → Deploy from a branch → main / (root) → Save
 ## 開発方針・研究資料
 
 [docs/README.md](docs/README.md) に論文調査、開発原則、設計判断、実験計画をまとめる。ライブラリの積極的な利用と自作コードの最小化を基本とし、合理的な根拠がある場合に限り例外を認める。詳細は [開発原則](docs/principles.md) を参照。
+
+プロダクト転換時は旧プロダクトを専用ブランチに保存し、新プロダクトを引き続き `main` で開発する。詳細は [ブランチ運用](docs/principles.md#プロダクト転換時のブランチ運用) を参照。
