@@ -9,17 +9,17 @@ permissions:
 jobs:
   smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-save --package-lock=false @playwright/test@1.58.2
+      - run: npm install --no-save --package-lock=false @playwright/test@1.58.2 morphdom@2.7.4
       - run: npx playwright install --with-deps chromium
       - run: |
           python3 -m http.server 8765 --bind 127.0.0.1 &
-          npx playwright test tests/smoke.spec.cjs tests/startup.spec.cjs --workers=1 --reporter=list,json
+          npx playwright test tests/smoke.spec.cjs tests/startup.spec.cjs tests/preview.spec.cjs --workers=1 --reporter=list,json
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/report.json
       - uses: actions/upload-artifact@v4
