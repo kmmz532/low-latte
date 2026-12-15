@@ -64,3 +64,41 @@ for (const profile of ['Desktop Chrome', 'Pixel 7']) {
     } finally { await context.close(); }
   });
 }
+
+test('Startup failures do not leave an empty loading chart', async ({ browser }) => {
+  const { defaultBrowserType, ...device } = devices['Pixel 7'];
+  for (const pattern of ['**/app.js?*', '**/papaparse.min.js']) {
+    const context = await browser.newContext(device);
+    try {
+      await context.route(pattern, route => route.abort());
+      const page = await context.newPage();
+      await page.goto('http://127.0.0.1:8765/');
+      await expect(page.locator('#chart-status')).toHaveText('アプリの起動に失敗した。');
+      await expect(page.locator('#error')).toBeVisible();
+      await expect(page.locator('#chart')).toHaveAttribute('aria-busy', 'false');
+      await expect(page.locator('#chart-spinner')).toBeHidden();
+      await expect(page.locator('#x')).toBeDisabled();
+      expect(await page.locator('#chart').evaluate(el => el.getBoundingClientRect().height)).toBeLessThan(20);
+    } finally { await context.close(); }
+  }
+});
+
+test('Nominal-only CSV and repeated file selection', async ({ page }) => {
+  await page.goto('http://127.0.0.1:8765/');
+  await expect(page.locator('#chart svg.marks')).toBeVisible();
+  const file = { name: 'nominal.csv', mimeType: 'text/csv', buffer: Buffer.from('category\nA\nB\nA\n') };
+  await page.locator('#file').setInputFiles(file);
+  await expect(page.locator('#summary')).toContainText('nominal.csv · 3 行');
+  await expect(page.locator('#y')).toHaveValue('count');
+  await expect(page.locator('#aggregate')).toBeDisabled();
+  await expect(page.locator('#mark option[value=histogram]')).toBeDisabled();
+  await expect(page.locator('#chart')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('#chart svg.marks')).toBeVisible();
+  await expect(page.locator('#file')).toHaveValue('');
+  await page.locator('#sample').click();
+  await expect(page.locator('#summary')).toContainText('6 行');
+  await page.locator('#file').setInputFiles(file);
+  await expect(page.locator('#summary')).toContainText('nominal.csv · 3 行');
+  await expect(page.locator('#chart')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('#error')).toBeHidden();
+});
