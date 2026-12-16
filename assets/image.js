@@ -22,6 +22,12 @@ export async function decodeSource(file) {
   if (isTiff(file)) return decodeTiff(file, Math.min(limits.pixels,8_000_000));
   return createImageBitmap(file,{imageOrientation:'from-image'}).catch(()=>{throw new Error('このブラウザでは画像を読み込めません（未対応形式または破損）');});
 }
+export async function scaledPreview(source,maxEdge=512){
+ const scale=Math.min(1,maxEdge/Math.max(source.width,source.height));
+ if(scale===1)return encode(source,'image/png');
+ const c=document.createElement('canvas');c.width=Math.max(1,Math.round(source.width*scale));c.height=Math.max(1,Math.round(source.height*scale));
+ try{const ctx=c.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(source,0,0,c.width,c.height);return await encode(c,'image/png');}finally{c.width=c.height=1;}
+}
 export async function processImage(file, options, signal) {
   if (!accepts(file) || !settingsValid(options)) throw new Error('画像または加工設定が不正です');
   signal?.throwIfAborted();
@@ -64,8 +70,9 @@ export async function processImage(file, options, signal) {
     const fits = blob => blob.type===format && (!cap || blob.size<=cap);
     const result = async blob => {
       let previewBlob=blob;
-      if(format==='image/tiff') previewBlob=await encode(canvas,'image/png');
-      return {blob,width,height,previewBlob};
+      if(format==='image/tiff') previewBlob=await scaledPreview(canvas,1024);
+      const thumbnailBlob=Math.max(width,height)>512?await scaledPreview(canvas,512):previewBlob;
+      return {blob,width,height,previewBlob,thumbnailBlob};
     };
     for (let pass = 0; pass < 10; pass++) {
       render();

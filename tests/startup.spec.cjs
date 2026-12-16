@@ -34,3 +34,9 @@ test('PWA オフラインで基本変換・訪問済みページを利用でき�
  await context.setOffline(true);try{await page.reload();await expect(page.locator('#workspace')).toBeVisible();await page.locator('#files').setInputFiles(await imageFile(page,'offline.png',32,24));await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚');
  await page.goto('http://127.0.0.1:8765/');await expect(page.locator('#workspace')).toBeVisible();await page.goto('http://127.0.0.1:8765/convert/jpg-to-webp/');await expect(page.locator('h2')).toContainText('オフラインで利用できません');}finally{await context.setOffline(false);}
 });
+
+test('大きな加工結果は一覧サムネイルのみ縮小する',async({page})=>{
+ await open(page);await page.locator('#files').setInputFiles(await imageFile(page,'large.png',800,600));await page.locator('#format').selectOption('image/png');await page.locator('#target').fill('0');await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚');
+ expect(await page.locator('.thumb').evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]})).toEqual([512,384]);
+ await page.getByRole('button',{name:'プレビュー',exact:true}).click();expect(await page.locator('#preview-after').evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]})).toEqual([800,600]);
+});

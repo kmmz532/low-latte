@@ -1,5 +1,5 @@
 import './help.js?v=2';
-import {accepts,decodeSource,limits,encode,qualitySupported,outputName} from './image.js?v=8';
+import {accepts,decodeSource,limits,encode,qualitySupported,outputName,scaledPreview} from './image.js?v=9';
 import {releaseAvifWorker} from './codecs.js?v=2';
 const $=id=>document.getElementById(id);
 const split=document.body.dataset.mode==='split';
@@ -98,13 +98,13 @@ async function separate(signal){
     if(!blob||!blob.size||blob.type!==format)throw new Error('指定形式で出力できません');
     total+=blob.size;if(total>limits.totalBytes)throw new Error('出力容量が上限を超えます');
     const name=outputName('',format,used,$('split-prefix').value,$('split-start').valueAsNumber+outputs.length,$('split-digits').valueAsNumber);
-    const preview= format==='image/tiff'?await png(exportCanvas):blob;
+    const preview= format==='image/tiff'||Math.max(ow,oh)>512?await scaledPreview(exportCanvas,512):blob;
     const url=URL.createObjectURL(preview);outputs.push({blob,name,url,delay:f.delay});
    }
    if(f.disposalType===2)clear(d.left,d.top,d.width,d.height,f.transparentIndex!==undefined);
    else if(prior)ctx.putImageData(prior,0,0);
   }
-  for(const o of outputs){const figure=document.createElement('figure'),img=document.createElement('img'),caption=document.createElement('figcaption');img.src=o.url;img.alt=o.name;img.loading='lazy';caption.textContent=o.name+' · '+o.delay+' ms';figure.append(img,caption,button('保存',()=>save(o.blob,o.name),false));$('gif-frames').append(figure);}
+  for(const o of outputs){const figure=document.createElement('figure'),img=document.createElement('img'),caption=document.createElement('figcaption');img.src=o.url;img.alt=o.name;img.loading='lazy';img.decoding='async';caption.textContent=o.name+' · '+o.delay+' ms';figure.append(img,caption,button('保存',()=>save(o.blob,o.name),false));$('gif-frames').append(figure);}
  }finally{releaseAvifWorker();c.width=c.height=patch.width=patch.height=exportCanvas.width=exportCanvas.height=1;}
 }
 $('gif-run').addEventListener('click',async()=>{if(busy||!valid())return;resetOutput();busy=true;controller=new AbortController();render();try{if(split)await separate(controller.signal);else await make(controller.signal);$('gif-results').hidden=false;status(split?outputs.length+'フレームを分解しました。':files.length+'フレームのGIFを作成しました。');}catch(e){resetOutput();status(controller.signal.aborted?'処理を中止しました。':e.message||'処理に失敗しました');}finally{controller=null;busy=false;render();}});

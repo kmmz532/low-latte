@@ -1,5 +1,5 @@
 import './assets/help.js?v=2';
-import { accepts, limits, settingsValid, processImage, outputName, qualitySupported, decodeSource } from './assets/image.js?v=7';
+import { accepts, limits, settingsValid, processImage, outputName, qualitySupported, decodeSource } from './assets/image.js?v=9';
 const $ = id => document.getElementById(id);
 const rows = [];
 const sourceMime = document.body.dataset.sourceMime;
@@ -15,7 +15,7 @@ const settings = () => fixedOutput ? ({
 }) : ({format: currentFormat(), edge: $('edge').valueAsNumber, target: $('target').valueAsNumber, quality: Number($('quality').value) / 100, shrink: $('shrink').checked,mode:$('resize-mode').value,width:$('width').valueAsNumber,height:$('height').valueAsNumber,rotation:Number($('rotation').value),flip:$('flip').checked,naming:$('naming').value,prefix:$('prefix').value,percent:$('percent').valueAsNumber,flipY:$('flip-y').checked,background:$('background-mode').value==='color'?$('background').value:null,sequenceStart:$('sequence-start').valueAsNumber});
 const validSettings=()=>{const s=settings();return settingsValid(s)&&(s.naming!=='sequence'||(Number.isInteger(s.sequenceStart)&&s.sequenceStart>=0&&s.sequenceStart<=999999));};
 const results = () => rows.filter(row => row.result);
-function release(row) { if (row.url) URL.revokeObjectURL(row.url); row.url = null; row.result = null; row.error = ''; }
+function release(row) { if (row.url) URL.revokeObjectURL(row.url); if(row.thumbUrl&&row.thumbUrl!==row.url)URL.revokeObjectURL(row.thumbUrl);row.thumbUrl=null;row.url = null; row.result = null; row.error = ''; }
 function download(blob, name) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a'); link.href = url; link.download = name; link.click();
@@ -59,7 +59,7 @@ function render() {
   }
   $('list').replaceChildren(...rows.map(row => {
     const li = node('li'), info = node('div', undefined, 'file-info'), details = node('div');
-    if (row.url) { const img = node('img', undefined, 'thumb'); img.src = row.url; img.alt = '加工後のプレビュー'; info.append(img); }
+    if (row.url) { const img = node('img', undefined, 'thumb'); img.src = row.thumbUrl||row.url;img.loading='lazy';img.decoding='async'; img.alt = '加工後のサムネイル'; info.append(img); }
     details.append(node('span', row.file.name, 'file-name'));
     details.append(node('small', formatBytes(row.file.size) + (row.result ? ' → ' + formatBytes(row.result.blob.size) + ' · ' + row.result.width + ' × ' + row.result.height + ' px' : '')));
     if (row.result && row.result.name !== row.file.name) details.append(node('small', row.result.name));
@@ -187,7 +187,7 @@ $('run').addEventListener('click', async () => {
         const result = await processImage(row.file, options, signal);
         if (outputBytes + result.blob.size > limits.totalBytes) throw new Error('出力合計100 MBの上限を超えます');
         result.name = outputName(row.file.name, options.format, used,options.prefix,options.naming==='sequence'?options.sequenceStart+finished:null);
-        row.url = URL.createObjectURL(result.previewBlob); row.result = result; outputBytes += result.blob.size;
+        row.url = URL.createObjectURL(result.previewBlob);row.thumbUrl=result.thumbnailBlob===result.previewBlob?row.url:URL.createObjectURL(result.thumbnailBlob); row.result = result; outputBytes += result.blob.size;
       } catch (error) {
         if (signal.aborted) break;
         row.error = error.message || '画像を処理できませんでした';
