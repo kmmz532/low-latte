@@ -23,3 +23,7 @@ Canvas/createImageBitmap/toBlobで画像処理。圧縮の画質探索は最大7
 再エンコードでEXIF等のメタデータを保持しない。アニメーション保持、HEIC、SVG、色プロファイル厳密保持、PWA、オフラインZIPは対象外。デコード時点のメモリ負荷はブラウザ依存。画質探索は最高画質の数学的保証ではない。最小容量に収まらない場合は明示的エラー。料金プランは導入しない。
 
 市場根拠と限界は [市場調査](research/searches/2026-12-16-image-market.md)。検証はtests/とHANDOFFを参照。
+
+## 変換専用URL
+
+初期10組の専用ページは `convert/<from>-to-<to>/`。入力・出力を固定し、容量制限なし・追加縮小なしを初期値とする。ICOは長辺256px、他は8192pxの上限。詳細加工設定は変更できる。タイトル・見出し・入力選択・出力選択が一致し、その場で変換・保存できる。汎用ページへ戻るリンクと他の専用ページへのリンクを置く。生成元はindex.htmlとscripts/converter-pages.json、生成コマンドはnode scripts/generate-converters.cjs。sitemap.xmlとcanonicalは公開ベース https://kmmz.jp/low-latte/ に合わせる。SEOの根拠と評価は[調査記録](research/searches/2026-12-16-conversion-seo.md)。

@@ -150,3 +150,37 @@ test('ICOの長辺上限は256px',async({page})=>{
  await page.locator('#format').selectOption('image/x-icon');await page.locator('#target').fill('0');await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚');
  const p=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const d=await p;const bytes=await fs.readFile(await d.path());expect(bytes[6]).toBe(0);expect(bytes[7]).toBe(128);
 });
+
+test('専用変換ページの生成物・リンク・初期値',async({page})=>{
+ const {execFileSync}=require('node:child_process');
+ execFileSync(process.execPath,['scripts/generate-converters.cjs','--check'],{cwd:process.cwd()});
+ const config=require('../scripts/converter-pages.json');
+ await open(page);await page.locator('.converter-links summary').click();
+ for(const route of config.routes){
+  const slug=route.from+'-to-'+route.to;
+  await expect(page.locator('.converter-links a[href="./convert/'+slug+'/"]')).toHaveCount(1);
+ }
+ for(const route of config.routes){
+  const slug=route.from+'-to-'+route.to,src=config.formats[route.from],dst=config.formats[route.to];
+  await page.goto('http://127.0.0.1:8765/convert/'+slug+'/');
+  await expect(page.locator('#workspace')).toBeVisible();
+  await expect(page.locator('h1')).toHaveText(src.label+' to '+dst.label);
+  await expect(page.locator('#format')).toHaveValue(dst.mime);
+  await expect(page.locator('#format')).toBeDisabled();
+  await expect(page.locator('#target')).toHaveValue('0');
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href',config.base+'convert/'+slug+'/');
+ }
+});
+test('PNG to ICOページで実際に変換できる',async({page})=>{
+ await page.goto('http://127.0.0.1:8765/convert/png-to-ico/');
+ await expect(page.locator('#workspace')).toBeVisible();
+ await expect(page.locator('#edge')).toHaveValue('256');
+ const input=await imageFile(page,'sample.png',32,24);
+ await page.locator('#files').setInputFiles({...input,name:'wrong.jpg',mimeType:'image/jpeg'});
+ await expect(page.locator('#count')).toHaveText('0枚');
+ await expect(page.locator('#notice')).toContainText('入力形式と異なります');
+ await page.locator('#files').setInputFiles(input);await page.locator('#run').click();
+ await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚');
+ const p=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const d=await p;
+ expect(d.suggestedFilename()).toBe('sample.ico');expect((await fs.readFile(await d.path())).subarray(0,6).toString('hex')).toBe('000001000100');
+});

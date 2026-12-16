@@ -1,0 +1,109 @@
+{
+  "base": "https://kmmz.jp/low-latte/",
+  "formats": {
+    "png": {
+      "label": "PNG",
+      "mime": "image/png",
+      "accept": "image/png,.png",
+      "extensions": [
+        "png"
+      ]
+    },
+    "jpg": {
+      "label": "JPG",
+      "mime": "image/jpeg",
+      "accept": "image/jpeg,.jpg,.jpeg,.jfif",
+      "extensions": [
+        "jpg",
+        "jpeg",
+        "jfif"
+      ]
+    },
+    "webp": {
+      "label": "WebP",
+      "mime": "image/webp",
+      "accept": "image/webp,.webp",
+      "extensions": [
+        "webp"
+      ]
+    },
+    "ico": {
+      "label": "ICO",
+      "mime": "image/x-icon",
+      "accept": "image/x-icon,image/vnd.microsoft.icon,.ico",
+      "extensions": [
+        "ico"
+      ]
+    },
+    "avif": {
+      "label": "AVIF",
+      "mime": "image/avif",
+      "accept": "image/avif,.avif",
+      "extensions": [
+        "avif"
+      ]
+    },
+    "tiff": {
+      "label": "TIFF",
+      "mime": "image/tiff",
+      "accept": "image/tiff,image/x-tiff,.tif,.tiff",
+      "extensions": [
+        "tif",
+        "tiff"
+      ]
+    }
+  },
+  "routes": [
+    {
+      "from": "png",
+      "to": "ico",
+      "note": "WebサイトのfaviconやWindows用アイコン向け。透過を維持し、長辺256px以下の単一サイズICOを生成する。",
+      "edge": 256
+    },
+    {
+      "from": "ico",
+      "to": "png",
+      "note": "アイコンを編集・閲覧しやすいPNGへ変換する。複数サイズを含むICOではブラウザが選択した画像を使用する。"
+    },
+    {
+      "from": "webp",
+      "to": "png",
+      "note": "WebP画像をPNG対応の編集ソフト等で利用するために変換する。透明部分を保持する。"
+    },
+    {
+      "from": "webp",
+      "to": "jpg",
+      "note": "WebPをJPEGへ変換し、JPEGのみ対応するサービスやソフトで利用する。透明部分は白になる。"
+    },
+    {
+      "from": "png",
+      "to": "jpg",
+      "note": "写真などのPNGをJPEGへ変換する。透過部分は白になり、画質を調整できる。"
+    },
+    {
+      "from": "jpg",
+      "to": "png",
+      "note": "JPEGをPNGへ変換する。元画像で失われた画質や透明情報は復元されない。"
+    },
+    {
+      "from": "png",
+      "to": "webp",
+      "note": "Webサイト向けにPNGをWebPに変換する。透過を維持し、画質を調整できる。"
+    },
+    {
+      "from": "jpg",
+      "to": "webp",
+      "note": "写真をWeb向けのWebPに変換する。出力が必ず小さくなるとは限らない。"
+    },
+    {
+      "from": "avif",
+      "to": "jpg",
+      "note": "AVIFをより広く利用できるJPEGへ変換する。入力のデコードはブラウザに依存し、透明部分は白になる。"
+    },
+    {
+      "from": "tiff",
+      "to": "jpg",
+      "note": "TIFFの先頭ページをJPEGへ変換する。入力800万画素まで。複数ページや厳密な色管理は保持しない。"
+    }
+  ]
+}

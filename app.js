@@ -1,6 +1,10 @@
 import { accepts, limits, settingsValid, processImage, outputName, qualitySupported, decodeSource } from './assets/image.js?v=6';
 const $ = id => document.getElementById(id);
 const rows = [];
+const sourceMime = document.body.dataset.sourceMime;
+const sourceAccept = document.body.dataset.sourceAccept?.split(',') || [];
+const sourceExtensions = document.body.dataset.sourceExt?.split(',') || [];
+const acceptsSource = file => !sourceMime || sourceAccept.includes(file.type) || ((!file.type || file.type==='application/octet-stream') && sourceExtensions.includes(file.name.split('.').pop().toLowerCase()));
 let busy = false, controller = null;
 const formatBytes = size => size < 1_000_000 ? (size / 1000).toFixed(1) + ' kB' : (size / 1_000_000).toFixed(2) + ' MB';
 const settings = () => ({format: $('format').value, edge: $('edge').valueAsNumber, target: $('target').valueAsNumber, quality: Number($('quality').value) / 100, shrink: $('shrink').checked,mode:$('resize-mode').value,width:$('width').valueAsNumber,height:$('height').valueAsNumber,rotation:Number($('rotation').value),flip:$('flip').checked,naming:$('naming').value,prefix:$('prefix').value});
@@ -108,9 +112,10 @@ function add(files) {
   let total = rows.reduce((n, row) => n + row.file.size, 0), rejected = 0;
   const reasons = new Set();
   for (const file of files) {
-    if (!accepts(file) || rows.length >= limits.count || total + file.size > limits.totalBytes) {
+    if (!accepts(file) || !acceptsSource(file) || rows.length >= limits.count || total + file.size > limits.totalBytes) {
       rejected++;
       if (!accepts(file)) reasons.add('対応画像形式・1枚20 MB以下');
+      if (!acceptsSource(file)) reasons.add('このページの入力形式と異なります');
       if (rows.length >= limits.count) reasons.add('最大50枚');
       if (total + file.size > limits.totalBytes) reasons.add('合計100 MB以下');
       continue;

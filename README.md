@@ -22,4 +22,8 @@ npx playwright test tests --workers=1 --trace retain-on-failure
 
 追加形式とZIPの処理には固定版ライブラリのCDN取得が必要。追加形式の出力とTIFF入力は800万画素まで。ICOは最大256px。旧Markdown Studioのオフライン版を開いている場合は全タブを閉じ、オンラインで開き直す。旧保存データは消去しない。
 
+## 変換専用ページ
+
+[PNG → ICO](https://kmmz.jp/low-latte/convert/png-to-ico/) などの共有可能な変換URLを提供する。設定・変換処理は共通。ルートHTMLや変換定義の変更後は `node scripts/generate-converters.cjs` で静的ページとサイトマップを更新し、`--check` で整合性を確認する。配信時にビルドは不要。
+
 [開発資料](docs/README.md) · [仕様](docs/product.md) · [AI向け指示](AGENTS.md)
