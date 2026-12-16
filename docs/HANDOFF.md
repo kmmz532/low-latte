@@ -7,3 +7,5 @@
 次: 最新CI、複雑なGIFのフレーム合成検証、HEIC/JXL等のコーデック調査、実機・ユーザー評価。Pages直接デプロイへの移行は [deployment.md](deployment.md) を参照。
 
 [製品仕様](product.md) / [市場調査](research/searches/2026-12-16-image-market.md) / [UIナレッジ](knowledge/interaction-design.md)
+
+PWA・公開メタデータ: 全76ページの共通ヘッド、manifest、アイコン、OGP、構造化データ、オフラインキャッシュを追加。生成の再実行一致を確認。最新CI、実機インストール、検索索引・SNS表示は未確認。

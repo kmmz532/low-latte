@@ -9,7 +9,8 @@ function routesFor(config){
   return {from,to,src,dst,slug,edge:dst.edge,note:config.overrides[slug]||src.inputNote+" "+dst.outputNote};
  }));
 }
-function generate(html,config){
+function generate(html,config,extraPages={}){
+ html=html.replace(/<!-- shared-head:start -->[\s\S]*?<!-- shared-head:end -->\n?/g,'');
  const esc=s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
  const routes=routesFor(config);
  const canonical=url=>`<link rel="canonical" href="${esc(url)}">`;
@@ -52,18 +53,51 @@ function generate(html,config){
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="description" content="RasterRelayの画像変換ツール一覧。${routes.length}種類の変換から選べる。">${canonical(config.base+"convert/")}<title>画像変換ツール一覧 | RasterRelay</title><link rel="stylesheet" href="${style}"></head>
 <body><header><div class="header-inner"><h1>変換ツール</h1></div></header><main>${crumbs("../","")}<p class="catalog-count">${routes.length}種類</p><div class="catalog-jump" aria-label="入力形式">${Object.entries(config.formats).map(([id,fmt])=>`<a href="#${id}">${fmt.label}</a>`).join("")}</div><nav class="converter-links" aria-label="GIFツール"><a href="../gif-maker/">GIFアニメーション作成</a> <a href="../gif-splitter/">GIF分解</a></nav><div class="catalog-grid">${Object.entries(config.formats).map(([id,fmt])=>`<section class="panel" id="${id}"><h2>${fmt.label}から変換</h2><div class="converter-grid">${routes.filter(r=>r.from===id).map(r=>link(r,"./")).join("")}</div></section>`).join("")}</div></main></body></html>\n`;
  const sitemap='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+[config.base,config.base+"convert/",config.base+"gif-maker/",config.base+"gif-splitter/",...routes.map(r=>config.base+"convert/"+r.slug+"/")].map(u=>`  <url><loc>${esc(u)}</loc></url>`).join("\n")+'\n</urlset>\n';
- return {"index.html":root,"convert/index.html":catalog,...pages,"sitemap.xml":sitemap};
+ const files={"index.html":root,"convert/index.html":catalog,...pages,...extraPages,"sitemap.xml":sitemap};
+ for(const name of Object.keys(files))if(name.endsWith("index.html"))files[name]=decorate(files[name],config,name);
+ files["assets/pwa-release.js"]=releaseManifest(files);
+ return files;
 }
+function decorate(html,config,name){
+ html=html.replace(/<!-- shared-head:start -->[\s\S]*?<!-- shared-head:end -->\n?/g,'');
+ const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+ const decode=s=>s.replace(/&(amp|quot|lt|gt);/g,(_,x)=>({amp:'&',quot:'"',lt:'<',gt:'>'}[x]));
+ const prefix='../'.repeat(name.split('/').length-1)||'./';
+ const url=html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
+ const title=decode(html.match(/<title>([^<]+)<\/title>/)[1]);
+ const description=decode(html.match(/<meta name="description" content="([^"]+)"/)[1]);
+ if(!url)throw new Error('No canonical: '+name);
+ const image=config.base+'assets/ogp.png';
+ const list=[{name:'RasterRelay',url:config.base}];
+ if(name.startsWith('convert/'))list.push({name:'変換ツール',url:config.base+'convert/'});
+ if(name!=='index.html'&&name!=='convert/index.html')list.push({name:title.split(' | ')[0].replace(' — 無料画像変換',''),url});
+ const graph=[];
+ if(name==='index.html')graph.push({'@type':'WebApplication',name:'RasterRelay',url,description,applicationCategory:'MultimediaApplication',operatingSystem:'Any',isAccessibleForFree:true,offers:{'@type':'Offer',price:0,priceCurrency:'JPY'},image});
+ if(list.length>1)graph.push({'@type':'BreadcrumbList',itemListElement:list.map((x,i)=>({'@type':'ListItem',position:i+1,name:x.name,item:x.url}))});
+ const structured=graph.length?'<script type="application/ld+json">'+JSON.stringify({'@context':'https://schema.org','@graph':graph}).replaceAll('<','\\u003c')+'</script>':'';
+ const meta=(property,content)=>'<meta property="'+property+'" content="'+esc(content)+'">';
+ const twitter=(name,content)=>'<meta name="'+name+'" content="'+esc(content)+'">';
+ const common=['<link rel="icon" href="'+prefix+'assets/icon.svg" type="image/svg+xml">','<link rel="icon" href="'+prefix+'assets/icon-48.png" type="image/png" sizes="48x48">','<link rel="apple-touch-icon" href="'+prefix+'assets/apple-touch-icon.png" sizes="180x180">','<link rel="manifest" href="'+prefix+'manifest.webmanifest">','<meta name="theme-color" content="#173354">',meta('og:type','website'),meta('og:site_name','RasterRelay'),meta('og:locale','ja_JP'),meta('og:title',title),meta('og:description',description),meta('og:url',url),meta('og:image',image),meta('og:image:type','image/png'),meta('og:image:width','1200'),meta('og:image:height','630'),meta('og:image:alt','RasterRelay — Image tools in your browser'),twitter('twitter:card','summary_large_image'),twitter('twitter:title',title),twitter('twitter:description',description),twitter('twitter:image',image),structured,'<script type="module" src="'+prefix+'assets/pwa.js?v=1"></script>'].filter(Boolean).join('\n');
+ return html.replace('</head>','<!-- shared-head:start -->\n'+common+'\n<!-- shared-head:end -->\n</head>');
+}
+function releaseManifest(files){
+ const pages=Object.keys(files).filter(n=>n.endsWith('index.html')).map(n=>n.slice(0,-10));
+ const core=['./','convert/','gif-maker/','gif-splitter/','offline.html','manifest.webmanifest','assets/icon.svg','assets/icon-48.png','assets/apple-touch-icon.png','assets/icon-192.png','assets/icon-512.png','assets/style.css?v=12','app.js?v=11','assets/help.js?v=2','assets/image.js?v=7','assets/image.js?v=8','assets/codecs.js?v=2','assets/containers.js?v=1','assets/avif-worker.js?v=1','assets/gif-tools.js?v=4','assets/pwa.js?v=1'];
+ return 'const RELEASE='+JSON.stringify({version:'pwa-20261216-1',pages,core})+';\n';
+}
+
 module.exports={routesFor,generate};
 if(require.main===module){
  const outputArg=process.argv.indexOf('--output');
  const output=outputArg<0?root:path.resolve(root,process.argv[outputArg+1]);
  if(output!==root&&output!==path.join(root,'_site'))throw new Error('Use --output _site');
- const files=generate(fs.readFileSync(path.join(root,'index.html'),'utf8'),config);
+ const read=name=>fs.readFileSync(path.join(root,name),'utf8');
+ const extras=Object.fromEntries(['gif-maker/index.html','gif-splitter/index.html'].map(n=>[n,read(n)]));
+ const files=generate(read('index.html'),config,extras);
  let mismatch=false;
  if(output!==root&&!process.argv.includes('--check')){
   fs.rmSync(output,{recursive:true,force:true});fs.mkdirSync(output,{recursive:true});
-  for(const name of ['assets','app.js','sw.js','gif-maker','gif-splitter','CNAME','.nojekyll']){
+  for(const name of ['assets','app.js','sw.js','manifest.webmanifest','offline.html','gif-maker','gif-splitter','CNAME','.nojekyll']){
    const src=path.join(root,name);if(fs.existsSync(src))fs.cpSync(src,path.join(output,name),{recursive:true});
   }
   fs.writeFileSync(path.join(output,'.nojekyll'),'');

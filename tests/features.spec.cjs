@@ -1,4 +1,5 @@
 const {test,expect}=require('@playwright/test');
+test.use({serviceWorkers:'block'});
 const {open,imageFile}=require('./image-fixture.cjs');
 const fs=require('node:fs/promises');
 test('ZIP出力と名前の重複回避',async({page})=>{

@@ -31,3 +31,7 @@ npx playwright test tests --workers=1 --trace retain-on-failure
 [PNG → ICO](https://kmmz.jp/low-latte/convert/png-to-ico/) などの共有可能な変換URLを提供する。[変換ツール一覧](https://kmmz.jp/low-latte/convert/) から9形式の異なる入出力72組を選べる。形式定義から全組を生成し、パンくずとサイトマップも同期する。`node scripts/generate-converters.cjs` は現行ブランチ公開用の生成、`node scripts/generate-converters.cjs --output _site` はクリーンな公開成果物の生成。`--check` は生成物との整合性を確認する。Actions移行手順は [公開手順](docs/deployment.md)。
 
 [開発資料](docs/README.md) · [仕様](docs/product.md) · [AI向け指示](AGENTS.md)
+
+## PWA・検索・共有
+
+manifest、favicon、OGP、canonical、パンくず構造化データを共通生成する。オンラインで初回起動後、基本加工と訪問済みページはオフライン利用可能。追加コーデック・ZIPは利用時取得で完全オフラインは保証しない。ユーザー画像はキャッシュに保存しない。

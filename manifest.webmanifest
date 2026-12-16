@@ -1,0 +1,40 @@
+{
+  "id": "./",
+  "name": "RasterRelay — 画像加工・変換",
+  "short_name": "RasterRelay",
+  "description": "ブラウザ内で画像を一括加工・変換する無料ツール",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f6f8",
+  "theme_color": "#173354",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "変換ツール",
+      "url": "convert/"
+    },
+    {
+      "name": "GIF作成",
+      "url": "gif-maker/"
+    },
+    {
+      "name": "GIF分解",
+      "url": "gif-splitter/"
+    }
+  ]
+}
