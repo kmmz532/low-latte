@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" data-export>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.21/theme/material-darker.min.css">
   <link rel="stylesheet" href="https://unpkg.com/tippy.js@6.3.7/dist/tippy.css">
-  <link rel="stylesheet" href="./assets/style.css?v=14">
+  <link rel="stylesheet" href="./assets/style.css?v=17">
 </head>
 <body class="bg-body-tertiary">
   <nav class="navbar bg-body border-bottom py-1">
@@ -43,7 +43,12 @@
   <main class="container-fluid px-2 px-lg-4 py-2">
     <input type="file" id="file" accept=".md,.markdown,.txt,text/plain,text/markdown" hidden>
     <div id="load-error" class="alert alert-danger d-none" role="alert">初期化できなかった。</div>
-    <div class="nav nav-underline nav-justified d-lg-none mb-2 border-bottom gap-0" role="tablist" aria-label="表示切り替え">
+    <div class="document-bar d-flex align-items-center gap-2 mb-2">
+      <span class="small text-body-secondary text-truncate flex-grow-1" id="document-name">document.md</span>
+      <span class="small text-body-secondary text-nowrap" id="document-status"></span>
+      <button type="button" id="quick-save" class="btn btn-sm btn-icon" title="Markdownを保存" aria-label="Markdownを保存" disabled><i class="fa fa-download" aria-hidden="true"></i></button>
+    </div>
+    <div class="nav nav-pills nav-justified d-lg-none mb-2 p-1 gap-1 bg-body-secondary rounded" role="tablist" aria-label="表示切り替え">
       <button class="nav-link active" id="edit-tab" data-bs-toggle="tab" data-bs-target="#edit-pane" type="button" role="tab" aria-controls="edit-pane" aria-selected="true">編集</button>
       <button class="nav-link" id="preview-tab" data-bs-toggle="tab" data-bs-target="#preview-pane" type="button" role="tab" aria-controls="preview-pane" aria-selected="false">プレビュー</button>
     </div>
@@ -92,7 +97,7 @@
   <script src="https://unpkg.com/@popperjs/core@2.11.8/dist/umd/popper.min.js"></script>
   <script src="https://unpkg.com/tippy.js@6.3.7/dist/tippy.umd.min.js"></script>
   <script type="module">
-    import('./app.js?v=16').catch(error => {
+    import('./app.js?v=17').catch(error => {
       const alert = document.getElementById('load-error');
       alert.textContent = 'アプリを読み込めなかった：' + error.message;
       alert.classList.remove('d-none');

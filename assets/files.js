@@ -21,6 +21,7 @@ export function initFiles(editor) {
       if (editor.value() !== originalMarkdown) return notify('編集中の文章を保護するため、読み込みを中止した');
       editor.value(importedMarkdown);
       filename = file.name.replace(/\.[^.]+$/, '') || 'document';
+      $('document-name').textContent = filename + '.md';
       notify(file.name + ' を開いた');
     } catch { if (revision === readRevision) notify('ファイルを読み込めなかった'); }
   }
@@ -45,6 +46,8 @@ export function initFiles(editor) {
     } catch { notify('コピーできなかった。本文を選択してコピーしてほしい。'); }
   };
   $('save-md').onclick = () => download(editor.value(), filename + '.md', 'text/markdown');
+  $('quick-save').onclick = $('save-md').onclick;
+  $('quick-save').disabled = false;
   $('save-html').onclick = async () => {
     const name = filename;
     try {

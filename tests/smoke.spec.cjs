@@ -17,14 +17,15 @@ for (const profile of ['Desktop Chrome', 'Pixel 7']) {
       await page.locator('#theme').click();
       await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'light');
       if (profile === 'Pixel 7') {
-        await expect(page.locator('.editor-toolbar')).toHaveCSS('display', 'grid');
-        expect(await page.locator('.editor-toolbar').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-        await expect(page.locator('.editor-toolbar button.emoji')).toBeInViewport();
+        await expect(page.locator('.editor-toolbar')).toHaveCSS('display', 'flex');
+        await expect(page.getByRole('button', { name: 'その他の編集ツール' })).toBeVisible();
+        await expect(page.locator('.editor-toolbar > button.emoji')).toBeHidden();
         for (const width of [320, 360, 393, 430, 575, 768]) {
           await page.setViewportSize({ width, height: 850 });
-          await expect(page.locator('.editor-toolbar')).toHaveCSS('display', 'grid');
+          await expect(page.locator('.editor-toolbar')).toHaveCSS('display', 'flex');
+          expect(await page.locator('.editor-toolbar').evaluate(el => el.getBoundingClientRect().height)).toBeLessThanOrEqual(56);
           const sizes = await page.locator('.editor-toolbar button:visible').evaluateAll(buttons => buttons.map(button => { const { width, height } = button.getBoundingClientRect(); return { width, height }; }));
-          expect(sizes.length).toBeGreaterThan(0);
+          expect(sizes.length).toBe(6);
           expect(sizes.every(size => size.width >= 43.9 && size.height >= 43.9)).toBe(true);
           expect(await page.locator('.editor-toolbar').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
         }

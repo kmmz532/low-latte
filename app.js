@@ -1,9 +1,10 @@
 import { $, initHelp, initTheme } from './assets/ui.js?v=9';
 import { render, renderDocument } from './assets/render.js?v=15';
 import { createEmojiTool } from './assets/emoji.js?v=15';
-import { initFiles } from './assets/files.js?v=15';
+import { initFiles } from './assets/files.js?v=17';
 import { initScrollSync } from './assets/scroll.js?v=13';
 import { initOffline } from './assets/pwa.js?v=16';
+import { initToolbar } from './assets/toolbar.js?v=17';
 
 const report = (stage, error) => {
   console.error(stage, error);
@@ -35,14 +36,19 @@ try {
     spellChecker: false,
     placeholder: 'Markdownで文章を書く…',
     minHeight: '24rem',
-    autosave: { enabled: true, uniqueId: 'low-latte-markdown-studio', delay: 500 },
+    autosave: { enabled: true, uniqueId: 'low-latte-markdown-studio', delay: 500, text: '自動保存 ', timeFormat: { locale: 'ja-JP' } },
     toolbar: ['bold', 'italic', 'strikethrough', 'heading', '|', 'quote', 'unordered-list', 'ordered-list', 'table', '|', 'link', 'image', 'code', math, emoji.toolbar, '|', 'undo', 'redo', 'fullscreen'],
     shortcuts: { togglePreview: null, toggleSideBySide: null },
     previewRender: render,
     status: ['autosave', 'lines', 'words']
   });
   const cm = editor.codemirror;
-  editor.toolbar_div.querySelectorAll('button').forEach(button => { button.tabIndex = 0; });
+  initToolbar(editor);
+  const autosaved = $('autosaved');
+  if (autosaved) {
+    $('document-status').append(autosaved);
+    cm.on('change', () => { autosaved.textContent = '未保存'; });
+  }
   const preview = $('preview');
   cm.getInputField().setAttribute('aria-label', 'Markdown本文');
 

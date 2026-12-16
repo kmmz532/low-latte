@@ -78,9 +78,9 @@ test('Preview recovers after a rendering error', async ({ page }) => {
   await page.goto(origin);
   await expect(page.locator('.CodeMirror')).toBeVisible();
   await page.evaluate(() => {
-    const parse = marked.parse;
-    marked.parse = () => { throw new Error('test render failure'); };
-    window.restoreParser = () => { marked.parse = parse; };
+    const original = window.marked;
+    window.marked = { parse() { throw new Error('test render failure'); } };
+    window.restoreParser = () => { window.marked = original; };
   });
   await edit(page, '# Failing');
   await expect(page.locator('#load-error')).toContainText('test render failure');
@@ -88,4 +88,24 @@ test('Preview recovers after a rendering error', async ({ page }) => {
   await edit(page, '# Recovered');
   await expect(page.locator('#preview h1')).toHaveText('Recovered');
   await expect(page.locator('#load-error')).toBeHidden();
+});
+
+test('Mobile overflow runs existing math command and quick save', async ({ browser }) => {
+  const { defaultBrowserType, ...device } = devices['Pixel 7'];
+  const context = await browser.newContext(device);
+  try {
+    const page = await context.newPage();
+    await page.goto(origin);
+    await expect(page.locator('.CodeMirror')).toBeVisible();
+    await page.getByRole('button', { name: 'その他の編集ツール' }).tap();
+    await expect(page.locator('.toolbar-more [data-tool="math"]')).toBeVisible();
+    await page.locator('.toolbar-more [data-tool="math"]').tap();
+    await expect(page.locator('.toolbar-more .dropdown-menu')).toBeHidden();
+    expect(await page.locator('.CodeMirror').evaluate(el => el.CodeMirror.getSelection())).toBe('x^2');
+    await expect(page.locator('#document-status')).toContainText('自動保存');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#quick-save').tap()]);
+    expect(await readFile(await download.path(), 'utf8')).toContain('x^2');
+    await page.locator('#preview-tab').tap();
+    await expect(page.locator('#preview .katex-display')).toBeVisible();
+  } finally { await context.close(); }
 });

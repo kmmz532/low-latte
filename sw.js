@@ -1,19 +1,20 @@
 // Bump the version and update the asset URLs when changing the offline shell.
 const prefix = 'markdown-studio:' + self.registration.scope + ':';
-const cacheName = prefix + '16';
+const cacheName = prefix + '17';
 const url = path => new URL(path, self.registration.scope).href;
 const shell = [
   "./index.html",
   "./manifest.webmanifest",
   "./assets/icon.svg",
-  "./assets/style.css?v=14",
-  "./app.js?v=16",
+  "./assets/style.css?v=17",
+  "./app.js?v=17",
   "./assets/ui.js?v=9",
   "./assets/render.js?v=15",
   "./assets/emoji.js?v=15",
-  "./assets/files.js?v=15",
+  "./assets/files.js?v=17",
   "./assets/scroll.js?v=13",
-  "./assets/pwa.js?v=16"
+  "./assets/pwa.js?v=16",
+  "./assets/toolbar.js?v=17"
 ].map(url);
 const dependencies = [
   "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
