@@ -46,3 +46,26 @@ test('タッチ操作でヘルプを開閉できる',async({browser})=>{
  await page.touchscreen.tap(2,2);await expect(page.locator('#help-target')).toBeHidden();
  }finally{await context.close();}
 });
+
+test('説明をヘルプに集約し、必要な警告・結果だけ表示する',async({page})=>{
+ await open(page);
+ await expect(page.locator('h1')).toHaveText('Image Studio');
+ await expect(page.locator('.results')).toBeHidden();
+ await expect(page.locator('#data-warning')).toBeHidden();
+ await expect(page.locator('#help-files')).toBeHidden();
+ await expect(page.locator('#help-target')).toBeHidden();
+ await expect(page.getByText('またはここにドロップ',{exact:true})).toHaveCount(0);
+ await page.locator('[popovertarget="help-files"]').click();
+ await expect(page.locator('#help-files')).toContainText('最大50枚');
+ await page.keyboard.press('Escape');
+ await page.locator('[popovertarget="help-target"]').click();
+ await expect(page.locator('#help-target')).toContainText('0は無制限');
+ await page.keyboard.press('Escape');
+ await page.locator('#files').setInputFiles(await imageFile(page,'a.png',32,24));
+ await expect(page.locator('#data-warning')).toBeVisible();
+ await expect(page.locator('.results')).toBeHidden();
+ await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚');
+ await expect(page.locator('#metrics')).toBeVisible();
+ await page.locator('#clear').click();await expect(page.locator('.results')).toBeHidden();
+ await expect(page.locator('#data-warning')).toBeHidden();
+});

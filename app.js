@@ -29,6 +29,7 @@ function render() {
   $('zip').disabled = busy || !results().length;
   $('cancel').hidden = !controller;
   $('format-warning').hidden = $('format').value !== 'image/jpeg';
+  $('data-warning').hidden = !rows.length;
   $('quality').disabled = $('format').value === 'image/png';
   $('quality-value').textContent = $('quality').disabled ? '対象外' : $('quality').value + '%';
   $('list').replaceChildren(...rows.map(row => {
@@ -36,7 +37,7 @@ function render() {
     if (row.url) { const img = node('img', undefined, 'thumb'); img.src = row.url; img.alt = '加工後のプレビュー'; info.append(img); }
     details.append(node('span', row.file.name, 'file-name'));
     details.append(node('small', formatBytes(row.file.size) + (row.result ? ' → ' + formatBytes(row.result.blob.size) + ' · ' + row.result.width + ' × ' + row.result.height + ' px' : '')));
-    if (row.result) details.append(node('small', row.result.name));
+    if (row.result && row.result.name !== row.file.name) details.append(node('small', row.result.name));
     if (row.error) details.append(node('small', row.error, 'error'));
     info.append(details);
     const actions = node('div', undefined, 'file-buttons');
@@ -48,18 +49,28 @@ function render() {
   $('before').textContent = before ? formatBytes(before) : '—';
   $('after').textContent = done.length ? formatBytes(after) : '—';
   $('saving').textContent = before ? ((1 - after / before) * 100).toFixed(1) + '%' : '—';
-  $('result-status').textContent = done.length || rows.some(r => r.error)
-    ? '成功 ' + done.length + ' / ' + rows.length + '枚 · 失敗 ' + rows.filter(r => r.error).length + '枚'
-    : '加工を開始すると結果が表示される。';
+  const failed = rows.filter(row => row.error).length;
+  $('metrics').hidden = !done.length;
+  document.querySelector('.results').hidden = !done.length && !failed;
+  $('result-status').textContent = done.length || failed
+    ? '成功 ' + done.length + ' / ' + rows.length + '枚 · 失敗 ' + failed + '枚'
+    : '';
 }
 function add(files) {
   if (busy) return;
   let total = rows.reduce((n, row) => n + row.file.size, 0), rejected = 0;
+  const reasons = new Set();
   for (const file of files) {
-    if (!accepts(file) || rows.length >= limits.count || total + file.size > limits.totalBytes) { rejected++; continue; }
+    if (!accepts(file) || rows.length >= limits.count || total + file.size > limits.totalBytes) {
+      rejected++;
+      if (!accepts(file)) reasons.add('JPEG・PNG・WebP、1枚20 MB以下');
+      if (rows.length >= limits.count) reasons.add('最大50枚');
+      if (total + file.size > limits.totalBytes) reasons.add('合計100 MB以下');
+      continue;
+    }
     rows.push({file, result: null, url: null, error: ''}); total += file.size;
   }
-  $('notice').textContent = rejected ? rejected + '枚を追加できませんでした（形式または容量・枚数制限）。' : '';
+  $('notice').textContent = rejected ? rejected + '枚を追加できませんでした（' + [...reasons].join(' / ') + '）。' : '';
   render();
 }
 $('files').addEventListener('change', event => { add(event.target.files); event.target.value = ''; });
@@ -99,7 +110,7 @@ $('run').addEventListener('click', async () => {
       }
       $('progress').value = ++finished; render();
     }
-    $('notice').textContent = signal.aborted ? '加工を中止しました。完了した画像は保存できます。' : '加工が完了しました。';
+    $('notice').textContent = signal.aborted ? '加工を中止しました。完了した画像は保存できます。' : '';
   } finally { controller = null; busy = false; $('progress-wrap').hidden = true; render(); }
 });
 $('cancel').addEventListener('click', () => controller?.abort());
@@ -112,7 +123,7 @@ $('zip').addEventListener('click', async () => {
     for (const row of results()) entries[row.result.name] = new Uint8Array(await row.result.blob.arrayBuffer());
     const archive = zipSync(entries, {level: 0});
     download(new Blob([archive], {type:'application/zip'}), 'image-studio.zip');
-    $('notice').textContent = 'ZIPのダウンロードを開始しました。';
+    $('notice').textContent = 'ZIP保存を開始しました。';
   } catch (error) { $('notice').textContent = 'ZIP作成に失敗しました。個別保存は利用できます。'; }
   finally { busy = false; render(); }
 });
