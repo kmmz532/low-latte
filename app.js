@@ -1,97 +1,118 @@
-import { $, initHelp, initTheme } from './assets/ui.js?v=9';
-import { render, renderDocument } from './assets/render.js?v=15';
-import { createEmojiTool } from './assets/emoji.js?v=15';
-import { initFiles } from './assets/files.js?v=17';
-import { initScrollSync } from './assets/scroll.js?v=13';
-import { initOffline } from './assets/pwa.js?v=16';
-import { initToolbar } from './assets/toolbar.js?v=17';
-
-const report = (stage, error) => {
-  console.error(stage, error);
-  const alert = $('load-error');
-  alert.textContent = stage + '：' + (error?.message || String(error));
-  alert.classList.remove('d-none');
-};
-let stage = 'ライブラリ読み込み';
-try {
-  const dependencies = { EasyMDE: window.EasyMDE, bootstrap: window.bootstrap, marked: window.marked, DOMPurify: window.DOMPurify, hljs: window.hljs, lodash: window._, saveAs: window.saveAs, katex: window.katex, renderMathInElement: window.renderMathInElement, tippy: window.tippy };
-  const missing = Object.entries(dependencies).filter(([, value]) => !value).map(([name]) => name);
-  if (missing.length) throw new Error(missing.join(', '));
-  stage = 'エディタ初期化';
-  const emoji = createEmojiTool();
-  const math = {
-    name: 'math', className: 'fa fa-superscript', title: '数式を挿入',
-    action: editor => {
-      const cm = editor.codemirror;
-      const from = cm.getCursor('from');
-      const selected = cm.getSelection();
-      cm.replaceSelection('\n```math\n' + (selected || 'x^2') + '\n```\n');
-      if (!selected) cm.setSelection({ line: from.line + 2, ch: 0 }, { line: from.line + 2, ch: 3 });
-      cm.focus();
-    }
-  };
-  const editor = new EasyMDE({
-    element: $('editor'),
-    autoDownloadFontAwesome: false,
-    spellChecker: false,
-    placeholder: 'Markdownで文章を書く…',
-    minHeight: '24rem',
-    autosave: { enabled: true, uniqueId: 'low-latte-markdown-studio', delay: 500, text: '自動保存 ', timeFormat: { locale: 'ja-JP' } },
-    toolbar: ['bold', 'italic', 'strikethrough', 'heading', '|', 'quote', 'unordered-list', 'ordered-list', 'table', '|', 'link', 'image', 'code', math, emoji.toolbar, '|', 'undo', 'redo', 'fullscreen'],
-    shortcuts: { togglePreview: null, toggleSideBySide: null },
-    previewRender: render,
-    status: ['autosave', 'lines', 'words']
-  });
-  const cm = editor.codemirror;
-  initToolbar(editor);
-  const autosaved = $('autosaved');
-  if (autosaved) {
-    $('document-status').append(autosaved);
-    cm.on('change', () => { autosaved.textContent = '未保存'; });
-  }
-  const preview = $('preview');
-  cm.getInputField().setAttribute('aria-label', 'Markdown本文');
-
-  stage = 'ヘルプの初期化';
-  initHelp();
-  stage = '絵文字の設定';
-  emoji.attach(cm);
-  stage = 'テーマの初期化';
-  initTheme(cm, emoji.picker);
-  stage = 'スクロール同期の初期化';
-  initScrollSync(cm, preview);
-  stage = 'ファイル操作の初期化';
-  initFiles(editor);
-
-  const desktop = matchMedia('(min-width: 992px)');
-  const isPreviewVisible = () => desktop.matches || $('preview-pane').classList.contains('active');
-  let previewRevision = 0, previewDirty = true;
-  const update = async () => {
-    if (!previewDirty || !isPreviewVisible()) return;
-    const renderRevision = ++previewRevision;
-    try {
-      const renderedDocument = await renderDocument(editor.value());
-      if (renderRevision !== previewRevision || !isPreviewVisible()) return;
-      const previousScrollTop = preview.scrollTop;
-      preview.replaceChildren(...renderedDocument.childNodes);
-      preview.scrollTop = previousScrollTop;
-      previewDirty = false;
-      $('load-error').classList.add('d-none');
-    } catch (error) {
-      if (renderRevision === previewRevision) report('プレビューの更新', error);
-    }
-  };
-  const schedulePreview = _.debounce(update, 200);
-  cm.on('change', () => {
-    ++previewRevision;
-    previewDirty = true;
-    if (isPreviewVisible()) schedulePreview();
-  });
-  $('edit-tab').addEventListener('shown.bs.tab', () => cm.refresh());
-  $('preview-tab').addEventListener('shown.bs.tab', update);
-  desktop.addEventListener('change', update);
-  initOffline();
-  update();
-} catch (error) {
-  report(stage, error);
+import { accepts, limits, settingsValid, processImage, outputName } from './assets/image.js';
+const $ = id => document.getElementById(id);
+const rows = [];
+let busy = false, controller = null;
+const formatBytes = size => size < 1_000_000 ? (size / 1000).toFixed(1) + ' kB' : (size / 1_000_000).toFixed(2) + ' MB';
+const settings = () => ({format: $('format').value, edge: $('edge').valueAsNumber, target: $('target').valueAsNumber, quality: Number($('quality').value) / 100, shrink: $('shrink').checked});
+const results = () => rows.filter(row => row.result);
+function release(row) { if (row.url) URL.revokeObjectURL(row.url); row.url = null; row.result = null; row.error = ''; }
+function download(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a'); link.href = url; link.download = name; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
+function node(tag, text, className) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  if (className) el.className = className;
+  return el;
+}
+function button(text, callback, disabled = false) {
+  const el = node('button', text); el.type = 'button'; el.disabled = disabled; el.addEventListener('click', callback); return el;
+}
+function render() {
+  $('count').textContent = rows.length + '枚';
+  $('clear').disabled = busy || !rows.length;
+  $('files').disabled = busy;
+  $('settings').disabled = busy;
+  $('run').disabled = busy || !rows.length || !settingsValid(settings());
+  $('zip').disabled = busy || !results().length;
+  $('cancel').hidden = !controller;
+  $('quality').disabled = $('format').value === 'image/png';
+  $('quality-value').textContent = $('quality').disabled ? '対象外' : $('quality').value + '%';
+  $('list').replaceChildren(...rows.map(row => {
+    const li = node('li'), info = node('div', undefined, 'file-info'), details = node('div');
+    if (row.url) { const img = node('img', undefined, 'thumb'); img.src = row.url; img.alt = '加工後のプレビュー'; info.append(img); }
+    details.append(node('span', row.file.name, 'file-name'));
+    details.append(node('small', formatBytes(row.file.size) + (row.result ? ' → ' + formatBytes(row.result.blob.size) + ' · ' + row.result.width + ' × ' + row.result.height + ' px' : '')));
+    if (row.result) details.append(node('small', row.result.name));
+    if (row.error) details.append(node('small', row.error, 'error'));
+    info.append(details);
+    const actions = node('div', undefined, 'file-buttons');
+    if (row.result) actions.append(button('保存', () => download(row.result.blob, row.result.name), busy));
+    actions.append(button('削除', () => { release(row); rows.splice(rows.indexOf(row), 1); render(); }, busy));
+    li.append(info, actions); return li;
+  }));
+  const done = results(), before = done.reduce((n, row) => n + row.file.size, 0), after = done.reduce((n, row) => n + row.result.blob.size, 0);
+  $('before').textContent = before ? formatBytes(before) : '—';
+  $('after').textContent = done.length ? formatBytes(after) : '—';
+  $('saving').textContent = before ? ((1 - after / before) * 100).toFixed(1) + '%' : '—';
+  $('result-status').textContent = done.length || rows.some(r => r.error)
+    ? '成功 ' + done.length + ' / ' + rows.length + '枚 · 失敗 ' + rows.filter(r => r.error).length + '枚'
+    : '加工を開始すると結果が表示される。';
+}
+function add(files) {
+  if (busy) return;
+  let total = rows.reduce((n, row) => n + row.file.size, 0), rejected = 0;
+  for (const file of files) {
+    if (!accepts(file) || rows.length >= limits.count || total + file.size > limits.totalBytes) { rejected++; continue; }
+    rows.push({file, result: null, url: null, error: ''}); total += file.size;
+  }
+  $('notice').textContent = rejected ? rejected + '枚を追加できませんでした（形式または容量・枚数制限）。' : '';
+  render();
+}
+$('files').addEventListener('change', event => { add(event.target.files); event.target.value = ''; });
+for (const event of ['dragenter', 'dragover']) $('drop').addEventListener(event, e => { e.preventDefault(); if (!busy) $('drop').classList.add('dragging'); });
+for (const event of ['dragleave', 'drop']) $('drop').addEventListener(event, e => { e.preventDefault(); $('drop').classList.remove('dragging'); if (event === 'drop') add(e.dataTransfer.files); });
+$('clear').addEventListener('click', () => { rows.forEach(release); rows.length = 0; $('notice').textContent = ''; render(); });
+const presets = {web:['image/webp',1600,300], mail:['image/jpeg',1280,500], upload:['image/jpeg',4096,100]};
+function invalidate() {
+  if (results().length || rows.some(r => r.error)) { rows.forEach(release); $('notice').textContent = '設定を変更しました。もう一度加工してください。'; }
+  render();
+}
+$('preset').addEventListener('change', () => {
+  const preset = presets[$('preset').value];
+  if (preset) { [$('format').value,$('edge').value,$('target').value] = preset; $('quality').value = 85; $('shrink').checked = true; }
+  invalidate();
+});
+for (const id of ['format','edge','target','quality','shrink']) $(id).addEventListener('input', () => { $('preset').value = 'custom'; invalidate(); });
+$('run').addEventListener('click', async () => {
+  if (busy || !rows.length || !settingsValid(settings())) return;
+  const options = settings(); rows.forEach(release); busy = true; controller = new AbortController();
+  const signal = controller.signal, used = new Set();
+  let outputBytes = 0, finished = 0;
+  $('notice').textContent = ''; $('progress-wrap').hidden = false; $('progress').max = rows.length; $('progress').value = 0;
+  render();
+  try {
+    for (const row of rows) {
+      if (signal.aborted) break;
+      $('progress-text').textContent = (finished + 1) + ' / ' + rows.length + '枚目を加工中… ' + row.file.name;
+      try {
+        const result = await processImage(row.file, options, signal);
+        if (outputBytes + result.blob.size > limits.totalBytes) throw new Error('出力合計100 MBの上限を超えます');
+        result.name = outputName(row.file.name, options.format, used);
+        row.url = URL.createObjectURL(result.blob); row.result = result; outputBytes += result.blob.size;
+      } catch (error) {
+        if (signal.aborted) break;
+        row.error = error.message || '画像を処理できませんでした';
+      }
+      $('progress').value = ++finished; render();
+    }
+    $('notice').textContent = signal.aborted ? '加工を中止しました。完了した画像は保存できます。' : '加工が完了しました。';
+  } finally { controller = null; busy = false; $('progress-wrap').hidden = true; render(); }
+});
+$('cancel').addEventListener('click', () => controller?.abort());
+$('zip').addEventListener('click', async () => {
+  if (busy || !results().length) return;
+  busy = true; render(); $('notice').textContent = 'ZIPを作成しています…';
+  try {
+    const {zipSync} = await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js');
+    const entries = Object.create(null);
+    for (const row of results()) entries[row.result.name] = new Uint8Array(await row.result.blob.arrayBuffer());
+    const archive = zipSync(entries, {level: 0});
+    download(new Blob([archive], {type:'application/zip'}), 'image-studio.zip');
+    $('notice').textContent = 'ZIPのダウンロードを開始しました。';
+  } catch (error) { $('notice').textContent = 'ZIP作成に失敗しました。個別保存は利用できます。'; }
+  finally { busy = false; render(); }
+});
+render(); $('startup').hidden = true; $('workspace').hidden = false;

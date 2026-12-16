@@ -1,108 +1,57 @@
 <!doctype html>
-<html lang="ja" data-bs-theme="light">
+<html lang="ja">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="referrer" content="no-referrer">
-  <meta name="description" content="ブラウザでMarkdownを編集・プレビュー・出力できる無料エディタ">
-  <title>Markdown Studio</title>
-  <meta name="theme-color" content="#0d6efd">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/easymde@2.21.0/dist/easymde.min.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.8.1/github-markdown-light.min.css" data-export data-dark="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.8.1/github-markdown-dark.min.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github.min.css" data-export data-dark="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github-dark.min.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" data-export>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.21/theme/material-darker.min.css">
-  <link rel="stylesheet" href="https://unpkg.com/tippy.js@6.3.7/dist/tippy.css">
-  <link rel="stylesheet" href="./assets/style.css?v=17">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="画像をまとめてリサイズ・圧縮・形式変換。容量上限を指定して、ブラウザ内で加工・ZIP保存できる無料ツール。">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Image Studio — 画像一括加工</title>
+<link rel="stylesheet" href="./assets/style.css?v=1">
+<script type="module" src="./app.js?v=1"></script>
 </head>
-<body class="bg-body-tertiary">
-  <nav class="navbar bg-body border-bottom py-1">
-    <div class="container-fluid px-2 px-lg-4 flex-nowrap gap-1">
-      <a class="navbar-brand fw-semibold fs-6 me-auto text-truncate" href="./"><i class="fa fa-pencil-square-o text-primary me-1" aria-hidden="true"></i>Markdown Studio</a>
-      <button type="button" id="theme" aria-pressed="false" class="btn btn-sm btn-icon border-0" aria-label="配色を切り替える"><i class="fa fa-moon-o" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn-sm btn-icon border-0" data-tippy-content="Markdownを編集し、自動保存やファイル出力ができる。本文はブラウザで処理するが、CDNや外部画像の取得には通信が発生する。" aria-label="ヘルプ"><i class="fa fa-question-circle-o" aria-hidden="true"></i></button>
-      <div class="dropdown">
-        <button type="button" class="btn btn-sm btn-icon border-0" data-bs-toggle="dropdown" aria-expanded="false" aria-label="操作メニュー"><i class="fa fa-ellipsis-v px-1" aria-hidden="true"></i><span class="d-none d-lg-inline"> メニュー</span></button>
-        <ul class="dropdown-menu dropdown-menu-end">
-          <li><button type="button" id="open" class="dropdown-item"><i class="fa fa-folder-open-o fa-fw me-2" aria-hidden="true"></i>開く</button></li>
-          <li><button type="button" id="copy" class="dropdown-item"><i class="fa fa-files-o fa-fw me-2" aria-hidden="true"></i>コピー</button></li>
-          <li><hr class="dropdown-divider"></li>
-          <li><button type="button" id="save-md" class="dropdown-item"><i class="fa fa-download fa-fw me-2" aria-hidden="true"></i>Markdown (.md) を保存</button></li>
-          <li><button type="button" id="save-html" class="dropdown-item"><i class="fa fa-download fa-fw me-2" aria-hidden="true"></i>HTML (.html) を保存</button></li>
-          <li><hr class="dropdown-divider"></li>
-          <li><button type="button" id="offline-setup" class="dropdown-item" disabled><i class="fa fa-cloud-download fa-fw me-2" aria-hidden="true"></i><span id="offline-status">オフライン利用を準備</span></button></li>
-          <li><a class="dropdown-item" href="https://github.com/kmmz532/low-latte"><i class="fa fa-github fa-fw me-2" aria-hidden="true"></i>GitHub</a></li>
-        </ul>
-      </div>
-    </div>
-  </nav>
-  <main class="container-fluid px-2 px-lg-4 py-2">
-    <input type="file" id="file" accept=".md,.markdown,.txt,text/plain,text/markdown" hidden>
-    <div id="load-error" class="alert alert-danger d-none" role="alert">初期化できなかった。</div>
-    <div class="document-bar d-flex align-items-center gap-2 mb-2">
-      <span class="small text-body-secondary text-truncate flex-grow-1" id="document-name">document.md</span>
-      <span class="small text-body-secondary text-nowrap" id="document-status"></span>
-      <button type="button" id="quick-save" class="btn btn-sm btn-icon" title="Markdownを保存" aria-label="Markdownを保存" disabled><i class="fa fa-download" aria-hidden="true"></i></button>
-    </div>
-    <div class="nav nav-pills nav-justified d-lg-none mb-2 p-1 gap-1 bg-body-secondary rounded" role="tablist" aria-label="表示切り替え">
-      <button class="nav-link active" id="edit-tab" data-bs-toggle="tab" data-bs-target="#edit-pane" type="button" role="tab" aria-controls="edit-pane" aria-selected="true">編集</button>
-      <button class="nav-link" id="preview-tab" data-bs-toggle="tab" data-bs-target="#preview-pane" type="button" role="tab" aria-controls="preview-pane" aria-selected="false">プレビュー</button>
-    </div>
-    <div class="row g-2 g-lg-3 tab-content workspace">
-      <section class="col-lg-6 tab-pane active" id="edit-pane" role="tabpanel" aria-labelledby="edit-tab">
-        <div class="editor-shell border rounded bg-body">
-          <textarea id="editor" class="form-control border-0" rows="12" aria-label="Markdown本文"></textarea>
-        </div>
-      </section>
-      <section class="col-lg-6 tab-pane" id="preview-pane" role="tabpanel" aria-labelledby="preview-tab">
-        <article id="preview" class="markdown-body bg-body border rounded p-3 p-md-4"></article>
-      </section>
-    </div>
-  </main>
-  <div class="toast-container position-fixed bottom-0 end-0 p-3" aria-live="polite" aria-atomic="true">
-    <div id="notice" class="toast" role="status">
-      <div class="d-flex"><div id="status" class="toast-body"></div><button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="閉じる"></button></div>
-    </div>
-  </div>
-  <div class="modal" id="replace-modal" tabindex="-1" aria-labelledby="replace-title">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header"><h2 id="replace-title" class="modal-title fs-6">文章を置き換える？</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="閉じる"></button></div>
-        <div class="modal-body">現在の文章は選択したファイルの内容で上書きされる。</div>
-        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">キャンセル</button><button type="button" id="replace" class="btn btn-primary" data-bs-dismiss="modal">置き換える</button></div>
-      </div>
-    </div>
-  </div>
-  <div class="modal" id="emoji-modal" tabindex="-1" aria-labelledby="emoji-title">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header"><h2 id="emoji-title" class="modal-title fs-6">絵文字</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="閉じる"></button></div>
-        <div class="modal-body"><emoji-picker></emoji-picker></div>
-      </div>
-    </div>
-  </div>
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/easymde@2.21.0/dist/easymde.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/lib/marked.umd.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js"></script>
-  <script src="https://unpkg.com/@popperjs/core@2.11.8/dist/umd/popper.min.js"></script>
-  <script src="https://unpkg.com/tippy.js@6.3.7/dist/tippy.umd.min.js"></script>
-  <script type="module">
-    import('./app.js?v=17').catch(error => {
-      const alert = document.getElementById('load-error');
-      alert.textContent = 'アプリを読み込めなかった：' + error.message;
-      alert.classList.remove('d-none');
-      console.error(error);
-    });
-  </script>
+<body>
+<header><div class="header-inner"><div class="brand"><span class="brand-mark" aria-hidden="true">IS</span><span>Image Studio</span></div><span class="privacy">端末内処理・登録不要</span></div></header>
+<main>
+<section class="intro"><h1>画像一括加工</h1><p>複数の画像をまとめてリサイズ・圧縮・変換する。</p></section>
+<noscript><p role="alert">JavaScriptを有効にしてください。</p></noscript>
+<p id="startup" role="status">アプリを読み込んでいます…</p>
+<div class="workspace" id="workspace" hidden>
+<section class="panel files-panel" aria-labelledby="files-title">
+<div class="section-head"><h2 id="files-title">画像 <span id="count" class="muted">0枚</span></h2><button id="clear" type="button" class="quiet" disabled>すべて削除</button></div>
+<div id="drop" class="drop">
+<label for="files" class="pick">＋ 画像を追加</label>
+<input id="files" type="file" multiple accept="image/jpeg,image/png,image/webp">
+<p>またはここにドロップ</p><small>JPEG / PNG / WebP · 1枚20 MB、合計100 MB、50枚まで</small>
+</div>
+<p id="notice" role="status" aria-live="polite"></p>
+<ul id="list" class="file-list" aria-label="画像一覧"></ul>
+</section>
+<aside class="panel settings" aria-labelledby="settings-title">
+<h2 id="settings-title">加工設定</h2>
+<fieldset id="settings">
+<legend class="sr-only">一括加工の条件</legend>
+<label for="preset">プリセット</label>
+<select id="preset"><option value="custom">カスタム</option><option value="web">Web掲載（WebP・1600px・300 kB）</option><option value="mail">メール添付（JPEG・1280px・500 kB）</option><option value="upload">容量制限（JPEG・100 kB）</option></select>
+<label for="format">出力形式</label>
+<select id="format"><option value="image/webp">WebP</option><option value="image/jpeg">JPEG</option><option value="image/png">PNG</option></select>
+<div class="field-row"><div><label for="edge">長辺の上限 (px)</label><input id="edge" type="number" min="1" max="8192" step="1" value="1600" required></div><div><label for="target">容量上限 (kB)</label><input id="target" type="number" min="0" max="20000" step="1" value="300" required></div></div>
+<small>0 kB は容量制限なし。縦横比を維持し、元画像より拡大しない。</small>
+<label for="quality">画質の上限 <output id="quality-value" for="quality">85%</output></label>
+<input id="quality" type="range" min="10" max="100" value="85">
+<label class="check"><input id="shrink" type="checkbox" checked> 容量に収まらない場合は解像度も下げる</label>
+<small>JPEGは透明部分が白になる。PNGでは画質設定を使用しない。</small>
+</fieldset>
+<div class="actions"><button id="run" class="primary" type="button" disabled>加工する</button><button id="cancel" type="button" hidden>中止</button></div>
+<div id="progress-wrap" hidden><progress id="progress" value="0" max="1"></progress><p id="progress-text" role="status"></p></div>
+</aside>
+<section class="panel results" aria-labelledby="results-title">
+<div class="section-head"><h2 id="results-title">加工結果</h2><button id="zip" class="primary" type="button" disabled>ZIPで一括保存</button></div>
+<div class="metrics"><div><small>元の容量（成功分）</small><strong id="before">—</strong></div><div><small>加工後</small><strong id="after">—</strong></div><div><small>削減率</small><strong id="saving">—</strong></div></div>
+<p id="result-status" role="status">加工を開始すると結果が表示される。</p>
+</section>
+</div>
+<footer>画像は外部サーバーに送信しない設計。画像は再エンコードされるため、メタデータ・アニメーションは保持しない。処理結果は保存するまでこのページ内にのみ保持される。</footer>
+</main>
 </body>
 </html>
