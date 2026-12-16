@@ -4,7 +4,7 @@ const rows = [];
 const sourceMime = document.body.dataset.sourceMime;
 const sourceAccept = document.body.dataset.sourceAccept?.split(',') || [];
 const sourceExtensions = document.body.dataset.sourceExt?.split(',') || [];
-const acceptsSource = file => !sourceMime || sourceAccept.includes(file.type) || ((!file.type || file.type==='application/octet-stream') && sourceExtensions.includes(file.name.split('.').pop().toLowerCase()));
+const acceptsSource = file => !sourceMime || sourceAccept.includes(file.type) || (sourceMime==='image/apng' && file.type==='image/png' && /\.apng$/i.test(file.name)) || ((!file.type || file.type==='application/octet-stream') && sourceExtensions.includes(file.name.split('.').pop().toLowerCase()));
 let busy = false, controller = null;
 const formatBytes = size => size < 1_000_000 ? (size / 1000).toFixed(1) + ' kB' : (size / 1_000_000).toFixed(2) + ' MB';
 const settings = () => ({format: $('format').value, edge: $('edge').valueAsNumber, target: $('target').valueAsNumber, quality: Number($('quality').value) / 100, shrink: $('shrink').checked,mode:$('resize-mode').value,width:$('width').valueAsNumber,height:$('height').valueAsNumber,rotation:Number($('rotation').value),flip:$('flip').checked,naming:$('naming').value,prefix:$('prefix').value});

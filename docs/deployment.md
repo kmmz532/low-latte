@@ -11,3 +11,5 @@
 5. 移行後の実際の公開を確認してから、mainの生成済みconvert/・sitemap.xmlを除去する。ブランチ公開のまま生成物を除去しない。
 
 [GITHUB_TOKENによるpushでPagesが起動しない制約と公式公開手順](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)。
+
+移行完了後は生成物をコミットせず、Actionsが _site を毎回クリーン生成する。CIは _site が存在するときはその生成物、ローカルで存在しない場合はルートの生成物を検証する。現在のブランチ公開中は、変更時にルート生成物も同期する。

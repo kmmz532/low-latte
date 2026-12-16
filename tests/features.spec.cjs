@@ -153,13 +153,15 @@ test('ICOの長辺上限は256px',async({page})=>{
 
 test('専用変換ページの生成物・リンク・初期値',async({page})=>{
  const {execFileSync}=require('node:child_process');
- execFileSync(process.execPath,['scripts/generate-converters.cjs','--check'],{cwd:process.cwd()});
+ const output=require('node:fs').existsSync('_site/index.html')?['--output','_site']:[];
+ execFileSync(process.execPath,['scripts/generate-converters.cjs',...output,'--check'],{cwd:process.cwd()});
  const config=require('../scripts/converter-pages.json');
  const routes=require('../scripts/generate-converters.cjs').routesFor(config);
- expect(routes).toHaveLength(72);test.setTimeout(180000);
+ const count=Object.keys(config.formats).length;
+ expect(routes).toHaveLength(count*(count-1));test.setTimeout(180000);
  await open(page);await page.getByRole('link',{name:'すべての変換ツール',exact:true}).click();
  await expect(page.locator('h1')).toHaveText('変換ツール');
- await expect(page.locator('.catalog-grid a')).toHaveCount(72);
+ await expect(page.locator('.catalog-grid a')).toHaveCount(routes.length);
  await expect(page.locator('.breadcrumbs [aria-current=page]')).toHaveText('変換ツール');
  for(const route of routes){
   const slug=route.from+'-to-'+route.to;
