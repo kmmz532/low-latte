@@ -3,7 +3,7 @@ import { render, renderDocument } from './assets/render.js?v=15';
 import { createEmojiTool } from './assets/emoji.js?v=15';
 import { initFiles } from './assets/files.js?v=15';
 import { initScrollSync } from './assets/scroll.js?v=13';
-import { initOffline } from './assets/pwa.js?v=15';
+import { initOffline } from './assets/pwa.js?v=16';
 
 const report = (stage, error) => {
   console.error(stage, error);
@@ -18,6 +18,17 @@ try {
   if (missing.length) throw new Error(missing.join(', '));
   stage = 'エディタ初期化';
   const emoji = createEmojiTool();
+  const math = {
+    name: 'math', className: 'fa fa-superscript', title: '数式を挿入',
+    action: editor => {
+      const cm = editor.codemirror;
+      const from = cm.getCursor('from');
+      const selected = cm.getSelection();
+      cm.replaceSelection('\n```math\n' + (selected || 'x^2') + '\n```\n');
+      if (!selected) cm.setSelection({ line: from.line + 2, ch: 0 }, { line: from.line + 2, ch: 3 });
+      cm.focus();
+    }
+  };
   const editor = new EasyMDE({
     element: $('editor'),
     autoDownloadFontAwesome: false,
@@ -25,7 +36,7 @@ try {
     placeholder: 'Markdownで文章を書く…',
     minHeight: '24rem',
     autosave: { enabled: true, uniqueId: 'low-latte-markdown-studio', delay: 500 },
-    toolbar: ['bold', 'italic', 'strikethrough', 'heading', '|', 'quote', 'unordered-list', 'ordered-list', 'table', '|', 'link', 'image', 'code', emoji.toolbar, '|', 'undo', 'redo', 'fullscreen'],
+    toolbar: ['bold', 'italic', 'strikethrough', 'heading', '|', 'quote', 'unordered-list', 'ordered-list', 'table', '|', 'link', 'image', 'code', math, emoji.toolbar, '|', 'undo', 'redo', 'fullscreen'],
     shortcuts: { togglePreview: null, toggleSideBySide: null },
     previewRender: render,
     status: ['autosave', 'lines', 'words']
@@ -54,11 +65,12 @@ try {
     const renderRevision = ++previewRevision;
     try {
       const renderedDocument = await renderDocument(editor.value());
-      if (renderRevision !== previewRevision) return;
+      if (renderRevision !== previewRevision || !isPreviewVisible()) return;
       const previousScrollTop = preview.scrollTop;
       preview.replaceChildren(...renderedDocument.childNodes);
       preview.scrollTop = previousScrollTop;
       previewDirty = false;
+      $('load-error').classList.add('d-none');
     } catch (error) {
       if (renderRevision === previewRevision) report('プレビューの更新', error);
     }

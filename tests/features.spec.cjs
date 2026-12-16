@@ -51,8 +51,11 @@ test('Offline shell preserves editing and math after reload', async ({ page, con
   await expect(page.locator('.CodeMirror')).toBeVisible();
   await page.getByRole('button', { name: '操作メニュー' }).click();
   await page.locator('#offline-setup').click();
-  await expect(page.locator('#offline-status')).toHaveText('オフライン利用の準備済み', { timeout: 90000 });
+  await expect(page.locator('#offline-status')).toHaveText('オフライン準備済み・更新を確認', { timeout: 90000 });
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await page.getByRole('button', { name: '操作メニュー' }).click();
+  await page.locator('#offline-setup').click();
+  await expect(page.locator('#offline-status')).toHaveText('オフライン準備済み・更新を確認');
   await edit(page, '# Offline draft');
   await expect.poll(() => page.evaluate(() => Object.values(localStorage).some(value => value.includes('Offline draft')))).toBe(true);
   await context.setOffline(true);
@@ -61,4 +64,28 @@ test('Offline shell preserves editing and math after reload', async ({ page, con
   await expect(page.locator('#preview h1')).toHaveText('Offline draft');
   await edit(page, '```math\nx^2\n```');
   await expect(page.locator('#preview .katex-display')).toBeVisible();
+});
+
+test('Math toolbar inserts an editable LaTeX block', async ({ page }) => {
+  await page.goto(origin);
+  await expect(page.locator('.CodeMirror')).toBeVisible();
+  await page.locator('.editor-toolbar button.math').click();
+  await expect(page.locator('#preview .katex-display')).toBeVisible();
+  expect(await page.locator('.CodeMirror').evaluate(el => el.CodeMirror.getSelection())).toBe('x^2');
+});
+
+test('Preview recovers after a rendering error', async ({ page }) => {
+  await page.goto(origin);
+  await expect(page.locator('.CodeMirror')).toBeVisible();
+  await page.evaluate(() => {
+    const parse = marked.parse;
+    marked.parse = () => { throw new Error('test render failure'); };
+    window.restoreParser = () => { marked.parse = parse; };
+  });
+  await edit(page, '# Failing');
+  await expect(page.locator('#load-error')).toContainText('test render failure');
+  await page.evaluate(() => window.restoreParser());
+  await edit(page, '# Recovered');
+  await expect(page.locator('#preview h1')).toHaveText('Recovered');
+  await expect(page.locator('#load-error')).toBeHidden();
 });

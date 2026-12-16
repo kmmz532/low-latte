@@ -1,19 +1,19 @@
 // Bump the version and update the asset URLs when changing the offline shell.
 const prefix = 'markdown-studio:' + self.registration.scope + ':';
-const cacheName = prefix + '15';
+const cacheName = prefix + '16';
 const url = path => new URL(path, self.registration.scope).href;
 const shell = [
   "./index.html",
   "./manifest.webmanifest",
   "./assets/icon.svg",
   "./assets/style.css?v=14",
-  "./app.js?v=15",
+  "./app.js?v=16",
   "./assets/ui.js?v=9",
   "./assets/render.js?v=15",
   "./assets/emoji.js?v=15",
   "./assets/files.js?v=15",
   "./assets/scroll.js?v=13",
-  "./assets/pwa.js?v=15"
+  "./assets/pwa.js?v=16"
 ].map(url);
 const dependencies = [
   "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
@@ -47,6 +47,9 @@ self.addEventListener('install', event => {
     const cache = await caches.open(cacheName);
     try {
       await cache.addAll([...assets].map(request));
+      const html = await (await cache.match(index, { ignoreVary: true })).text();
+      const app = shell.find(path => new URL(path).pathname.endsWith('/app.js'));
+      if (!html.includes('./app.js' + new URL(app).search)) throw new Error('Offline shell version mismatch');
       // WOFF2 fonts referenced by the pinned stylesheets are part of the offline shell.
       const fontStyles = dependencies.filter(path => /(?:font-awesome|katex).*\.css$/.test(path));
       const fonts = new Set();
