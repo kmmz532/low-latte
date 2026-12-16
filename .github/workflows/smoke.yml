@@ -1,4 +1,4 @@
-name: Browser smoke test
+name: Build, test and deploy
 on:
   push:
     branches: [main]
@@ -15,10 +15,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Generate static site
+        run: |
+          node scripts/generate-converters.cjs --output _site
+          node scripts/generate-converters.cjs --output _site --check
       - run: npm install --no-save --package-lock=false @playwright/test@1.58.2 morphdom@2.7.4
       - run: npx playwright install --with-deps chromium
       - run: |
-          python3 -m http.server 8765 --bind 127.0.0.1 &
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory _site &
           npx playwright test tests/smoke.spec.cjs tests/startup.spec.cjs tests/preview.spec.cjs tests/preview-compat.spec.cjs tests/features.spec.cjs --workers=1 --reporter=list,json --trace retain-on-failure
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/report.json
@@ -28,3 +32,25 @@ jobs:
           name: browser-research-results
           path: test-results/
           if-no-files-found: warn
+      - name: Upload site
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_ACTIONS_ENABLED == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_ACTIONS_ENABLED == 'true'
+    needs: smoke
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy site
+        id: deployment
+        uses: actions/deploy-pages@v4
