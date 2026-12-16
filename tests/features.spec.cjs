@@ -97,3 +97,28 @@ test('クリップボードから画像を追加する',async({page})=>{
  await open(page);await page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=8;c.toBlob(blob=>{const data=new DataTransfer();data.items.add(new File([blob],'paste.png',{type:'image/png'}));document.body.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));});});
  await expect(page.locator('#count')).toHaveText('1枚');
 });
+
+test('固定寸法・回転・連番と容量制約',async({page})=>{
+ await open(page);await page.locator('#files').setInputFiles(await imageFile(page,'source.png',32,24));
+ await page.locator('#advanced summary').click();await page.locator('#resize-mode').selectOption('contain');
+ await page.locator('#width').fill('80');await page.locator('#height').fill('60');await page.locator('#rotation').selectOption('90');await page.locator('#flip').check();
+ await page.locator('#naming').selectOption('sequence');await page.locator('#prefix').fill('product');await page.locator('#format').selectOption('image/png');await page.locator('#target').fill('0');
+ await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚');
+ const size=await page.locator('.thumb').evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]});expect(size).toEqual([80,60]);
+ await expect(page.locator('#list')).toContainText('product-001.png');
+ await page.locator('#resize-mode').selectOption('long');await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚');
+ const rotated=await page.locator('.thumb').evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]});expect(rotated).toEqual([24,32]);
+});
+test('TIFF出力のシグネチャと再入力',async({page})=>{
+ await open(page);await page.locator('#files').setInputFiles(await imageFile(page,'source.png',32,24));
+ await page.locator('#format').selectOption('image/tiff');await page.locator('#target').fill('0');await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚',{timeout:25000});
+ const p=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const download=await p;const bytes=await fs.readFile(await download.path());
+ expect(download.suggestedFilename()).toBe('source.tiff');expect(['49492a00','4d4d002a']).toContain(bytes.subarray(0,4).toString('hex'));
+ await page.locator('#clear').click();await page.locator('#files').setInputFiles({name:'source.tiff',mimeType:'image/tiff',buffer:bytes});
+ await page.locator('#format').selectOption('image/png');await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚');
+});
+test('静止GIF出力のシグネチャ',async({page})=>{
+ await open(page);await page.locator('#files').setInputFiles(await imageFile(page,'source.png',32,24));
+ await page.locator('#format').selectOption('image/gif');await page.locator('#target').fill('0');await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚',{timeout:25000});
+ const p=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const d=await p;expect(d.suggestedFilename()).toBe('source.gif');expect((await fs.readFile(await d.path())).subarray(0,6).toString()).toMatch(/^GIF8[79]a$/);
+});

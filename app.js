@@ -1,9 +1,9 @@
-import { accepts, limits, settingsValid, processImage, outputName } from './assets/image.js?v=4';
+import { accepts, limits, settingsValid, processImage, outputName, qualitySupported, decodeSource } from './assets/image.js?v=5';
 const $ = id => document.getElementById(id);
 const rows = [];
 let busy = false, controller = null;
 const formatBytes = size => size < 1_000_000 ? (size / 1000).toFixed(1) + ' kB' : (size / 1_000_000).toFixed(2) + ' MB';
-const settings = () => ({format: $('format').value, edge: $('edge').valueAsNumber, target: $('target').valueAsNumber, quality: Number($('quality').value) / 100, shrink: $('shrink').checked});
+const settings = () => ({format: $('format').value, edge: $('edge').valueAsNumber, target: $('target').valueAsNumber, quality: Number($('quality').value) / 100, shrink: $('shrink').checked,mode:$('resize-mode').value,width:$('width').valueAsNumber,height:$('height').valueAsNumber,rotation:Number($('rotation').value),flip:$('flip').checked,naming:$('naming').value,prefix:$('prefix').value});
 const results = () => rows.filter(row => row.result);
 function release(row) { if (row.url) URL.revokeObjectURL(row.url); row.url = null; row.result = null; row.error = ''; }
 function download(blob, name) {
@@ -28,9 +28,13 @@ function render() {
   $('run').disabled = busy || !rows.length || !settingsValid(settings());
   $('zip').disabled = busy || !results().length;
   $('cancel').hidden = !controller;
-  $('format-warning').hidden = $('format').value !== 'image/jpeg';
+  $('format-warning').hidden = !['image/jpeg','image/gif'].includes($('format').value);
+  $('edge-field').hidden=$('resize-mode').value!=='long';
+  $('fixed-fields').hidden=$('resize-mode').value==='long';
+  $('shrink-row').hidden=$('resize-mode').value!=='long';
+  $('prefix-field').hidden=$('naming').value!=='sequence';
   $('data-warning').hidden = !rows.length;
-  $('quality').disabled = $('format').value === 'image/png';
+  $('quality').disabled = !qualitySupported($('format').value);
   $('quality-value').textContent = $('quality').disabled ? '対象外' : $('quality').value + '%';
   $('list').replaceChildren(...rows.map(row => {
     const li = node('li'), info = node('div', undefined, 'file-info'), details = node('div');
@@ -59,7 +63,7 @@ function render() {
 }
 const previewDialog = $('preview-dialog');
 let previewSource = null;
-function preview(row) {
+async function preview(row) {
   if (previewDialog.open) return;
   previewSource = URL.createObjectURL(row.file);
   $('preview-title').textContent = row.file.name;
@@ -69,6 +73,19 @@ function preview(row) {
   $('preview-after-panel').hidden = !row.result;
   if (row.result) $('preview-after').src = row.url;
   previewDialog.showModal();
+  if (/\.tiff?$/i.test(row.file.name)||row.file.type==='image/tiff') {
+    const source=previewSource;
+    try {
+      const image=await decodeSource(row.file);
+      try {
+        if (!previewDialog.open||previewSource!==source)return;
+        const c=document.createElement('canvas'),scale=Math.min(1,1000/Math.max(image.width,image.height));c.width=Math.max(1,Math.round(image.width*scale));c.height=Math.max(1,Math.round(image.height*scale));c.getContext('2d').drawImage(image,0,0,c.width,c.height);
+        const blob=await new Promise(resolve=>c.toBlob(resolve));c.width=c.height=1;
+        if(!blob||!previewDialog.open||previewSource!==source)return;
+        URL.revokeObjectURL(source);previewSource=URL.createObjectURL(blob);$('preview-before').src=previewSource;$('preview-before-error').hidden=true;$('preview-before').hidden=false;
+      }finally{image.close();}
+    }catch{if(previewDialog.open&&previewSource===source){$('preview-before').hidden=true;$('preview-before-error').hidden=false;}}
+  }
 }
 $('preview-before').addEventListener('error', () => {
   if (!previewDialog.open) return;
@@ -114,10 +131,10 @@ function invalidate() {
 }
 $('preset').addEventListener('change', () => {
   const preset = presets[$('preset').value];
-  if (preset) { [$('format').value,$('edge').value,$('target').value] = preset; $('quality').value = 85; $('shrink').checked = true; }
+  if (preset) { [$('format').value,$('edge').value,$('target').value] = preset; $('quality').value = 85; $('shrink').checked = true; $('resize-mode').value='long'; $('rotation').value='0'; $('flip').checked=false; }
   invalidate();
 });
-for (const id of ['format','edge','target','quality','shrink']) $(id).addEventListener('input', () => { $('preset').value = 'custom'; invalidate(); });
+for (const id of ['format','edge','target','quality','shrink','resize-mode','width','height','rotation','flip','naming','prefix']) $(id).addEventListener('input', () => { $('preset').value = 'custom'; invalidate(); });
 $('run').addEventListener('click', async () => {
   if (busy || !rows.length || !settingsValid(settings())) return;
   const options = settings(); rows.forEach(release); busy = true; controller = new AbortController();
@@ -132,8 +149,8 @@ $('run').addEventListener('click', async () => {
       try {
         const result = await processImage(row.file, options, signal);
         if (outputBytes + result.blob.size > limits.totalBytes) throw new Error('出力合計100 MBの上限を超えます');
-        result.name = outputName(row.file.name, options.format, used);
-        row.url = URL.createObjectURL(result.blob); row.result = result; outputBytes += result.blob.size;
+        result.name = outputName(row.file.name, options.format, used,options.prefix,options.naming==='sequence'?finished+1:0);
+        row.url = URL.createObjectURL(result.previewBlob); row.result = result; outputBytes += result.blob.size;
       } catch (error) {
         if (signal.aborted) break;
         row.error = error.message || '画像を処理できませんでした';

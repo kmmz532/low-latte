@@ -5,6 +5,10 @@
 | 候補・公式資料 | 委譲できる処理・適用条件 | 制約・比較点 | 状態 |
 | --- | --- | --- | --- |
 | [magick-wasm](https://github.com/dlemstra/magick-wasm) | 多形式の画像読込・変換をWASMで委譲 | 版ごとのコーデック、配布量、メモリ、安全性、ライセンス、Worker | 候補 |
+| [UTIF](https://www.npmjs.com/package/utif) | TIFF読込・出力 | 3.1.0、MIT、pako依存、寸法と展開時メモリ、先頭ページ | 採用・CI確認前 |
+| [gifenc](https://www.npmjs.com/package/gifenc) | GIF量子化・出力 | 1.0.3、256色、静止画用途、保守状況 | 採用・CI確認前 |
+| [heic-to](https://hoppergee.github.io/heic-to/) | HEIC/HEIFからBitmap/PNG/JPEG | 1.6.7候補、CSP専用ビルド・LGPL条件・デコード負荷を確認 | 候補 |
+| [jSquash](https://github.com/jamsinclair/jSquash) | AVIF・JXL等の個別WASMコーデック | WASM配布・初期化・スレッド・CSP | 候補 |
 | [pica](https://github.com/nodeca/pica) | 画像リサイズ | 画質・速度・色管理 | 候補 |
 | [Cropper.js](https://fengyuanchen.github.io/cropperjs/) | 画像切り抜きUI | メジャー版のAPI差 | 候補 |
 | [Fabric.js](https://fabricjs.com/) | Canvas上のオブジェクト編集 | 保存形式・外部画像 | 候補 |

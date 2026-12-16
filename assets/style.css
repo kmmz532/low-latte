@@ -60,3 +60,11 @@ progress{width:100%;height:14px;accent-color:var(--accent)}#progress-wrap{margin
 .comparison figcaption{font-weight:650;margin-bottom:6px}
 .comparison img{display:block;width:100%;height:min(44vh,400px);object-fit:contain;background:var(--bg);border-radius:8px}
 @media(max-width:600px){.comparison{grid-template-columns:minmax(0,1fr)}.comparison img{height:min(32vh,240px)}}
+
+#advanced{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
+#advanced summary{cursor:pointer;font-weight:650;min-height:44px;align-content:center}
+#advanced input[type=text]{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:8px 12px}
+#advanced label{margin-top:8px}
+#advanced .field-heading label{margin-top:0}
+.field-row:has(#edge-field[hidden]){grid-template-columns:minmax(0,1fr)}
+@media(prefers-reduced-motion:no-preference){#preview-dialog[open]{animation:appear .16s ease-out}.help-popover:popover-open{animation:appear .12s ease-out}@keyframes appear{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}}

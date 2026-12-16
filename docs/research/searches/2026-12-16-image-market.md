@@ -52,3 +52,7 @@ ZIP: fflate 0.8.2 / MIT / https://github.com/101arrowz/fflate / npm版のpackage
 [magick-wasm](https://github.com/dlemstra/magick-wasm) / [npm](https://www.npmjs.com/package/@imagemagick/magick-wasm) は多形式のWASM候補。公開概要を確認したが、固定版の対応コーデック、API、ライセンス、配布サイズ、脆弱性、Worker・メモリ制限・CSP適合を未確認のため未採用。HEIC/AVIF/JXLなどの個別コーデック候補とも比較し、ネイティブ処理と異なる経路を明示してから導入する。
 
 名称候補: RasterRelay（Raster + Relay）。名称の識別しやすさを優先する。商標・ドメインの包括調査は未実施。
+
+### 追加コーデック比較
+
+公式API・npm資料を確認。UTIF 3.1.0の[package.json](https://cdn.jsdelivr.net/npm/utif@3.1.0/package.json) はMIT、pako依存。TIFFのdecode/decodeImage/toRGBA8/encodeImageを使用。gifencの[API](https://www.npmjs.com/package/gifenc) は量子化・パレット・GIF書込を提供し、1.0.3を固定候補として実装。両者のjsDelivr +esm実配布・実行はCIで確認する（Web取得では確認できなかった）。HEICは[heic-to](https://hoppergee.github.io/heic-to/) 1.6.7のCSP専用APIを確認したが、LGPL・libheif、バンドルサイズ・配布経路・メモリを要検証のため保留。[jSquash](https://github.com/jamsinclair/jSquash) はAVIF等のWASM候補。全形式の対応を保証するものではない。依存の脆弱性網羅監査は未実施。
