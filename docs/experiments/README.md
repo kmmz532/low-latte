@@ -4,7 +4,7 @@
 
 | 対象 | 内容 |
 | --- | --- |
-| [Image Studio](image-studio.md) | E12 コンテキストヘルプ・ツールチップ |
+| [RasterRelay](image-studio.md) | E12 コンテキストヘルプ・ツールチップ、E13 多形式入力・プレビュー |
 | [Markdown Studio（保存版）](markdown-studio.md) | E01操作領域、E02起動、E03差分DOM、E04命名、E11数式・PWA・必要時描画 |
 | [Data Studio（保存版）](data-studio.md) | E05初期実装、E06グラフ優先UI、E07ヘルプ、E08起動状態 |
 | [開発環境](development.md) | E09 AI開発、E10文脈・言語・軽量化 |

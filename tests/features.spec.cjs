@@ -5,7 +5,7 @@ test('ZIP出力と名前の重複回避',async({page})=>{
  await open(page);const file=await imageFile(page,'same.png',32,24);await page.locator('#files').setInputFiles([file,file]);
  await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('成功 2 / 2枚');
  const promise=page.waitForEvent('download',{timeout:25000});await page.locator('#zip').click();const download=await promise;
- expect(download.suggestedFilename()).toBe('image-studio.zip');const bytes=await fs.readFile(await download.path());
+ expect(download.suggestedFilename()).toBe('rasterrelay.zip');const bytes=await fs.readFile(await download.path());
  expect(bytes.readUInt32LE(0)).toBe(0x04034b50);expect(bytes.includes(Buffer.from('same.webp'))).toBe(true);expect(bytes.includes(Buffer.from('same-2.webp'))).toBe(true);
 });
 test('ZIP依存障害でも個別保存できる',async({page})=>{
@@ -49,7 +49,7 @@ test('タッチ操作でヘルプを開閉できる',async({browser})=>{
 
 test('説明をヘルプに集約し、必要な警告・結果だけ表示する',async({page})=>{
  await open(page);
- await expect(page.locator('h1')).toHaveText('Image Studio');
+ await expect(page.locator('h1')).toHaveText('RasterRelay');
  await expect(page.locator('.results')).toBeHidden();
  await expect(page.locator('#data-warning')).toBeHidden();
  await expect(page.locator('#help-files')).toBeHidden();
@@ -68,4 +68,32 @@ test('説明をヘルプに集約し、必要な警告・結果だけ表示す�
  await expect(page.locator('#metrics')).toBeVisible();
  await page.locator('#clear').click();await expect(page.locator('.results')).toBeHidden();
  await expect(page.locator('#data-warning')).toBeHidden();
+});
+
+test('加工前後を必要時だけプレビューする',async({page})=>{
+ await open(page);await page.locator('#files').setInputFiles(await imageFile(page,'preview.png',32,24));
+ await expect(page.locator('#preview-dialog')).toBeHidden();
+ await page.getByRole('button',{name:'プレビュー',exact:true}).click();
+ await expect(page.locator('#preview-dialog')).toBeVisible();
+ await expect(page.locator('#preview-after-panel')).toBeHidden();
+ await expect.poll(()=>page.locator('#preview-before').evaluate(img=>img.naturalWidth)).toBe(32);
+ await page.keyboard.press('Escape');await expect(page.locator('#preview-dialog')).toBeHidden();
+ await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚');
+ await page.getByRole('button',{name:'プレビュー',exact:true}).click();
+ await expect(page.locator('#preview-after-panel')).toBeVisible();
+ await expect.poll(()=>page.locator('#preview-after').evaluate(img=>img.naturalWidth)).toBe(32);
+ await page.getByRole('button',{name:'閉じる',exact:true}).click();
+ await expect(page.locator('#preview-dialog')).toBeHidden();
+});
+test('GIFとBMP入力を変換する',async({page})=>{
+ await open(page);
+ const gif=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64');
+ const bmp=Buffer.alloc(58);bmp.write('BM');bmp.writeUInt32LE(58,2);bmp.writeUInt32LE(54,10);bmp.writeUInt32LE(40,14);bmp.writeInt32LE(1,18);bmp.writeInt32LE(1,22);bmp.writeUInt16LE(1,26);bmp.writeUInt16LE(24,28);bmp.writeUInt32LE(4,34);bmp[56]=255;
+ await page.locator('#files').setInputFiles([{name:'a.gif',mimeType:'image/gif',buffer:gif},{name:'b.bmp',mimeType:'image/bmp',buffer:bmp}]);
+ await page.locator('#format').selectOption('image/png');await page.locator('#target').fill('0');await page.locator('#run').click();
+ await expect(page.locator('#result-status')).toContainText('成功 2 / 2枚');
+});
+test('クリップボードから画像を追加する',async({page})=>{
+ await open(page);await page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=8;c.toBlob(blob=>{const data=new DataTransfer();data.items.add(new File([blob],'paste.png',{type:'image/png'}));document.body.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));});});
+ await expect(page.locator('#count')).toHaveText('1枚');
 });

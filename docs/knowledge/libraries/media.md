@@ -4,6 +4,7 @@
 
 | 候補・公式資料 | 委譲できる処理・適用条件 | 制約・比較点 | 状態 |
 | --- | --- | --- | --- |
+| [magick-wasm](https://github.com/dlemstra/magick-wasm) | 多形式の画像読込・変換をWASMで委譲 | 版ごとのコーデック、配布量、メモリ、安全性、ライセンス、Worker | 候補 |
 | [pica](https://github.com/nodeca/pica) | 画像リサイズ | 画質・速度・色管理 | 候補 |
 | [Cropper.js](https://fengyuanchen.github.io/cropperjs/) | 画像切り抜きUI | メジャー版のAPI差 | 候補 |
 | [Fabric.js](https://fabricjs.com/) | Canvas上のオブジェクト編集 | 保存形式・外部画像 | 候補 |

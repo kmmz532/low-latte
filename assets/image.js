@@ -1,6 +1,8 @@
 const supported = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const inputs = new Set([...supported, 'image/bmp', 'image/x-ms-bmp', 'image/gif', 'image/x-icon', 'image/vnd.microsoft.icon', 'image/avif', 'image/apng']);
+const extensions = /\.(?:jpe?g|jfif|png|webp|bmp|gif|ico|avif|apng)$/i;
 export const limits = { count: 50, fileBytes: 20_000_000, totalBytes: 100_000_000, pixels: 40_000_000 };
-export const accepts = file => supported.has(file.type) && file.size > 0 && file.size <= limits.fileBytes;
+export const accepts = file => (inputs.has(file.type) || ((!file.type || file.type === 'application/octet-stream') && extensions.test(file.name))) && file.size > 0 && file.size <= limits.fileBytes;
 export function settingsValid({format, edge, target, quality}) {
   return supported.has(format) && Number.isInteger(edge) && edge >= 1 && edge <= 8192 &&
     Number.isInteger(target) && target >= 0 && target <= 20000 &&
@@ -15,7 +17,7 @@ function encode(canvas, type, quality) {
 export async function processImage(file, options, signal) {
   if (!accepts(file) || !settingsValid(options)) throw new Error('画像または加工設定が不正です');
   signal?.throwIfAborted();
-  const image = await createImageBitmap(file, {imageOrientation: 'from-image'});
+  const image = await createImageBitmap(file, {imageOrientation: 'from-image'}).catch(() => { throw new Error('このブラウザでは画像を読み込めません（未対応形式または破損）'); });
   const canvas = document.createElement('canvas');
   try {
     if (!image.width || !image.height || image.width * image.height > limits.pixels)

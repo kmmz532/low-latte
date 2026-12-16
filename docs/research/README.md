@@ -4,6 +4,7 @@
 
 - [開発・UI・アルゴリズム・品質（R01〜R13）](foundations.md)
 - [AI・軽量化・文書（R14〜R27、R31〜R34）](ai-development.md)
+- [UI設計の研究・実務資料（U01〜U04）](ui-design.md)
 - [文献探索（R28〜R30）](../knowledge/literature-search.md)
 - [画像一括加工の市場探索](searches/2026-12-16-image-market.md)（市場資料・技術判断）
 - [追加検索記録](searches/2026-12-16-efficiency.md)

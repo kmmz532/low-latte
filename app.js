@@ -1,4 +1,4 @@
-import { accepts, limits, settingsValid, processImage, outputName } from './assets/image.js';
+import { accepts, limits, settingsValid, processImage, outputName } from './assets/image.js?v=4';
 const $ = id => document.getElementById(id);
 const rows = [];
 let busy = false, controller = null;
@@ -42,6 +42,7 @@ function render() {
     info.append(details);
     const actions = node('div', undefined, 'file-buttons');
     if (row.result) actions.append(button('保存', () => download(row.result.blob, row.result.name), busy));
+    actions.append(button('プレビュー', () => preview(row), busy));
     actions.append(button('削除', () => { release(row); rows.splice(rows.indexOf(row), 1); render(); }, busy));
     li.append(info, actions); return li;
   }));
@@ -56,6 +57,35 @@ function render() {
     ? '成功 ' + done.length + ' / ' + rows.length + '枚 · 失敗 ' + failed + '枚'
     : '';
 }
+const previewDialog = $('preview-dialog');
+let previewSource = null;
+function preview(row) {
+  if (previewDialog.open) return;
+  previewSource = URL.createObjectURL(row.file);
+  $('preview-title').textContent = row.file.name;
+  $('preview-before-error').hidden = true;
+  $('preview-before').hidden = false;
+  $('preview-before').src = previewSource;
+  $('preview-after-panel').hidden = !row.result;
+  if (row.result) $('preview-after').src = row.url;
+  previewDialog.showModal();
+}
+$('preview-before').addEventListener('error', () => {
+  if (!previewDialog.open) return;
+  $('preview-before').hidden = true;
+  $('preview-before-error').hidden = false;
+});
+previewDialog.addEventListener('close', () => {
+  $('preview-before').removeAttribute('src');
+  $('preview-after').removeAttribute('src');
+  if (previewSource) URL.revokeObjectURL(previewSource);
+  previewSource = null;
+});
+document.addEventListener('paste', event => {
+  if (busy || previewDialog.open || event.target.matches?.('input,textarea,[contenteditable="true"]')) return;
+  const files = Array.from(event.clipboardData?.files || []).filter(accepts);
+  if (files.length) { event.preventDefault(); add(files); }
+});
 function add(files) {
   if (busy) return;
   let total = rows.reduce((n, row) => n + row.file.size, 0), rejected = 0;
@@ -63,7 +93,7 @@ function add(files) {
   for (const file of files) {
     if (!accepts(file) || rows.length >= limits.count || total + file.size > limits.totalBytes) {
       rejected++;
-      if (!accepts(file)) reasons.add('JPEG・PNG・WebP、1枚20 MB以下');
+      if (!accepts(file)) reasons.add('対応画像形式・1枚20 MB以下');
       if (rows.length >= limits.count) reasons.add('最大50枚');
       if (total + file.size > limits.totalBytes) reasons.add('合計100 MB以下');
       continue;
@@ -122,7 +152,7 @@ $('zip').addEventListener('click', async () => {
     const entries = Object.create(null);
     for (const row of results()) entries[row.result.name] = new Uint8Array(await row.result.blob.arrayBuffer());
     const archive = zipSync(entries, {level: 0});
-    download(new Blob([archive], {type:'application/zip'}), 'image-studio.zip');
+    download(new Blob([archive], {type:'application/zip'}), 'rasterrelay.zip');
     $('notice').textContent = 'ZIP保存を開始しました。';
   } catch (error) { $('notice').textContent = 'ZIP作成に失敗しました。個別保存は利用できます。'; }
   finally { busy = false; render(); }
