@@ -155,12 +155,17 @@ test('専用変換ページの生成物・リンク・初期値',async({page})=>
  const {execFileSync}=require('node:child_process');
  execFileSync(process.execPath,['scripts/generate-converters.cjs','--check'],{cwd:process.cwd()});
  const config=require('../scripts/converter-pages.json');
- await open(page);await page.locator('.converter-links summary').click();
- for(const route of config.routes){
+ const routes=require('../scripts/generate-converters.cjs').routesFor(config);
+ expect(routes).toHaveLength(72);test.setTimeout(180000);
+ await open(page);await page.getByRole('link',{name:'すべての変換ツール',exact:true}).click();
+ await expect(page.locator('h1')).toHaveText('変換ツール');
+ await expect(page.locator('.catalog-grid a')).toHaveCount(72);
+ await expect(page.locator('.breadcrumbs [aria-current=page]')).toHaveText('変換ツール');
+ for(const route of routes){
   const slug=route.from+'-to-'+route.to;
-  await expect(page.locator('.converter-links a[href="./convert/'+slug+'/"]')).toHaveCount(1);
+  await expect(page.locator('.catalog-grid a[href="./'+slug+'/"]')).toHaveCount(1);
  }
- for(const route of config.routes){
+ for(const route of routes){
   const slug=route.from+'-to-'+route.to,src=config.formats[route.from],dst=config.formats[route.to];
   await page.goto('http://127.0.0.1:8765/convert/'+slug+'/');
   await expect(page.locator('#workspace')).toBeVisible();
@@ -169,6 +174,8 @@ test('専用変換ページの生成物・リンク・初期値',async({page})=>
   await expect(page.locator('#format')).toBeDisabled();
   await expect(page.locator('#target')).toHaveValue('0');
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href',config.base+'convert/'+slug+'/');
+  await expect(page.locator('.breadcrumbs [aria-current=page]')).toHaveText(src.label+' to '+dst.label);
+  await expect(page.locator('.breadcrumbs a[href="../"]')).toHaveText('変換ツール');
  }
 });
 test('PNG to ICOページで実際に変換できる',async({page})=>{
