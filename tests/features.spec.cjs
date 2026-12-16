@@ -276,7 +276,7 @@ test('ヘルプチップのマウスホバー・本文への移動・クリッ�
  const chip=page.locator('[popovertarget="help-privacy"]'),panel=page.locator('#help-privacy');
  await chip.hover();await expect(panel).toBeVisible();
  await panel.hover();await expect(panel).toBeVisible();await page.waitForTimeout(250);await expect(panel).toBeVisible();
- await page.locator('h1').hover();await expect(panel).toBeHidden();
- await chip.hover();await expect(panel).toBeVisible();await chip.click();await page.locator('h1').hover();await page.waitForTimeout(250);await expect(panel).toBeVisible();
+ await page.mouse.move(2,2);await expect(panel).toBeHidden();
+ await chip.hover();await expect(panel).toBeVisible();await chip.click();await page.mouse.move(2,2);await page.waitForTimeout(250);await expect(panel).toBeVisible();
  await page.keyboard.press('Escape');await expect(panel).toBeHidden();
 });
