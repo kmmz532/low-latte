@@ -1,6 +1,7 @@
-import {isTiff,decodeTiff,encodeExtra} from './codecs.js?v=1';
-const supported = new Set(['image/jpeg', 'image/png', 'image/webp','image/tiff','image/gif']);
-export const qualitySupported = type => type==='image/jpeg'||type==='image/webp';
+import {isTiff,decodeTiff,encodeExtra,releaseAvifWorker} from './codecs.js?v=2';
+const nativeOutputs = new Set(['image/jpeg','image/png','image/webp']);
+const supported = new Set([...nativeOutputs,'image/tiff','image/gif','image/bmp','image/x-icon','image/avif','image/apng']);
+export const qualitySupported = type => type==='image/jpeg'||type==='image/webp'||type==='image/avif';
 const inputs = new Set([...supported, 'image/bmp', 'image/x-ms-bmp', 'image/gif', 'image/x-icon', 'image/vnd.microsoft.icon', 'image/avif', 'image/apng','image/x-tiff']);
 const extensions = /\.(?:jpe?g|jfif|png|webp|bmp|gif|ico|avif|apng|tiff?)$/i;
 export const limits = { count: 50, fileBytes: 20_000_000, totalBytes: 100_000_000, pixels: 40_000_000 };
@@ -10,8 +11,8 @@ export function settingsValid({format, edge, target, quality, mode='long', width
     Number.isInteger(target) && target >= 0 && target <= 20000 &&
     Number.isFinite(quality) && quality >= .1 && quality <= 1 && ['long','contain','cover'].includes(mode) && [0,90,180,270].includes(rotation) && (mode==='long'||(Number.isInteger(width)&&Number.isInteger(height)&&width>=1&&height>=1&&width<=8192&&height<=8192&&width*height<=limits.pixels));
 }
-function encode(canvas, type, quality) {
-  if (type==='image/tiff'||type==='image/gif') return encodeExtra(canvas,type);
+function encode(canvas,type,quality,signal) {
+  if(!nativeOutputs.has(type))return encodeExtra(canvas,type,quality,signal);
   return new Promise((resolve, reject) => canvas.toBlob(blob => {
     if (!blob || !blob.size || blob.type !== type) reject(new Error('指定形式で出力できません'));
     else resolve(blob);
@@ -33,17 +34,18 @@ export async function processImage(file, options, signal) {
     const cap = target * 1000;
     const rotated = rotation===90||rotation===270;
     const iw=rotated?image.height:image.width, ih=rotated?image.width:image.height;
-    const scale = Math.min(1, edge / Math.max(iw,ih));
+    const scale = Math.min(1, (format==='image/x-icon'?Math.min(edge,256):edge) / Math.max(iw,ih));
     let width = mode==='long'?Math.max(1,Math.round(iw*scale)):options.width;
     let height = mode==='long'?Math.max(1,Math.round(ih*scale)):options.height;
-    if ((format==='image/tiff'||format==='image/gif')&&width*height>8_000_000) throw new Error('TIFF・GIF出力は最大800万画素です');
+    if(!nativeOutputs.has(format)&&width*height>8_000_000)throw new Error('追加形式の出力は最大800万画素です');
+    if(format==='image/x-icon'&&(width>256||height>256))throw new Error('ICOは幅・高さ256px以下です');
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Canvasを利用できません');
     const render = () => {
       signal?.throwIfAborted();
       canvas.width = width; canvas.height = height;
       context.imageSmoothingQuality = 'high';
-      if (format==='image/jpeg'||format==='image/gif') { context.fillStyle='#fff';context.fillRect(0,0,width,height); }
+      if (format==='image/jpeg'||format==='image/gif'||format==='image/bmp') { context.fillStyle='#fff';context.fillRect(0,0,width,height); }
       const factor=mode==='cover'?Math.max(width/iw,height/ih):Math.min(1,width/iw,height/ih);
       context.translate(width/2,height/2);
       if(flip)context.scale(-1,1);
@@ -53,7 +55,7 @@ export async function processImage(file, options, signal) {
     };
     const make = async q => {
       signal?.throwIfAborted();
-      const blob = await encode(canvas, format, q);
+      const blob = await encode(canvas,format,q,signal);
       signal?.throwIfAborted();
       return blob;
     };
@@ -87,12 +89,12 @@ export async function processImage(file, options, signal) {
     }
     throw new Error('指定容量に収まりません。容量上限・解像度の設定を見直してください');
   } finally {
-    image.close(); canvas.width = canvas.height = 1;
+    releaseAvifWorker();image.close(); canvas.width = canvas.height = 1;
   }
 }
 export function outputName(name, format, used, prefix='', sequence=0) {
   const stem = (sequence ? prefix + '-' + String(sequence).padStart(3,'0') : name.replace(/\.[^.]*$/, '')).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^[. ]+|[. ]+$/g, '').slice(0, 120) || 'image';
-  const ext = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/tiff':'tiff','image/gif':'gif'}[format];
+  const ext = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/tiff':'tiff','image/gif':'gif','image/bmp':'bmp','image/x-icon':'ico','image/avif':'avif','image/apng':'apng'}[format];
   let result = stem + '.' + ext, suffix = 2;
   while (used.has(result.toLowerCase())) result = stem + '-' + suffix++ + '.' + ext;
   used.add(result.toLowerCase());

@@ -122,3 +122,31 @@ test('静止GIF出力のシグネチャ',async({page})=>{
  await page.locator('#format').selectOption('image/gif');await page.locator('#target').fill('0');await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚',{timeout:25000});
  const p=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const d=await p;expect(d.suggestedFilename()).toBe('source.gif');expect((await fs.readFile(await d.path())).subarray(0,6).toString()).toMatch(/^GIF8[79]a$/);
 });
+
+for(const [mime,ext] of [['image/bmp','bmp'],['image/x-icon','ico'],['image/avif','avif'],['image/apng','apng']]){
+ test(ext.toUpperCase()+'の実ファイル出力・再入力',async({page})=>{
+  test.setTimeout(120000);
+  await open(page);await page.locator('#files').setInputFiles(await imageFile(page,'source.png',32,24));
+  await page.locator('#format').selectOption(mime);await page.locator('#target').fill('0');await page.locator('#run').click();
+  await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚',{timeout:100000});
+  const p=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const d=await p;const bytes=await fs.readFile(await d.path());
+  expect(d.suggestedFilename()).toBe('source.'+ext);
+  if(ext==='bmp')expect(bytes.subarray(0,2).toString()).toBe('BM');
+  if(ext==='ico'){expect(bytes.subarray(0,6).toString('hex')).toBe('000001000100');expect(bytes.readUInt32LE(18)).toBe(22);}
+  if(ext==='avif'){expect(bytes.subarray(4,8).toString()).toBe('ftyp');expect(bytes.subarray(8,40).includes(Buffer.from('avif'))).toBe(true);}
+  if(ext==='apng'){
+   expect(bytes.subarray(0,8).toString('hex')).toBe('89504e470d0a1a0a');
+   let offset=8,frames=0;const chunks=[];
+   while(offset+12<=bytes.length){const len=bytes.readUInt32BE(offset),name=bytes.subarray(offset+4,offset+8).toString();chunks.push(name);if(name==='acTL')frames=bytes.readUInt32BE(offset+8);offset+=12+len;}
+   expect(frames).toBe(1);expect(chunks.indexOf('acTL')).toBeGreaterThan(0);expect(chunks.indexOf('fcTL')).toBeLessThan(chunks.indexOf('IDAT'));expect(chunks).toContain('IEND');
+  }
+  await page.locator('#clear').click();await page.locator('#files').setInputFiles({name:'source.'+ext,mimeType:mime,buffer:bytes});
+  await page.locator('#format').selectOption('image/png');await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚');
+  const dims=await page.locator('.thumb').evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight];});expect(dims).toEqual([32,24]);
+ });
+}
+test('ICOの長辺上限は256px',async({page})=>{
+ await open(page);await page.locator('#files').setInputFiles(await imageFile(page,'icon.png',512,256));
+ await page.locator('#format').selectOption('image/x-icon');await page.locator('#target').fill('0');await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚');
+ const p=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const d=await p;const bytes=await fs.readFile(await d.path());expect(bytes[6]).toBe(0);expect(bytes[7]).toBe(128);
+});

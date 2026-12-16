@@ -1,4 +1,4 @@
-import { accepts, limits, settingsValid, processImage, outputName, qualitySupported, decodeSource } from './assets/image.js?v=5';
+import { accepts, limits, settingsValid, processImage, outputName, qualitySupported, decodeSource } from './assets/image.js?v=6';
 const $ = id => document.getElementById(id);
 const rows = [];
 let busy = false, controller = null;
@@ -28,7 +28,7 @@ function render() {
   $('run').disabled = busy || !rows.length || !settingsValid(settings());
   $('zip').disabled = busy || !results().length;
   $('cancel').hidden = !controller;
-  $('format-warning').hidden = !['image/jpeg','image/gif'].includes($('format').value);
+  $('format-warning').hidden = !['image/jpeg','image/gif','image/bmp'].includes($('format').value);
   $('edge-field').hidden=$('resize-mode').value!=='long';
   $('fixed-fields').hidden=$('resize-mode').value==='long';
   $('shrink-row').hidden=$('resize-mode').value!=='long';

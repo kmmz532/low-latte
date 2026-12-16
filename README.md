@@ -4,7 +4,7 @@
 
 ## RasterRelay
 
-画像をブラウザ内で一括リサイズ・圧縮・形式変換する無料ツール。JPEG / PNG / WebP / TIFF / 静止GIF出力、BMP・GIF・ICO・AVIF・APNG等のブラウザ依存入力とTIFF入力、容量上限、プリセット、固定寸法・回転・反転・連番命名、個別プレビュー・クリップボード追加・個別/ZIP保存に対応する。アカウント・広告・課金なし。
+画像をブラウザ内で一括リサイズ・圧縮・形式変換する無料ツール。JPEG / PNG / WebP / TIFF / GIF / BMP / ICO / AVIF / APNG出力（GIF・APNGは単一フレーム）、BMP・GIF・ICO・AVIF・APNG等のブラウザ依存入力とTIFF入力、容量上限、プリセット、固定寸法・回転・反転・連番命名、個別プレビュー・クリップボード追加・個別/ZIP保存に対応する。アカウント・広告・課金なし。
 
 ビルド不要。ルートで静的HTTPサーバーを起動する。
 
@@ -20,6 +20,6 @@ npx playwright install chromium
 npx playwright test tests --workers=1 --trace retain-on-failure
 ```
 
-追加形式とZIPの処理には固定版ライブラリのCDN取得が必要。TIFFとGIFの追加処理は800万画素まで。旧Markdown Studioのオフライン版を開いている場合は全タブを閉じ、オンラインで開き直す。旧保存データは消去しない。
+追加形式とZIPの処理には固定版ライブラリのCDN取得が必要。追加形式の出力とTIFF入力は800万画素まで。ICOは最大256px。旧Markdown Studioのオフライン版を開いている場合は全タブを閉じ、オンラインで開き直す。旧保存データは消去しない。
 
 [開発資料](docs/README.md) · [仕様](docs/product.md) · [AI向け指示](AGENTS.md)

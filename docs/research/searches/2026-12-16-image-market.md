@@ -56,3 +56,7 @@ ZIP: fflate 0.8.2 / MIT / https://github.com/101arrowz/fflate / npm版のpackage
 ### 追加コーデック比較
 
 公式API・npm資料を確認。UTIF 3.1.0の[package.json](https://cdn.jsdelivr.net/npm/utif@3.1.0/package.json) はMIT、pako依存。TIFFのdecode/decodeImage/toRGBA8/encodeImageを使用。gifencの[API](https://www.npmjs.com/package/gifenc) は量子化・パレット・GIF書込を提供し、1.0.3を固定候補として実装。両者のjsDelivr +esm実配布・実行はCIで確認する（Web取得では確認できなかった）。HEICは[heic-to](https://hoppergee.github.io/heic-to/) 1.6.7のCSP専用APIを確認したが、LGPL・libheif、バンドルサイズ・配布経路・メモリを要検証のため保留。[jSquash](https://github.com/jamsinclair/jSquash) はAVIF等のWASM候補。全形式の対応を保証するものではない。依存の脆弱性網羅監査は未実施。
+
+### 入出力の対称化
+
+2026-12-16: fast-bmp 4.0.1（MIT、[公式API](https://image-js.github.io/fast-bmp/index.html)、[CDN版](https://www.jsdelivr.com/package/npm/fast-bmp)）でBMP出力を委譲。AVIFは[jSquash](https://github.com/jamsinclair/jSquash)の2.1.1を選択、公開利用例 https://github.com/simonw/tools/blob/main/social-media-cropper.html でjsDelivr ESM、init、quality指定の経路を確認。専用Workerと中止処理を使用。ICOとAPNGは新規圧縮コーデックを自作せずCanvas PNGをコンテナ化する。ICOは22バイトの単一アイコンヘッダー、APNGは[W3C PNG第3版](https://www.w3.org/TR/png/)の単一フレームを許す規定に基づきacTLとfcTLを追加。UPNGの単一フレーム通常PNG化を避けるため制御チャンクのみ生成する。追加依存・画素圧縮・パーサーを増やすより単純なため採用。入力GIF/APNGの全フレーム保持は別機能。最新CI・全ブラウザ互換性、ライセンス/脆弱性の包括監査は未確認。
