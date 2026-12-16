@@ -14,3 +14,35 @@ test('ZIP依存障害でも個別保存できる',async({page})=>{
  await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚');await page.locator('#zip').click();
  await expect(page.locator('#notice')).toContainText('ZIP作成に失敗');await expect(page.getByRole('button',{name:'保存',exact:true})).toBeEnabled();
 });
+
+test('ヘルプを狭い画面で開閉し、重要な注意は表示する',async({page})=>{
+ for(const width of [320,360,393,430,1280]){
+  await page.setViewportSize({width,height:800});await open(page);
+  for(const id of ['files','preset','format','edge','target','quality','shrink','privacy']){
+   const button=page.locator('[popovertarget="help-'+id+'"]'),pop=page.locator('#help-'+id);
+   await button.click();await expect(pop).toBeVisible();
+   const bounds=await pop.boundingBox();expect(bounds.x).toBeGreaterThanOrEqual(0);expect(bounds.x+bounds.width).toBeLessThanOrEqual(width+1);
+   await page.keyboard.press('Escape');await expect(pop).toBeHidden();
+  }
+  await page.locator('[popovertarget="help-target"]').click();await page.mouse.click(2,2);await expect(page.locator('#help-target')).toBeHidden();
+  await page.locator('#format').selectOption('image/jpeg');await expect(page.locator('#format-warning')).toBeVisible();
+  await page.locator('#format').selectOption('image/png');await expect(page.locator('#format-warning')).toBeHidden();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+ }
+});
+test('キーボードでヘルプ、ホバーとフォーカスでツールチップ',async({page})=>{
+ await open(page);const help=page.locator('[popovertarget="help-quality"]');await help.focus();await page.keyboard.press('Enter');
+ await expect(page.locator('#help-quality')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('#help-quality')).toBeHidden();
+ await page.locator('#files').setInputFiles(await imageFile(page,'a.png',32,24));
+ const clear=page.locator('#clear'),tip=page.locator('#tip-clear');await clear.hover();await expect(tip).toBeVisible();
+ await tip.hover();await expect(tip).toBeVisible();await page.keyboard.press('Escape');await expect(tip).toBeHidden();
+ await page.locator('h1').hover();await page.keyboard.press('Tab');await clear.focus();await expect(tip).toBeVisible();
+ await page.keyboard.press('Escape');await expect(tip).toBeHidden();
+});
+test('タッチ操作でヘルプを開閉できる',async({browser})=>{
+ const context=await browser.newContext({viewport:{width:393,height:800},isMobile:true,hasTouch:true});try{
+ const page=await context.newPage();await open(page);
+ await page.locator('[popovertarget="help-target"]').tap();await expect(page.locator('#help-target')).toBeVisible();
+ await page.touchscreen.tap(2,2);await expect(page.locator('#help-target')).toBeHidden();
+ }finally{await context.close();}
+});

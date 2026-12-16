@@ -7,8 +7,8 @@
 <meta name="color-scheme" content="light dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Image Studio — 画像一括加工</title>
-<link rel="stylesheet" href="./assets/style.css?v=1">
-<script type="module" src="./app.js?v=1"></script>
+<link rel="stylesheet" href="./assets/style.css?v=2">
+<script type="module" src="./app.js?v=2"></script>
 </head>
 <body>
 <header><div class="header-inner"><div class="brand"><span class="brand-mark" aria-hidden="true">IS</span><span>Image Studio</span></div><span class="privacy">端末内処理・登録不要</span></div></header>
@@ -18,7 +18,7 @@
 <p id="startup" role="status">アプリを読み込んでいます…</p>
 <div class="workspace" id="workspace" hidden>
 <section class="panel files-panel" aria-labelledby="files-title">
-<div class="section-head"><h2 id="files-title">画像 <span id="count" class="muted">0枚</span></h2><button id="clear" type="button" class="quiet" disabled>すべて削除</button></div>
+<div class="section-head"><div class="heading-with-help"><h2 id="files-title">画像 <span id="count" class="muted">0枚</span></h2><button type="button" class="help-chip" popovertarget="help-files" aria-label="画像追加のヘルプ"><span aria-hidden="true">?</span></button><div id="help-files" class="help-popover" popover="auto" role="group" aria-label="画像追加の説明">複数選択やドラッグ＆ドロップに対応。1枚あたり最大4000万画素まで処理できる。追加した画像は端末内で処理する。</div></div><span class="tip-wrap"><button id="clear" type="button" aria-describedby="tip-clear" class="quiet" disabled>すべて削除</button><span id="tip-clear" class="tooltip" role="tooltip">一覧と未保存の加工結果を削除する。元ファイルは変更しない。</span></span></div>
 <div id="drop" class="drop">
 <label for="files" class="pick">＋ 画像を追加</label>
 <input id="files" type="file" multiple accept="image/jpeg,image/png,image/webp">
@@ -31,27 +31,27 @@
 <h2 id="settings-title">加工設定</h2>
 <fieldset id="settings">
 <legend class="sr-only">一括加工の条件</legend>
-<label for="preset">プリセット</label>
+<div class="field-heading"><label for="preset">プリセット</label><button type="button" class="help-chip" popovertarget="help-preset" aria-label="プリセットのヘルプ"><span aria-hidden="true">?</span></button><div id="help-preset" class="help-popover" popover="auto" role="group" aria-label="プリセットの説明">用途に応じて出力形式・長辺・容量上限・画質をまとめて設定する。各項目を変更するとカスタムになる。</div></div>
 <select id="preset"><option value="custom">カスタム</option><option value="web">Web掲載（WebP・1600px・300 kB）</option><option value="mail">メール添付（JPEG・1280px・500 kB）</option><option value="upload">容量制限（JPEG・100 kB）</option></select>
-<label for="format">出力形式</label>
+<div class="field-heading"><label for="format">出力形式</label><button type="button" class="help-chip" popovertarget="help-format" aria-label="出力形式のヘルプ"><span aria-hidden="true">?</span></button><div id="help-format" class="help-popover" popover="auto" role="group" aria-label="出力形式の説明">WebPはWeb掲載向け。JPEGは幅広い環境に対応し、PNGは透明部分や可逆圧縮に対応する。</div></div>
 <select id="format"><option value="image/webp">WebP</option><option value="image/jpeg">JPEG</option><option value="image/png">PNG</option></select>
-<div class="field-row"><div><label for="edge">長辺の上限 (px)</label><input id="edge" type="number" min="1" max="8192" step="1" value="1600" required></div><div><label for="target">容量上限 (kB)</label><input id="target" type="number" min="0" max="20000" step="1" value="300" required></div></div>
-<small>0 kB は容量制限なし。縦横比を維持し、元画像より拡大しない。</small>
-<label for="quality">画質の上限 <output id="quality-value" for="quality">85%</output></label>
+<div class="field-row"><div><div class="field-heading"><label for="edge">長辺の上限 (px)</label><button type="button" class="help-chip" popovertarget="help-edge" aria-label="長辺の上限 (px)のヘルプ"><span aria-hidden="true">?</span></button><div id="help-edge" class="help-popover" popover="auto" role="group" aria-label="長辺の上限 (px)の説明">縦・横の長い方を指定値以内にする。縦横比を維持し、元画像より拡大しない。</div></div><input id="edge" type="number" min="1" max="8192" step="1" value="1600" required></div><div><div class="field-heading"><label for="target">容量上限 (kB)</label><button type="button" class="help-chip" popovertarget="help-target" aria-label="容量上限 (kB)のヘルプ"><span aria-hidden="true">?</span></button><div id="help-target" class="help-popover" popover="auto" role="group" aria-label="容量上限 (kB)の説明">画像1枚あたりの上限。1 kB = 1000 B。必要に応じて画質や解像度を下げ、収まらない場合は失敗として表示する。</div></div><input id="target" type="number" min="0" max="20000" step="1" value="300" required></div></div>
+<small class="field-hint">容量上限 0 = 無制限</small>
+<div class="field-heading"><label for="quality">画質の上限 <output id="quality-value" for="quality">85%</output></label><button type="button" class="help-chip" popovertarget="help-quality" aria-label="画質のヘルプ"><span aria-hidden="true">?</span></button><div id="help-quality" class="help-popover" popover="auto" role="group" aria-label="画質の説明">JPEG・WebPのエンコード品質の上限。容量制限がある場合はこれより低い画質を試す。PNGでは適用しない。</div></div>
 <input id="quality" type="range" min="10" max="100" value="85">
-<label class="check"><input id="shrink" type="checkbox" checked> 容量に収まらない場合は解像度も下げる</label>
-<small>JPEGは透明部分が白になる。PNGでは画質設定を使用しない。</small>
+<div class="check-row"><label class="check"><input id="shrink" type="checkbox" checked> 容量に収まらない場合は解像度も下げる</label><button type="button" class="help-chip" popovertarget="help-shrink" aria-label="追加縮小のヘルプ"><span aria-hidden="true">?</span></button><div id="help-shrink" class="help-popover" popover="auto" role="group" aria-label="追加縮小の説明">無効にすると長辺上限による最初のリサイズ以降は解像度を維持する。画質調整だけで指定容量に収まらない画像は失敗になる。</div></div>
+<small id="format-warning" class="field-hint" role="status" hidden>JPEGでは透明部分が白になる。</small>
 </fieldset>
 <div class="actions"><button id="run" class="primary" type="button" disabled>加工する</button><button id="cancel" type="button" hidden>中止</button></div>
 <div id="progress-wrap" hidden><progress id="progress" value="0" max="1"></progress><p id="progress-text" role="status"></p></div>
 </aside>
 <section class="panel results" aria-labelledby="results-title">
-<div class="section-head"><h2 id="results-title">加工結果</h2><button id="zip" class="primary" type="button" disabled>ZIPで一括保存</button></div>
+<div class="section-head"><h2 id="results-title">加工結果</h2><span class="tip-wrap"><button id="zip" class="primary" type="button" aria-describedby="tip-zip" disabled>ZIPで一括保存</button><span id="tip-zip" class="tooltip" role="tooltip">加工に成功した画像を1つのZIPファイルにまとめる。</span></span></div>
 <div class="metrics"><div><small>元の容量（成功分）</small><strong id="before">—</strong></div><div><small>加工後</small><strong id="after">—</strong></div><div><small>削減率</small><strong id="saving">—</strong></div></div>
 <p id="result-status" role="status">加工を開始すると結果が表示される。</p>
 </section>
 </div>
-<footer>画像は外部サーバーに送信しない設計。画像は再エンコードされるため、メタデータ・アニメーションは保持しない。処理結果は保存するまでこのページ内にのみ保持される。</footer>
+<footer><span>メタデータ・アニメーションは保持しない。未保存の結果はページを閉じると失われる。</span><span class="heading-with-help"><button type="button" class="help-chip" popovertarget="help-privacy" aria-label="プライバシーと保存のヘルプ"><span aria-hidden="true">?</span></button><div id="help-privacy" class="help-popover" popover="auto" role="group" aria-label="プライバシーと保存の説明">画像は外部サーバーに送信しない。ZIP生成ライブラリのみ必要時にCDNから取得する。元画像は変更しない。</div></span></footer>
 </main>
 </body>
 </html>

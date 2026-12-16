@@ -4,7 +4,7 @@
 
 | 候補・公式資料 | 委譲できる処理・適用条件 | 制約・比較点 | 状態 |
 | --- | --- | --- | --- |
-| [Lodash](https://lodash.com/) | データ操作・debounce等 | 標準APIで十分な箇所を確認 | 現行採用 |
+| [Lodash](https://lodash.com/) | データ操作・debounce等 | 標準APIで十分な箇所を確認 | 過去採用 |
 | [es-toolkit](https://es-toolkit.dev/) | 汎用ユーティリティ | 互換性、必要機能 | 候補 |
 | [date-fns](https://date-fns.org/) | 日付計算・フォーマット | タイムゾーン要件 | 候補 |
 | [Luxon](https://moment.github.io/luxon/) | 日時・タイムゾーン | Intlの対応と入力仕様 | 候補 |
@@ -13,7 +13,7 @@
 | [Zod](https://zod.dev/) | 型付き入力検証 | スキーマ規模・配布サイズ | 候補 |
 | [Valibot](https://valibot.dev/) | モジュール型入力検証 | 必要API・型推論 | 候補 |
 | [Ajv](https://ajv.js.org/) | JSON Schema検証 | CSPとコード生成設定 | 候補 |
-| [DOMPurify](https://github.com/cure53/DOMPurify) | HTMLサニタイズ | 更新・後処理・許可設定 | 現行採用 |
+| [DOMPurify](https://github.com/cure53/DOMPurify) | HTMLサニタイズ | 更新・後処理・許可設定 | 過去採用 |
 | [noble-hashes](https://github.com/paulmillr/noble-hashes) | ハッシュ・MAC・KDF | Web Crypto優先、監査対象版・用途確認 | 公式確認 |
 | [jose](https://github.com/panva/jose) | JWT/JWS/JWE処理 | 署名・発行者・audience検証を省略しない | 候補 |
 | [Playwright](https://playwright.dev/) | 実ブラウザ自動テスト | エミュレーションと実機を区別 | 現行採用 |

@@ -28,6 +28,7 @@ function render() {
   $('run').disabled = busy || !rows.length || !settingsValid(settings());
   $('zip').disabled = busy || !results().length;
   $('cancel').hidden = !controller;
+  $('format-warning').hidden = $('format').value !== 'image/jpeg';
   $('quality').disabled = $('format').value === 'image/png';
   $('quality-value').textContent = $('quality').disabled ? '対象外' : $('quality').value + '%';
   $('list').replaceChildren(...rows.map(row => {
@@ -114,5 +115,21 @@ $('zip').addEventListener('click', async () => {
     $('notice').textContent = 'ZIPのダウンロードを開始しました。';
   } catch (error) { $('notice').textContent = 'ZIP作成に失敗しました。個別保存は利用できます。'; }
   finally { busy = false; render(); }
+});
+// Supplementary tooltips only; essential explanations use native click/tap popovers.
+for (const wrapper of document.querySelectorAll('.tip-wrap')) {
+  const reset = () => {
+    if (!wrapper.matches(':hover') && !wrapper.contains(document.activeElement))
+      wrapper.classList.remove('tip-dismissed');
+  };
+  wrapper.addEventListener('pointerleave', reset);
+  wrapper.addEventListener('focusout', () => queueMicrotask(reset));
+}
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    for (const wrapper of document.querySelectorAll('.tip-wrap'))
+      if (getComputedStyle(wrapper.querySelector('.tooltip')).visibility === 'visible')
+        wrapper.classList.add('tip-dismissed');
+  }
 });
 render(); $('startup').hidden = true; $('workspace').hidden = false;

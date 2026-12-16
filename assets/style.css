@@ -24,7 +24,22 @@ button{cursor:pointer;font-weight:650}button:disabled{opacity:.48;cursor:not-all
 button.primary{background:#2357b5;border-color:#2357b5;color:#fff}button.quiet{color:var(--muted);border-color:transparent}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 fieldset{border:0;margin:0;padding:0;min-width:0}
-.settings label:not(.check){display:block;font-weight:650;margin:13px 0 5px}
+.field-heading,.heading-with-help,.check-row{display:flex;align-items:center;gap:4px;min-width:0}
+.field-heading{justify-content:space-between;margin:8px 0 2px;min-height:32px}
+.settings label:not(.check){display:block;font-weight:650;min-width:0;line-height:1.35}
+.field-hint{display:block;margin:5px 0}
+.check-row .check{flex:1}
+button.help-chip{display:inline-grid;place-items:center;width:32px;height:32px;min-height:32px;padding:0;flex:none;border:0;border-radius:50%;background:transparent;color:var(--muted)}
+.help-chip span{display:grid;place-items:center;width:18px;height:18px;border:1px solid currentColor;border-radius:50%;font-size:12px;font-weight:700;line-height:1}
+.help-chip:hover,.help-chip:focus-visible{background:var(--soft);color:var(--accent)}
+.help-popover{box-sizing:border-box;width:min(280px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:14px/1.65 system-ui,sans-serif;box-shadow:0 6px 24px #0003;white-space:normal;text-align:left}
+@supports (position-area: bottom span-left){@media(min-width:721px){.help-popover{inset:auto;margin:5px 0;position-area:bottom span-left;justify-self:end;position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline}}}
+.tip-wrap{position:relative;display:inline-flex;min-width:0}
+.tooltip{position:absolute;z-index:4;bottom:100%;right:0;inline-size:180px;max-inline-size:calc(100vw - 32px);padding:8px 10px;background:var(--ink);color:var(--panel);border-radius:7px;font-size:12px;line-height:1.5;text-align:left;font-weight:400;visibility:hidden;opacity:0;pointer-events:none;transition:opacity .15s}
+.tip-wrap:not(.tip-dismissed):has(button:focus-visible) .tooltip{visibility:visible;opacity:1;pointer-events:auto}
+@media(hover:hover){.tip-wrap:not(.tip-dismissed):has(button:enabled):hover .tooltip{visibility:visible;opacity:1;pointer-events:auto}}
+@media(prefers-reduced-motion:reduce){.tooltip{transition:none}}
+footer{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .settings select,.settings input[type=number],.settings input[type=range]{width:100%}
 .settings input[type=range]{min-height:44px;accent-color:var(--accent)}
 .field-row,.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}

@@ -4,7 +4,7 @@
 
 | 候補・公式資料 | 委譲できる処理・適用条件 | 制約・比較点 | 状態 |
 | --- | --- | --- | --- |
-| [Bootstrap](https://getbootstrap.com/) | グリッド・モーダル・メニューをまとめて利用 | クラス記述量と独自テーマ | 現行採用 |
+| [Bootstrap](https://getbootstrap.com/) | グリッド・モーダル・メニューをまとめて利用 | クラス記述量と独自テーマ | 過去採用 |
 | [Beer CSS](https://www.beercss.com/) | Material Design系のHTML中心UI | 必要部品とキーボード操作を試す | 候補 |
 | [MUI](https://mui.com/material-ui/) | ReactのMaterial Designコンポーネント | React依存、上位製品の料金・ライセンス | 候補 |
 | [Material Web](https://github.com/material-components/material-web) | Material DesignのWeb Components | 保守方針と必要部品の現状を確認 | 候補 |
@@ -21,7 +21,7 @@
 | [Headless UI](https://headlessui.com/) | React/Vueの操作部品 | スタイル・依存環境 | 候補 |
 | [shadcn/ui](https://ui.shadcn.com/) | 編集可能なコンポーネントコード | コピー後の保守責任、自作コードとの区別 | 候補 |
 | [Floating UI](https://floating-ui.com/) | ツールチップ・ポップオーバーの位置計算 | 開閉・フォーカス管理のAPI範囲 | 候補 |
-| [Tippy.js](https://atomiks.github.io/tippyjs/) | ツールチップ | 旧版でCDN障害、保守状況を確認 | 現行採用 |
-| [Font Awesome](https://fontawesome.com/) | アイコン | 版・Free/Pro・フォントライセンス | 現行採用 |
+| [Tippy.js](https://atomiks.github.io/tippyjs/) | ツールチップ | 旧版でCDN障害、保守状況を確認 | 過去採用 |
+| [Font Awesome](https://fontawesome.com/) | アイコン | 版・Free/Pro・フォントライセンス | 過去採用 |
 | [Lucide](https://lucide.dev/) | 一貫したSVGアイコン | 必要アイコン、描画方式 | 候補 |
 | [Iconify](https://iconify.design/) | 多様なアイコンセット | セットごとのライセンス、外部取得 | 候補 |
