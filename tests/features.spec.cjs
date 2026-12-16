@@ -172,9 +172,15 @@ test('専用変換ページの生成物・リンク・初期値',async({page})=>
   await page.goto('http://127.0.0.1:8765/convert/'+slug+'/');
   await expect(page.locator('#workspace')).toBeVisible();
   await expect(page.locator('h1')).toHaveText(src.label+' to '+dst.label);
-  await expect(page.locator('#format')).toHaveValue(dst.mime);
-  await expect(page.locator('#format')).toBeDisabled();
-  await expect(page.locator('#target')).toHaveValue('0');
+  await expect(page.locator('body')).toHaveAttribute('data-output-mime',dst.mime);
+  await expect(page.locator('#format,#preset,#target,#resize-mode,#rotation,#flip,#naming,#shrink')).toHaveCount(0);
+  await expect(page.locator('#edge')).toBeHidden();
+  await expect(page.locator('#run')).toBeVisible();
+  await expect(page.locator('#advanced')).not.toHaveAttribute('open','');
+  await page.locator('#advanced summary').click();
+  await expect(page.locator('#edge')).toHaveValue(String(route.edge));
+  if(['jpg','webp','avif'].includes(route.to))await expect(page.locator('#quality')).toBeVisible();
+  else await expect(page.locator('#quality')).toHaveCount(0);
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href',config.base+'convert/'+slug+'/');
   await expect(page.locator('.breadcrumbs [aria-current=page]')).toHaveText(src.label+' to '+dst.label);
   await expect(page.locator('.breadcrumbs a[href="../"]')).toHaveText('変換ツール');
@@ -183,7 +189,10 @@ test('専用変換ページの生成物・リンク・初期値',async({page})=>
 test('PNG to ICOページで実際に変換できる',async({page})=>{
  await page.goto('http://127.0.0.1:8765/convert/png-to-ico/');
  await expect(page.locator('#workspace')).toBeVisible();
+ await expect(page.locator('#edge')).toBeHidden();
+ await page.locator('#advanced summary').click();
  await expect(page.locator('#edge')).toHaveValue('256');
+ await page.locator('#advanced summary').click();
  const input=await imageFile(page,'sample.png',32,24);
  await page.locator('#files').setInputFiles({...input,name:'wrong.jpg',mimeType:'image/jpeg'});
  await expect(page.locator('#count')).toHaveText('0枚');
@@ -193,3 +202,29 @@ test('PNG to ICOページで実際に変換できる',async({page})=>{
  const p=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const d=await p;
  expect(d.suggestedFilename()).toBe('sample.ico');expect((await fs.readFile(await d.path())).subarray(0,6).toString('hex')).toBe('000001000100');
 });
+
+ test('専用ツールの操作領域と変更可能なオプション',async({page})=>{
+  await page.setViewportSize({width:320,height:800});
+  await page.goto('http://127.0.0.1:8765/convert/png-to-jpg/');
+  await expect(page.locator('#workspace')).toBeVisible();
+  await expect(page.locator('#format,#preset,#target')).toHaveCount(0);
+  await expect(page.locator('#quality')).toBeHidden();
+  await expect(page.locator('#run')).toBeVisible();
+  await expect(page.locator('#clear')).toBeHidden();
+  await page.locator('#advanced summary').click();
+  await expect(page.locator('#quality')).toBeVisible();
+  await page.locator('#edge').fill('16');
+  const input=await imageFile(page,'sample.png',32,24);
+  await page.locator('#files').setInputFiles(input);
+  await page.locator('#run').click();
+  await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚');
+  await expect(page.locator('#zip')).toBeHidden();
+  await expect(page.locator('.thumb')).toHaveCount(1);
+  expect(await page.locator('.thumb').evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight];})).toEqual([16,12]);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await open(page);
+  await page.locator('#format').selectOption('image/png');
+  await expect(page.locator('#quality-field')).toBeHidden();
+  await page.locator('#format').selectOption('image/jpeg');
+  await expect(page.locator('#quality-field')).toBeVisible();
+ });

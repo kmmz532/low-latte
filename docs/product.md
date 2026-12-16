@@ -26,4 +26,4 @@ Canvas/createImageBitmap/toBlobで画像処理。圧縮の画質探索は最大7
 
 ## 変換専用URL
 
-9形式の異なる入出力の全72組の専用ページは `convert/<from>-to-<to>/`。入力・出力を固定し、容量制限なし・追加縮小なしを初期値とする。ICOは長辺256px、他は8192pxの上限。詳細加工設定は変更できる。タイトル・見出し・入力選択・出力選択が一致し、その場で変換・保存できる。全組を入力形式別に一覧化した convert/index.html とパンくず、逆変換・同入力の関連リンクを置く。生成元はindex.htmlとscripts/converter-pages.json、生成コマンドはnode scripts/generate-converters.cjs。sitemap.xmlとcanonicalは公開ベース https://kmmz.jp/low-latte/ に合わせる。SEOの根拠と評価は[調査記録](research/searches/2026-12-16-conversion-seo.md)。
+9形式の異なる入出力の全72組の専用ページは `convert/<from>-to-<to>/`。入力・出力を固定し、容量制限なし・追加縮小なしを初期値とする。ICOは長辺256px、他は8192pxの上限。専用ツールは1カラムで画像追加・変換・保存を主操作とし、入力・出力形式は見出し・ページ定義で確定するため変更不能なフォームを置かない。オプションを開いた場合のみ長辺上限と、JPEG/WebP/AVIFの場合のみ画質を設定できる。容量・回転・固定寸法・連番等の詳細加工は汎用ページに集約する。単一結果は個別保存、複数結果の場合はZIPも提示する。全組を入力形式別に一覧化した convert/index.html とパンくず、逆変換・同入力の関連リンクを置く。生成元はindex.htmlとscripts/converter-pages.json、生成コマンドはnode scripts/generate-converters.cjs。sitemap.xmlとcanonicalは公開ベース https://kmmz.jp/low-latte/ に合わせる。SEOの根拠と評価は[調査記録](research/searches/2026-12-16-conversion-seo.md)。

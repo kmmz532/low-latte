@@ -17,29 +17,34 @@ function generate(html,config){
  const crumbs=(prefix,title)=>`<nav class="breadcrumbs" aria-label="パンくずリスト"><ol><li><a href="${prefix}">RasterRelay</a></li><li>${title?'<a href="../">変換ツール</a>':'<span aria-current="page">変換ツール</span>'}</li>${title?`<li aria-current="page">${esc(title)}</li>`:""}</ol></nav>`;
  const marker=/<!-- converter-links:start -->[\s\S]*?<!-- converter-links:end -->/;
  const root=html.replace(marker,'<!-- converter-links:start --><nav class="converter-links" aria-label="変換ツール"><a href="./convert/">すべての変換ツール</a></nav><!-- converter-links:end -->').replace(/<link rel="canonical" href="[^"]*">/,canonical(config.base));
+ const aside=root.match(/<aside class="panel settings"[\s\S]*?<\/aside>/)?.[0];
+ const controls=aside?.match(/<small id="format-warning"[\s\S]*?(?=<\/aside>)/)?.[0];
+ if(!aside||!controls)throw new Error('Conversion action template not found');
+ const actions=controls.replace('</fieldset>','');
  const pages=Object.fromEntries(routes.map(r=>{
   const title=r.src.label+" to "+r.dst.label;
   const related=routes.filter(x=>x.from===r.from&&x.to!==r.to);
   const reverse=routes.find(x=>x.from===r.to&&x.to===r.from);
-  const links=`<!-- converter-links:start --><nav class="converter-links" aria-label="関連する変換"><a href="../">すべての変換ツール</a><details><summary>関連する変換</summary><div class="converter-grid">${[reverse,...related].map(x=>link(x,"../")).join("")}</div></details></nav><!-- converter-links:end -->`;
+  const links=`<!-- converter-links:start --><nav class="converter-links" aria-label="関連する変換"><a href="../../">画像の詳細加工</a><details><summary>関連する変換</summary><div class="converter-grid">${[reverse,...related].map(x=>link(x,"../")).join("")}</div></details></nav><!-- converter-links:end -->`;
+  const lossy=['jpg','webp','avif'].includes(r.to);
+  const sizeHelp=r.to==="ico"?"長辺256px以下。元画像より拡大しない。":"指定した長辺以下に縮小する。元画像より拡大しない。";
+  const options=`<fieldset id="settings" class="simple-options"><legend class="sr-only">変換オプション</legend><details id="advanced"><summary>オプション</summary><div class="field-heading"><label for="edge">長辺の上限 (px)</label><button type="button" class="help-chip" popovertarget="help-edge" aria-label="長辺の上限のヘルプ"><span aria-hidden="true">?</span></button><div id="help-edge" class="help-popover" popover="auto">${sizeHelp}</div></div><input id="edge" type="number" min="1" max="${r.edge}" step="1" value="${r.edge}" required>${lossy?'<div id="quality-field"><div class="field-heading"><label for="quality">画質 <output id="quality-value" for="quality">85%</output></label><button type="button" class="help-chip" popovertarget="help-quality" aria-label="画質のヘルプ"><span aria-hidden="true">?</span></button><div id="help-quality" class="help-popover" popover="auto">高くするほど画質を維持しやすいが、容量が増える場合がある。</div></div><input id="quality" type="range" min="10" max="100" value="85"></div>':""}</details></fieldset>`;
   let page=root.replace('<title>RasterRelay — 画像一括加工</title>',`<title>${title} — 無料画像変換 | RasterRelay</title>`)
    .replace(/<meta name="description" content="[^"]*">/,`<meta name="description" content="${esc(title+"： "+r.note+" ブラウザ内で一括変換。登録不要。")}">`)
    .replace(canonical(config.base),canonical(config.base+"convert/"+r.slug+"/"))
    .replace('<h1>RasterRelay</h1>',`<h1>${title}</h1>`)
    .replace('<main>',`<main>${crumbs("../../",title)}`)
-   .replace('<body>',`<body data-source-mime="${esc(r.src.mime)}" data-source-accept="${esc(r.src.accept)}" data-source-ext="${esc(r.src.extensions.join(","))}">`)
+   .replace('<body>',`<body class="simple-converter" data-source-mime="${esc(r.src.mime)}" data-source-accept="${esc(r.src.accept)}" data-source-ext="${esc(r.src.extensions.join(","))}" data-output-mime="${esc(r.dst.mime)}">`)
    .replace('画像の一括リサイズ・圧縮・形式変換を行う。',esc(r.note)+" ")
    .replace(/<input id="files"[^>]+>/,`<input id="files" type="file" multiple accept="${esc(r.src.accept)}">`)
    .replace('＋ 画像を追加',`＋ ${r.src.label}を追加`)
-   .replace(`<option value="${r.dst.mime}">`,`<option value="${r.dst.mime}" selected>`)
-   .replace('id="edge" type="number" min="1" max="8192" step="1" value="1600"',`id="edge" type="number" min="1" max="8192" step="1" value="${r.edge}"`)
-   .replace('id="target" type="number" min="0" max="20000" step="1" value="300"','id="target" type="number" min="0" max="20000" step="1" value="0"')
-   .replace('id="shrink" type="checkbox" checked','id="shrink" type="checkbox"')
-   .replace('disabled>加工する</button>',`disabled>${r.dst.label}に変換</button>`)
+   .replace(/(id="help-files"[^>]*>)[^<]*/,`$1${esc(r.src.label+"画像を複数選択・ドロップ・貼り付けで追加できる。最大50枚、1枚20 MB、合計100 MB。"+r.src.inputNote)}`)
+   .replace('</ul>\n</section>\n'+aside,`</ul>\n${options}\n${actions.replace('disabled>加工する</button>',`disabled>${r.dst.label}に変換</button>`)}\n</section>`)
+   .replace(/<div class="metrics" id="metrics"[\s\S]*?<\/div><\/div>\n/,"")
+   .replace('<h2 id="results-title">加工結果</h2>','<h2 id="results-title">変換結果</h2>')
    .replace(marker,links)
-   .replaceAll('href="./assets/','href="../../assets/').replaceAll('src="./app.js','src="../../app.js')
-   .replace('<select id="format">','<select id="format" disabled>').replace('<select id="preset">','<select id="preset" disabled hidden>')
-   .replace('<div class="field-heading"><label for="preset">','<div class="field-heading route-preset"><label for="preset">');
+   .replaceAll('href="./assets/','href="../../assets/').replaceAll('src="./app.js','src="../../app.js');
+  if(page.includes('<aside class="panel settings"')||page.includes('id="format"')||!page.includes('class="simple-options"'))throw new Error('Dedicated template was not simplified: '+r.slug);
   return ["convert/"+r.slug+"/index.html",page];
  }));
  const style=root.match(/<link rel="stylesheet" href="([^"]+)">/)[1].replace("./","../");

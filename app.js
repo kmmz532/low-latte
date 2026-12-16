@@ -2,12 +2,16 @@ import { accepts, limits, settingsValid, processImage, outputName, qualitySuppor
 const $ = id => document.getElementById(id);
 const rows = [];
 const sourceMime = document.body.dataset.sourceMime;
+const fixedOutput = document.body.dataset.outputMime;
+const currentFormat = () => fixedOutput || $('format').value;
 const sourceAccept = document.body.dataset.sourceAccept?.split(',') || [];
 const sourceExtensions = document.body.dataset.sourceExt?.split(',') || [];
 const acceptsSource = file => !sourceMime || sourceAccept.includes(file.type) || (sourceMime==='image/apng' && file.type==='image/png' && /\.apng$/i.test(file.name)) || ((!file.type || file.type==='application/octet-stream') && sourceExtensions.includes(file.name.split('.').pop().toLowerCase()));
 let busy = false, controller = null;
 const formatBytes = size => size < 1_000_000 ? (size / 1000).toFixed(1) + ' kB' : (size / 1_000_000).toFixed(2) + ' MB';
-const settings = () => ({format: $('format').value, edge: $('edge').valueAsNumber, target: $('target').valueAsNumber, quality: Number($('quality').value) / 100, shrink: $('shrink').checked,mode:$('resize-mode').value,width:$('width').valueAsNumber,height:$('height').valueAsNumber,rotation:Number($('rotation').value),flip:$('flip').checked,naming:$('naming').value,prefix:$('prefix').value});
+const settings = () => fixedOutput ? ({
+  format:fixedOutput,edge:$('edge').valueAsNumber,target:0,quality:Number($('quality')?.value??85)/100,shrink:false,mode:'long',width:1024,height:1024,rotation:0,flip:false,naming:'original',prefix:''
+}) : ({format: currentFormat(), edge: $('edge').valueAsNumber, target: $('target').valueAsNumber, quality: Number($('quality').value) / 100, shrink: $('shrink').checked,mode:$('resize-mode').value,width:$('width').valueAsNumber,height:$('height').valueAsNumber,rotation:Number($('rotation').value),flip:$('flip').checked,naming:$('naming').value,prefix:$('prefix').value});
 const results = () => rows.filter(row => row.result);
 function release(row) { if (row.url) URL.revokeObjectURL(row.url); row.url = null; row.result = null; row.error = ''; }
 function download(blob, name) {
@@ -27,19 +31,27 @@ function button(text, callback, disabled = false) {
 function render() {
   $('count').textContent = rows.length + '枚';
   $('clear').disabled = busy || !rows.length;
+  $('clear').hidden = Boolean(fixedOutput && !rows.length);
   $('files').disabled = busy;
   $('settings').disabled = busy;
   $('run').disabled = busy || !rows.length || !settingsValid(settings());
   $('zip').disabled = busy || !results().length;
+  $('zip').hidden = Boolean(fixedOutput && results().length < 2);
   $('cancel').hidden = !controller;
-  $('format-warning').hidden = !['image/jpeg','image/gif','image/bmp'].includes($('format').value);
-  $('edge-field').hidden=$('resize-mode').value!=='long';
-  $('fixed-fields').hidden=$('resize-mode').value==='long';
-  $('shrink-row').hidden=$('resize-mode').value!=='long';
-  $('prefix-field').hidden=$('naming').value!=='sequence';
+  $('format-warning').hidden = !['image/jpeg','image/gif','image/bmp'].includes(currentFormat()) || Boolean(fixedOutput && !rows.length);
+  if(!fixedOutput){
+    $('edge-field').hidden=$('resize-mode').value!=='long';
+    $('fixed-fields').hidden=$('resize-mode').value==='long';
+    $('shrink-row').hidden=$('resize-mode').value!=='long';
+    $('prefix-field').hidden=$('naming').value!=='sequence';
+  }
   $('data-warning').hidden = !rows.length;
-  $('quality').disabled = !qualitySupported($('format').value);
-  $('quality-value').textContent = $('quality').disabled ? '対象外' : $('quality').value + '%';
+  if($('quality')){
+    const applicable=qualitySupported(currentFormat());
+    $('quality').disabled=!applicable;
+    $('quality-field').hidden=!applicable;
+    $('quality-value').textContent=$('quality').value+'%';
+  }
   $('list').replaceChildren(...rows.map(row => {
     const li = node('li'), info = node('div', undefined, 'file-info'), details = node('div');
     if (row.url) { const img = node('img', undefined, 'thumb'); img.src = row.url; img.alt = '加工後のプレビュー'; info.append(img); }
@@ -55,11 +67,13 @@ function render() {
     li.append(info, actions); return li;
   }));
   const done = results(), before = done.reduce((n, row) => n + row.file.size, 0), after = done.reduce((n, row) => n + row.result.blob.size, 0);
-  $('before').textContent = before ? formatBytes(before) : '—';
-  $('after').textContent = done.length ? formatBytes(after) : '—';
-  $('saving').textContent = before ? ((1 - after / before) * 100).toFixed(1) + '%' : '—';
+  if($('metrics')){
+    $('before').textContent = before ? formatBytes(before) : '—';
+    $('after').textContent = done.length ? formatBytes(after) : '—';
+    $('saving').textContent = before ? ((1 - after / before) * 100).toFixed(1) + '%' : '—';
+    $('metrics').hidden = !done.length;
+  }
   const failed = rows.filter(row => row.error).length;
-  $('metrics').hidden = !done.length;
   document.querySelector('.results').hidden = !done.length && !failed;
   $('result-status').textContent = done.length || failed
     ? '成功 ' + done.length + ' / ' + rows.length + '枚 · 失敗 ' + failed + '枚'
@@ -134,12 +148,12 @@ function invalidate() {
   if (results().length || rows.some(r => r.error)) { rows.forEach(release); $('notice').textContent = '設定を変更しました。もう一度加工してください。'; }
   render();
 }
-$('preset').addEventListener('change', () => {
+$('preset')?.addEventListener('change', () => {
   const preset = presets[$('preset').value];
   if (preset) { [$('format').value,$('edge').value,$('target').value] = preset; $('quality').value = 85; $('shrink').checked = true; $('resize-mode').value='long'; $('rotation').value='0'; $('flip').checked=false; }
   invalidate();
 });
-for (const id of ['format','edge','target','quality','shrink','resize-mode','width','height','rotation','flip','naming','prefix']) $(id).addEventListener('input', () => { $('preset').value = 'custom'; invalidate(); });
+for (const id of ['format','edge','target','quality','shrink','resize-mode','width','height','rotation','flip','naming','prefix']) $(id)?.addEventListener('input', () => { if($('preset')) $('preset').value = 'custom'; invalidate(); });
 $('run').addEventListener('click', async () => {
   if (busy || !rows.length || !settingsValid(settings())) return;
   const options = settings(); rows.forEach(release); busy = true; controller = new AbortController();
