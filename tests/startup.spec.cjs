@@ -27,13 +27,43 @@ test('全公開ページのOGPとmanifest、アイコンを検証する',async({
   await page.goto(root+path);expect(await page.locator('img').evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]})).toEqual([w,h]);
  }
 });
-test('PWA オフラインで基本変換・訪問済みページを利用できる',async({page,context})=>{
- await open(page);await page.evaluate(()=>navigator.serviceWorker.ready);
- await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
- await page.goto('http://127.0.0.1:8765/convert/png-to-ico/');await expect(page.locator('#workspace')).toBeVisible();
- await context.setOffline(true);try{await page.reload();await expect(page.locator('#workspace')).toBeVisible();await page.locator('#files').setInputFiles(await imageFile(page,'offline.png',32,24));await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚');
- await page.goto('http://127.0.0.1:8765/');await expect(page.locator('#workspace')).toBeVisible();await page.goto('http://127.0.0.1:8765/convert/jpg-to-webp/');await expect(page.locator('h2')).toContainText('オフラインで利用できません');}finally{await context.setOffline(false);}
+test('PWA: サブディレクトリ公開・実サーバー停止・基本変換・未訪問ページ',async({page})=>{
+ // Chromium's context offline emulation does not reliably disable worker-originated fetches.
+ // Use an isolated real HTTP origin, then stop its server.
+ const http=require('node:http'),fs=require('node:fs/promises'),path=require('node:path');
+ const root=path.resolve(require('node:fs').existsSync('_site/index.html')?'_site':'.');
+ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
+ const requests=[];
+ const server=http.createServer(async(req,res)=>{
+  try{
+   const url=new URL(req.url,'http://localhost');
+   if(!url.pathname.startsWith('/low-latte/')){res.writeHead(404);res.end();return;}
+   let relative=url.pathname.slice('/low-latte/'.length);if(!relative||relative.endsWith('/'))relative+='index.html';
+   const file=path.resolve(root,relative);if(!file.startsWith(root+path.sep)){res.writeHead(403);res.end();return;}
+   const bytes=await fs.readFile(file);requests.push(url.pathname);res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});res.end(bytes);
+  }catch{res.writeHead(404);res.end();}
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const origin='http://127.0.0.1:'+server.address().port,base=origin+'/low-latte/';
+ let stopped=false;
+ const stop=async()=>{if(stopped)return;stopped=true;await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});};
+ try{
+  await page.goto(base);await expect(page.locator('#workspace')).toBeVisible();
+  await page.evaluate(()=>navigator.serviceWorker.ready);
+  await expect.poll(()=>page.evaluate(()=>navigator.serviceWorker.controller?.scriptURL)).toBe(base+'sw.js');
+  expect(await page.evaluate(async()=> (await navigator.serviceWorker.ready).scope)).toBe(base);
+  await page.goto(base+'convert/png-to-ico/');await expect(page.locator('#workspace')).toBeVisible();
+  await expect.poll(()=>page.evaluate(async url=>Boolean(await caches.match(url)),base+'convert/png-to-ico/')).toBe(true);
+  expect(requests).not.toContain('/low-latte/convert/jpg-to-webp/');
+  expect(await page.evaluate(async url=>Boolean(await caches.match(url)),base+'convert/jpg-to-webp/')).toBe(false);
+  await stop();
+  await page.reload();await expect(page.locator('#workspace')).toBeVisible();
+  await page.locator('#files').setInputFiles(await imageFile(page,'offline.png',32,24));await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚');
+  await page.goto(base);await expect(page.locator('#workspace')).toBeVisible();
+  await page.goto(base+'convert/jpg-to-webp/');await expect(page).toHaveURL(base+'offline.html');await expect(page.getByRole('heading',{name:'このページはまだオフラインで利用できません'})).toBeVisible();
+ }finally{await stop();}
 });
+
 
 test('大きな加工結果は一覧サムネイルのみ縮小する',async({page})=>{
  await open(page);await page.locator('#files').setInputFiles(await imageFile(page,'large.png',800,600));await page.locator('#format').selectOption('image/png');await page.locator('#target').fill('0');await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚');
