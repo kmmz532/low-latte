@@ -2,8 +2,8 @@
 
 2026-12-16 / RasterRelay。旧Markdown Studioは markdown-studio-2026-12-16-final に保存済み。
 
-前回CI 49752292055は28件成功。全72変換ページの簡素化・一覧・パンくずとActions自動生成を維持。今回トップ加工の倍率・元寸法・変形・上下反転・背景色・連番開始番号・設定保存を追加。GIF作成/分解の独立ツール、サイトマップ・生成成果物、往復テストも追加。最新CI・実機は未確認。
+前回CI 49753309571は30件成功、Pages 49753307416も成功。今回GIF分解を改名し、共通の9形式エンコーダ、対象形式のみの画質・背景色設定、抽出範囲・寸法・命名指定を追加。GIF作成に背景色指定、両ツールに中止・貼付けを追加。9形式の出力テスト追加。最新CI・実機・複雑な透過/disposalの検証は未確認。
 
-次: 最新CIの確認、複雑なGIFのdisposal/透過検証、HEIC/JXL等のコーデック調査、実機・ユーザー評価。Pages直接デプロイへの移行は [deployment.md](deployment.md) を参照。
+次: 最新CI、複雑なGIFのフレーム合成検証、HEIC/JXL等のコーデック調査、実機・ユーザー評価。Pages直接デプロイへの移行は [deployment.md](deployment.md) を参照。
 
 [製品仕様](product.md) / [市場調査](research/searches/2026-12-16-image-market.md) / [UIナレッジ](knowledge/interaction-design.md)

@@ -24,7 +24,7 @@ npx playwright test tests --workers=1 --trace retain-on-failure
 
 ## アニメーションGIF
 
-[GIF作成](https://kmmz.jp/low-latte/gif-maker/) と [GIFをPNGに分解](https://kmmz.jp/low-latte/gif-splitter/) を提供する。トップの加工設定は倍率・元寸法・上下反転・背景色・連番開始番号・設定保存に対応。
+[GIF作成](https://kmmz.jp/low-latte/gif-maker/) と [GIF分解](https://kmmz.jp/low-latte/gif-splitter/) を提供する。GIF分解は9形式、フレーム範囲・寸法・命名を指定できる。トップの加工設定は倍率・元寸法・上下反転・背景色・連番開始番号・設定保存に対応。
 
 ## 変換専用ページ
 

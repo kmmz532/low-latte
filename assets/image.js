@@ -11,7 +11,7 @@ export function settingsValid({format, edge, target, quality, mode='long', width
     Number.isInteger(target) && target >= 0 && target <= 20000 &&
     Number.isFinite(quality) && quality >= .1 && quality <= 1 && ['long','contain','cover','stretch','original','percent'].includes(mode) && [0,90,180,270].includes(rotation) && (background===null||/^#[0-9a-f]{6}$/i.test(background)) && (mode!=='percent'||(Number.isInteger(percent)&&percent>=1&&percent<=400)) && (!['contain','cover','stretch'].includes(mode)||(Number.isInteger(width)&&Number.isInteger(height)&&width>=1&&height>=1&&width<=8192&&height<=8192&&width*height<=limits.pixels));
 }
-function encode(canvas,type,quality,signal) {
+export function encode(canvas,type,quality,signal) {
   if(!nativeOutputs.has(type))return encodeExtra(canvas,type,quality,signal);
   return new Promise((resolve, reject) => canvas.toBlob(blob => {
     if (!blob || !blob.size || blob.type !== type) reject(new Error('指定形式で出力できません'));
@@ -94,8 +94,8 @@ export async function processImage(file, options, signal) {
     releaseAvifWorker();image.close(); canvas.width = canvas.height = 1;
   }
 }
-export function outputName(name, format, used, prefix='', sequence=null) {
-  const stem = (sequence!==null ? prefix + '-' + String(sequence).padStart(3,'0') : name.replace(/\.[^.]*$/, '')).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^[. ]+|[. ]+$/g, '').slice(0, 120) || 'image';
+export function outputName(name, format, used, prefix='', sequence=null, digits=3) {
+  const stem = (sequence!==null ? prefix.slice(0,100) + '-' + String(sequence).padStart(digits,'0') : name.replace(/\.[^.]*$/, '')).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^[. ]+|[. ]+$/g, '').slice(0, 120) || 'image';
   const ext = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/tiff':'tiff','image/gif':'gif','image/bmp':'bmp','image/x-icon':'ico','image/avif':'avif','image/apng':'apng'}[format];
   let result = stem + '.' + ext, suffix = 2;
   while (used.has(result.toLowerCase())) result = stem + '-' + suffix++ + '.' + ext;

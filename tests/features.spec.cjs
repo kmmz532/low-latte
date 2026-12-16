@@ -245,3 +245,28 @@ test('GIF作成からPNG分解・ZIP保存まで',async({page})=>{
  const dims=await page.locator('#gif-frames img').first().evaluate(async i=>{await i.decode();return [i.naturalWidth,i.naturalHeight]});expect(dims).toEqual([32,24]);
  p=page.waitForEvent('download');await page.locator('#gif-save').click();const zip=await p,archive=await fs.readFile(await zip.path());expect(archive.readUInt32LE(0)).toBe(0x04034b50);expect(archive.includes(Buffer.from('frame-001.png'))).toBe(true);expect(archive.includes(Buffer.from('frame-002.png'))).toBe(true);
 });
+
+test('GIF分解の全出力形式と命名・抽出・縮小',async({page})=>{
+ test.setTimeout(180000);await page.goto('http://127.0.0.1:8765/gif-maker/');
+ const a=await imageFile(page,'a.png',32,24),b=await imageFile(page,'b.png',32,24);
+ await page.locator('#gif-files').setInputFiles([a,b]);await page.locator('#gif-run').click();await expect(page.locator('#gif-results')).toBeVisible({timeout:30000});
+ const p=page.waitForEvent('download');await page.locator('#gif-save').click();const bytes=await fs.readFile(await (await p).path());
+ await page.goto('http://127.0.0.1:8765/gif-splitter/');await expect(page.locator('h1')).toHaveText('GIF分解');
+ await page.locator('#gif-files').setInputFiles({name:'animation.gif',mimeType:'image/gif',buffer:bytes});
+ await expect(page.locator('#split-format option')).toHaveCount(9);
+ await expect(page.locator('#split-quality-field')).toBeHidden();
+ await page.locator('#split-options summary').click();await page.locator('#split-first').fill('2');await page.locator('#split-last').fill('2');await page.locator('#split-prefix').fill('shot');await page.locator('#split-start').fill('0');await page.locator('#split-digits').fill('4');await page.locator('#split-edge').fill('16');
+ const formats=[['image/png','png','89504e47'],['image/jpeg','jpg','ffd8'],['image/webp','webp','52494646'],['image/bmp','bmp','424d'],['image/x-icon','ico','00000100'],['image/avif','avif',null],['image/tiff','tiff',null],['image/gif','gif','47494638'],['image/apng','apng','89504e47']];
+ for(const [mime,ext,magic] of formats){
+  await page.locator('#split-format').selectOption(mime);
+  if(['image/jpeg','image/webp','image/avif'].includes(mime))await expect(page.locator('#split-quality-field')).toBeVisible();else await expect(page.locator('#split-quality-field')).toBeHidden();
+  if(['image/jpeg','image/bmp','image/gif'].includes(mime))await expect(page.locator('#split-background-field')).toBeVisible();else await expect(page.locator('#split-background-field')).toBeHidden();
+  await page.locator('#gif-run').click();await expect(page.locator('#gif-results')).toBeVisible({timeout:40000});await expect(page.locator('#gif-frames figure')).toHaveCount(1);
+  await expect(page.locator('#gif-frames figcaption')).toContainText('shot-0000.'+ext);
+  const dl=page.waitForEvent('download');await page.locator('#gif-frames button').click();const d=await dl,buf=await fs.readFile(await d.path());expect(d.suggestedFilename()).toBe('shot-0000.'+ext);if(magic)expect(buf.toString('hex').startsWith(magic)).toBe(true);
+  if(ext==='avif')expect(buf.toString('ascii',4,8)).toBe('ftyp');
+  if(ext==='tiff')expect(['49492a00','4d4d002a']).toContain(buf.toString('hex',0,4));
+  if(ext==='apng')expect(buf.includes(Buffer.from('acTL'))).toBe(true);
+  const dims=await page.locator('#gif-frames img').evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]});expect(dims).toEqual([16,12]);
+ }
+});
