@@ -1,3 +1,4 @@
+import './help.js?v=1';
 import {accepts,decodeSource,limits,encode,qualitySupported,outputName} from './image.js?v=8';
 import {releaseAvifWorker} from './codecs.js?v=2';
 const $=id=>document.getElementById(id);

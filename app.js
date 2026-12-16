@@ -1,3 +1,4 @@
+import './assets/help.js?v=1';
 import { accepts, limits, settingsValid, processImage, outputName, qualitySupported, decodeSource } from './assets/image.js?v=7';
 const $ = id => document.getElementById(id);
 const rows = [];

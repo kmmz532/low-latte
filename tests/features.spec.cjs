@@ -270,3 +270,13 @@ test('GIF分解の全出力形式と命名・抽出・縮小',async({page})=>{
   const dims=await page.locator('#gif-frames img').evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]});expect(dims).toEqual([16,12]);
  }
 });
+
+test('ヘルプチップのマウスホバー・本文への移動・クリック固定・Escape',async({page})=>{
+ await open(page);
+ const chip=page.locator('[popovertarget="help-privacy"]'),panel=page.locator('#help-privacy');
+ await chip.hover();await expect(panel).toBeVisible();
+ await panel.hover();await expect(panel).toBeVisible();await page.waitForTimeout(250);await expect(panel).toBeVisible();
+ await page.locator('h1').hover();await expect(panel).toBeHidden();
+ await chip.hover();await expect(panel).toBeVisible();await chip.click();await page.locator('h1').hover();await page.waitForTimeout(250);await expect(panel).toBeVisible();
+ await page.keyboard.press('Escape');await expect(panel).toBeHidden();
+});
