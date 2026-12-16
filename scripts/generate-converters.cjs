@@ -55,7 +55,10 @@ function generate(html,config,extraPages={},sources={}){
  const sitemap='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+[config.base,config.base+"convert/",config.base+"gif-maker/",config.base+"gif-splitter/",...routes.map(r=>config.base+"convert/"+r.slug+"/")].map(u=>`  <url><loc>${esc(u)}</loc></url>`).join("\n")+'\n</urlset>\n';
  const files={"index.html":root,"convert/index.html":catalog,...pages,...extraPages,"sitemap.xml":sitemap};
  for(const name of Object.keys(files))if(name.endsWith("index.html"))files[name]=decorate(files[name],config,name);
- files["assets/pwa-release.js"]=releaseManifest(files,sources);
+ const version=releaseVersion(files,sources);
+ for(const name of Object.keys(files))files[name]=versionRefs(files[name],version).replaceAll('__RASTERRELAY_RELEASE__',version);
+ for(const [name,content] of Object.entries(sources))if(/\.(?:js|css|html)$/.test(name)&&versionRefs(content,'__REV__')!==content)files[name]=versionRefs(content,version);
+ files["assets/pwa-release.js"]=releaseManifest(files,version);
  return files;
 }
 function decorate(html,config,name){
@@ -77,17 +80,24 @@ function decorate(html,config,name){
  const structured=graph.length?'<script type="application/ld+json">'+JSON.stringify({'@context':'https://schema.org','@graph':graph}).replaceAll('<','\\u003c')+'</script>':'';
  const meta=(property,content)=>'<meta property="'+property+'" content="'+esc(content)+'">';
  const twitter=(name,content)=>'<meta name="'+name+'" content="'+esc(content)+'">';
- const common=['<link rel="icon" href="'+prefix+'assets/icon.svg" type="image/svg+xml">','<link rel="icon" href="'+prefix+'assets/icon-48.png" type="image/png" sizes="48x48">','<link rel="apple-touch-icon" href="'+prefix+'assets/apple-touch-icon.png" sizes="180x180">','<link rel="manifest" href="'+prefix+'manifest.webmanifest">','<meta name="theme-color" content="#173354">',meta('og:type','website'),meta('og:site_name','RasterRelay'),meta('og:locale','ja_JP'),meta('og:title',title),meta('og:description',description),meta('og:url',url),meta('og:image',image),meta('og:image:type','image/png'),meta('og:image:width','1200'),meta('og:image:height','630'),meta('og:image:alt','RasterRelay — Image tools in your browser'),twitter('twitter:card','summary_large_image'),twitter('twitter:title',title),twitter('twitter:description',description),twitter('twitter:image',image),structured,'<script type="module" src="'+prefix+'assets/pwa.js?v=1"></script>'].filter(Boolean).join('\n');
+ const common=['<meta name="rasterrelay-release" content="__RASTERRELAY_RELEASE__">','<link rel="icon" href="'+prefix+'assets/icon.svg" type="image/svg+xml">','<link rel="icon" href="'+prefix+'assets/icon-48.png" type="image/png" sizes="48x48">','<link rel="apple-touch-icon" href="'+prefix+'assets/apple-touch-icon.png" sizes="180x180">','<link rel="manifest" href="'+prefix+'manifest.webmanifest">','<meta name="theme-color" content="#173354">',meta('og:type','website'),meta('og:site_name','RasterRelay'),meta('og:locale','ja_JP'),meta('og:title',title),meta('og:description',description),meta('og:url',url),meta('og:image',image),meta('og:image:type','image/png'),meta('og:image:width','1200'),meta('og:image:height','630'),meta('og:image:alt','RasterRelay — Image tools in your browser'),twitter('twitter:card','summary_large_image'),twitter('twitter:title',title),twitter('twitter:description',description),twitter('twitter:image',image),structured,'<script type="module" src="'+prefix+'assets/pwa.js?v=1"></script>'].filter(Boolean).join('\n');
  return html.replace('</head>','<!-- shared-head:start -->\n'+common+'\n<!-- shared-head:end -->\n</head>');
 }
-function releaseManifest(files,sources){
+function versionRefs(text,version){
+ return text.replace(/(\.(?:js|css)\?v=)[A-Za-z0-9_-]+(?=["'])/g,(_,prefix)=>prefix+version);
+}
+function releaseVersion(files,sources){
  let hash=2166136261;
  for(const [name,value] of Object.entries({...files,...sources}).sort(([a],[b])=>a<b?-1:a>b?1:0)){
-  const data=name+'\0'+value+'\0';for(let i=0;i<data.length;i++)hash=Math.imul(hash^data.charCodeAt(i),16777619)>>>0;
+  const data=name+'\0'+versionRefs(value,'__REV__')+'\0';
+  for(let i=0;i<data.length;i++)hash=Math.imul(hash^data.charCodeAt(i),16777619)>>>0;
  }
+ return hash.toString(16).padStart(8,'0');
+}
+function releaseManifest(files,version){
  const pages=Object.keys(files).filter(n=>n.endsWith('index.html')).map(n=>n.slice(0,-10));
- const core=['./','convert/','gif-maker/','gif-splitter/','offline.html','manifest.webmanifest','assets/icon.svg','assets/icon-48.png','assets/apple-touch-icon.png','assets/icon-192.png','assets/icon-512.png','assets/style.css?v=12','app.js?v=12','assets/help.js?v=2','assets/image.js?v=9','assets/codecs.js?v=2','assets/containers.js?v=1','assets/avif-worker.js?v=1','assets/gif-tools.js?v=5','assets/pwa.js?v=1'];
- return 'const RELEASE='+JSON.stringify({version:hash.toString(16).padStart(8,'0'),pages,core})+';\n';
+ const core=['./','convert/','gif-maker/','gif-splitter/','offline.html','manifest.webmanifest','assets/icon.svg','assets/icon-48.png','assets/apple-touch-icon.png','assets/icon-192.png','assets/icon-512.png',...['assets/style.css','app.js','assets/help.js','assets/image.js','assets/codecs.js','assets/containers.js','assets/avif-worker.js','assets/gif-tools.js','assets/pwa.js'].map(n=>n+'?v='+version)];
+ return 'const RELEASE='+JSON.stringify({version,pages,core})+';\n';
 }
 
 module.exports={routesFor,generate};

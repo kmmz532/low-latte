@@ -17,9 +17,10 @@ test('無効設定・不正形式を拒否する',async({page})=>{
 test('全公開ページのOGPとmanifest、アイコンを検証する',async({request,page})=>{
  const config=require('../scripts/converter-pages.json'),routes=require('../scripts/generate-converters.cjs').routesFor(config),root='http://127.0.0.1:8765/';
  const sitemap=await (await request.get(root+'sitemap.xml')).text();
+ const raw=await (await request.get(root+'assets/pwa-release.js')).text();const release=JSON.parse(raw.slice('const RELEASE='.length).trim().replace(/;$/,''));
  for(const path of ['','convert/','gif-maker/','gif-splitter/',...routes.map(r=>'convert/'+r.slug+'/')]){
   const res=await request.get(root+path);expect(res.ok()).toBe(true);const html=await res.text();
-  expect(html).toContain('property="og:url" content="'+config.base+path+'"');expect(html).toContain('rel="manifest"');expect(sitemap).toContain('<loc>'+config.base+path+'</loc>');
+  expect(html).toContain('property="og:url" content="'+config.base+path+'"');expect(html).toContain('rel="manifest"');expect(html).toContain('<meta name="rasterrelay-release" content="'+release.version+'">');for(const ref of html.matchAll(/\.(?:js|css)\?v=([\w-]+)/g))expect(ref[1]).toBe(release.version);expect(sitemap).toContain('<loc>'+config.base+path+'</loc>');
   if(path)expect(html).toContain('"@type":"BreadcrumbList"');
  }
  const m=await (await request.get(root+'manifest.webmanifest')).json();expect(m.scope).toBe('./');expect(m.start_url).toBe('./');
@@ -33,14 +34,14 @@ test('PWA: サブディレクトリ公開・実サーバー停止・基本変換
  const http=require('node:http'),fs=require('node:fs/promises'),path=require('node:path');
  const root=path.resolve(require('node:fs').existsSync('_site/index.html')?'_site':'.');
  const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
- const requests=[];
+ const requests=[];let nextRelease=false;
  const server=http.createServer(async(req,res)=>{
   try{
    const url=new URL(req.url,'http://localhost');
    if(!url.pathname.startsWith('/low-latte/')){res.writeHead(404);res.end();return;}
    let relative=url.pathname.slice('/low-latte/'.length);if(!relative||relative.endsWith('/'))relative+='index.html';
    const file=path.resolve(root,relative);if(!file.startsWith(root+path.sep)){res.writeHead(403);res.end();return;}
-   const bytes=await fs.readFile(file);requests.push(url.pathname);res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});res.end(bytes);
+   let bytes=await fs.readFile(file);if(nextRelease&&relative==='convert/png-to-ico/index.html')bytes=Buffer.from(bytes.toString().replace(/(<meta name="rasterrelay-release" content=")[^"]+/, '$1future-release'));requests.push(url.pathname);res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});res.end(bytes);
   }catch{res.writeHead(404);res.end();}
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -56,8 +57,12 @@ test('PWA: サブディレクトリ公開・実サーバー停止・基本変換
   await expect.poll(()=>page.evaluate(async url=>Boolean(await caches.match(url)),base+'convert/png-to-ico/')).toBe(true);
   expect(requests).not.toContain('/low-latte/convert/jpg-to-webp/');
   expect(await page.evaluate(async url=>Boolean(await caches.match(url)),base+'convert/jpg-to-webp/')).toBe(false);
+  const cached=await page.evaluate(async url=>(await caches.match(url)).text(),base+'convert/png-to-ico/');
+  nextRelease=true;await page.reload();await expect(page.locator('meta[name=rasterrelay-release]')).toHaveAttribute('content','future-release');
+  expect(await page.evaluate(async url=>(await caches.match(url)).text(),base+'convert/png-to-ico/')).toBe(cached);
   await stop();
-  await page.reload();await expect(page.locator('#workspace')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('meta[name=rasterrelay-release]')).not.toHaveAttribute('content','future-release');await expect(page.locator('#workspace')).toBeVisible();
   await page.locator('#files').setInputFiles(await imageFile(page,'offline.png',32,24));await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚');
   await page.goto(base);await expect(page.locator('#workspace')).toBeVisible();
   await page.goto(base+'convert/jpg-to-webp/');await expect(page).toHaveURL(base+'offline.html');await expect(page.getByRole('heading',{name:'このページはまだオフラインで利用できません'})).toBeVisible();

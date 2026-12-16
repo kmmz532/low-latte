@@ -1,4 +1,4 @@
-import {isTiff,decodeTiff,encodeExtra,releaseAvifWorker} from './codecs.js?v=2';
+import {isTiff,decodeTiff,encodeExtra,releaseAvifWorker} from './codecs.js?v=15765b0b';
 const nativeOutputs = new Set(['image/jpeg','image/png','image/webp']);
 const supported = new Set([...nativeOutputs,'image/tiff','image/gif','image/bmp','image/x-icon','image/avif','image/apng']);
 export const qualitySupported = type => type==='image/jpeg'||type==='image/webp'||type==='image/avif';
