@@ -32,3 +32,5 @@
 | [Matter.js](https://brm.io/matter-js/) | 2D物理シミュレーション | 3D非対応、精度・規模 | 候補 |
 | [p5.js](https://p5js.org/) | クリエイティブコーディング・描画 | 複雑なUIやゲーム構成 | 候補 |
 | [splat](https://github.com/antimatter15/splat) | 3D Gaussian Splattingのブラウザビューア実装 | 研究実装、学習済みデータ・保守性 | 公式確認 |
+
+GIFアニメーション分解: [gifuct-js 2.1.2](https://www.npmjs.com/package/gifuct-js)（[型定義](https://cdn.jsdelivr.net/npm/gifuct-js@2.1.2/index.d.ts)）。差分パッチ・disposalを扱う。採用、CDN実行・複雑なGIFの検証は未確認。gifenc 1.0.3は既存の静止GIFに加え、delay/repeat/paletteを利用するアニメーション作成にも再利用。

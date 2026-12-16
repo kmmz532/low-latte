@@ -22,6 +22,10 @@ npx playwright test tests --workers=1 --trace retain-on-failure
 
 追加形式とZIPの処理には固定版ライブラリのCDN取得が必要。追加形式の出力とTIFF入力は800万画素まで。ICOは最大256px。旧Markdown Studioのオフライン版を開いている場合は全タブを閉じ、オンラインで開き直す。旧保存データは消去しない。
 
+## アニメーションGIF
+
+[GIF作成](https://kmmz.jp/low-latte/gif-maker/) と [GIFをPNGに分解](https://kmmz.jp/low-latte/gif-splitter/) を提供する。トップの加工設定は倍率・元寸法・上下反転・背景色・連番開始番号・設定保存に対応。
+
 ## 変換専用ページ
 
 [PNG → ICO](https://kmmz.jp/low-latte/convert/png-to-ico/) などの共有可能な変換URLを提供する。[変換ツール一覧](https://kmmz.jp/low-latte/convert/) から9形式の異なる入出力72組を選べる。形式定義から全組を生成し、パンくずとサイトマップも同期する。`node scripts/generate-converters.cjs` は現行ブランチ公開用の生成、`node scripts/generate-converters.cjs --output _site` はクリーンな公開成果物の生成。`--check` は生成物との整合性を確認する。Actions移行手順は [公開手順](docs/deployment.md)。

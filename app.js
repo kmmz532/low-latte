@@ -1,4 +1,4 @@
-import { accepts, limits, settingsValid, processImage, outputName, qualitySupported, decodeSource } from './assets/image.js?v=6';
+import { accepts, limits, settingsValid, processImage, outputName, qualitySupported, decodeSource } from './assets/image.js?v=7';
 const $ = id => document.getElementById(id);
 const rows = [];
 const sourceMime = document.body.dataset.sourceMime;
@@ -11,7 +11,8 @@ let busy = false, controller = null;
 const formatBytes = size => size < 1_000_000 ? (size / 1000).toFixed(1) + ' kB' : (size / 1_000_000).toFixed(2) + ' MB';
 const settings = () => fixedOutput ? ({
   format:fixedOutput,edge:$('edge').valueAsNumber,target:0,quality:Number($('quality')?.value??85)/100,shrink:false,mode:'long',width:1024,height:1024,rotation:0,flip:false,naming:'original',prefix:''
-}) : ({format: currentFormat(), edge: $('edge').valueAsNumber, target: $('target').valueAsNumber, quality: Number($('quality').value) / 100, shrink: $('shrink').checked,mode:$('resize-mode').value,width:$('width').valueAsNumber,height:$('height').valueAsNumber,rotation:Number($('rotation').value),flip:$('flip').checked,naming:$('naming').value,prefix:$('prefix').value});
+}) : ({format: currentFormat(), edge: $('edge').valueAsNumber, target: $('target').valueAsNumber, quality: Number($('quality').value) / 100, shrink: $('shrink').checked,mode:$('resize-mode').value,width:$('width').valueAsNumber,height:$('height').valueAsNumber,rotation:Number($('rotation').value),flip:$('flip').checked,naming:$('naming').value,prefix:$('prefix').value,percent:$('percent').valueAsNumber,flipY:$('flip-y').checked,background:$('background-mode').value==='color'?$('background').value:null,sequenceStart:$('sequence-start').valueAsNumber});
+const validSettings=()=>{const s=settings();return settingsValid(s)&&(s.naming!=='sequence'||(Number.isInteger(s.sequenceStart)&&s.sequenceStart>=0&&s.sequenceStart<=999999));};
 const results = () => rows.filter(row => row.result);
 function release(row) { if (row.url) URL.revokeObjectURL(row.url); row.url = null; row.result = null; row.error = ''; }
 function download(blob, name) {
@@ -34,17 +35,20 @@ function render() {
   $('clear').hidden = Boolean(fixedOutput && !rows.length);
   $('files').disabled = busy;
   $('settings').disabled = busy;
-  $('run').disabled = busy || !rows.length || !settingsValid(settings());
+  $('run').disabled = busy || !rows.length || !validSettings();
   $('zip').disabled = busy || !results().length;
   $('zip').hidden = Boolean(fixedOutput && results().length < 2);
   $('cancel').hidden = !controller;
   $('format-warning').hidden = !['image/jpeg','image/gif','image/bmp'].includes(currentFormat()) || Boolean(fixedOutput && !rows.length);
   if(!fixedOutput){
     $('edge-field').hidden=$('resize-mode').value!=='long';
-    $('fixed-fields').hidden=$('resize-mode').value==='long';
+    $('fixed-fields').hidden=!['contain','cover','stretch'].includes($('resize-mode').value);
+    $('percent-field').hidden=$('resize-mode').value!=='percent';
+    $('background-field').hidden=$('background-mode').value!=='color';
     $('shrink-row').hidden=$('resize-mode').value!=='long';
     $('prefix-field').hidden=$('naming').value!=='sequence';
   }
+  if(!fixedOutput&&settings().background){$('format-warning').hidden=false;$('format-warning').textContent='透明部分・余白を指定色で塗る';}else $('format-warning').textContent='透明部分は白に変換';
   $('data-warning').hidden = !rows.length;
   if($('quality')){
     const applicable=qualitySupported(currentFormat());
@@ -150,12 +154,25 @@ function invalidate() {
 }
 $('preset')?.addEventListener('change', () => {
   const preset = presets[$('preset').value];
-  if (preset) { [$('format').value,$('edge').value,$('target').value] = preset; $('quality').value = 85; $('shrink').checked = true; $('resize-mode').value='long'; $('rotation').value='0'; $('flip').checked=false; }
+  if (preset) { [$('format').value,$('edge').value,$('target').value] = preset; $('quality').value = 85; $('shrink').checked = true; $('resize-mode').value='long'; $('rotation').value='0'; $('flip').checked=false; $('flip-y').checked=false; $('background-mode').value='auto'; }
   invalidate();
 });
-for (const id of ['format','edge','target','quality','shrink','resize-mode','width','height','rotation','flip','naming','prefix']) $(id)?.addEventListener('input', () => { if($('preset')) $('preset').value = 'custom'; invalidate(); });
+for (const id of ['format','edge','target','quality','shrink','resize-mode','width','height','rotation','flip','naming','prefix','percent','flip-y','background-mode','background','sequence-start']) $(id)?.addEventListener('input', () => { if($('preset')) $('preset').value = 'custom'; invalidate(); });
+
+// Save only explicit editor settings, never image bytes or names.
+if(!fixedOutput){
+  const key='rasterrelay-settings-v1';
+  const ids=['preset','format','edge','target','quality','shrink','resize-mode','width','height','rotation','flip','naming','prefix','percent','flip-y','background-mode','background','sequence-start'];
+  const snapshot=()=>Object.fromEntries(ids.map(id=>[id,$(id).type==='checkbox'?$(id).checked:$(id).value]));
+  const defaults=snapshot();
+  const apply=values=>{for(const id of ids){const el=$(id),v=values[id];if(el.type==='checkbox'){if(typeof v==='boolean')el.checked=v;}else if(typeof v==='string'){el.value=v;}}};
+  $('save-settings').addEventListener('click',()=>{if(!validSettings()){$('notice').textContent='設定を確認してください。';return;}try{localStorage.setItem(key,JSON.stringify(snapshot()));$('notice').textContent='設定を保存しました。';}catch{$('notice').textContent='設定を保存できませんでした。';}});
+  $('load-settings').addEventListener('click',()=>{const before=snapshot();try{const raw=localStorage.getItem(key);if(!raw){$('notice').textContent='保存済みの設定がありません。';return;}apply(JSON.parse(raw));if(!validSettings()){apply(before);throw new Error('Invalid settings');}invalidate();$('notice').textContent='設定を復元しました。';}catch{apply(before);render();$('notice').textContent='設定を復元できませんでした。';}});
+  $('reset-settings').addEventListener('click',()=>{apply(defaults);invalidate();$('notice').textContent='設定を初期化しました。';});
+}
+
 $('run').addEventListener('click', async () => {
-  if (busy || !rows.length || !settingsValid(settings())) return;
+  if (busy || !rows.length || !validSettings()) return;
   const options = settings(); rows.forEach(release); busy = true; controller = new AbortController();
   const signal = controller.signal, used = new Set();
   let outputBytes = 0, finished = 0;
@@ -168,7 +185,7 @@ $('run').addEventListener('click', async () => {
       try {
         const result = await processImage(row.file, options, signal);
         if (outputBytes + result.blob.size > limits.totalBytes) throw new Error('出力合計100 MBの上限を超えます');
-        result.name = outputName(row.file.name, options.format, used,options.prefix,options.naming==='sequence'?finished+1:0);
+        result.name = outputName(row.file.name, options.format, used,options.prefix,options.naming==='sequence'?options.sequenceStart+finished:null);
         row.url = URL.createObjectURL(result.previewBlob); row.result = result; outputBytes += result.blob.size;
       } catch (error) {
         if (signal.aborted) break;

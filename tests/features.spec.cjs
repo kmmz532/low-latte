@@ -228,3 +228,20 @@ test('PNG to ICOページで実際に変換できる',async({page})=>{
   await page.locator('#format').selectOption('image/jpeg');
   await expect(page.locator('#quality-field')).toBeVisible();
  });
+
+test('トップの倍率・背景・設定保存と復元',async({page})=>{
+ await open(page);await page.locator('#advanced summary').click();await page.locator('#resize-mode').selectOption('percent');await page.locator('#percent').fill('200');await page.locator('#flip-y').check();await page.locator('#background-mode').selectOption('color');await page.locator('#background').fill('#ff0000');await page.locator('#format').selectOption('image/png');await page.locator('#target').fill('0');
+ await page.locator('#save-settings').click();await page.locator('#reset-settings').click();await page.locator('#load-settings').click();await expect(page.locator('#percent')).toHaveValue('200');await expect(page.locator('#flip-y')).toBeChecked();
+ await page.locator('#files').setInputFiles(await imageFile(page,'sample.png',32,24));await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚');expect(await page.locator('.thumb').evaluate(async i=>{await i.decode();return [i.naturalWidth,i.naturalHeight]})).toEqual([64,48]);
+});
+test('GIF作成からPNG分解・ZIP保存まで',async({page})=>{
+ test.setTimeout(120000);await page.goto('http://127.0.0.1:8765/gif-maker/');
+ const a=await imageFile(page,'a.png',32,24),b=await imageFile(page,'b.png',24,32);
+ await page.locator('#gif-files').setInputFiles([a,b]);await page.locator('#gif-delay').fill('100');await page.locator('#gif-run').click();
+ await expect(page.locator('#gif-results')).toBeVisible({timeout:30000});
+ let p=page.waitForEvent('download');await page.locator('#gif-save').click();const d=await p,bytes=await fs.readFile(await d.path());expect(bytes.subarray(0,6).toString()).toMatch(/^GIF8[79]a$/);
+ await page.goto('http://127.0.0.1:8765/gif-splitter/');await page.locator('#gif-files').setInputFiles({name:'animation.gif',mimeType:'image/gif',buffer:bytes});await page.locator('#gif-run').click();
+ await expect(page.locator('#gif-results')).toBeVisible({timeout:30000});await expect(page.locator('#gif-frames figure')).toHaveCount(2);
+ const dims=await page.locator('#gif-frames img').first().evaluate(async i=>{await i.decode();return [i.naturalWidth,i.naturalHeight]});expect(dims).toEqual([32,24]);
+ p=page.waitForEvent('download');await page.locator('#gif-save').click();const zip=await p,archive=await fs.readFile(await zip.path());expect(archive.readUInt32LE(0)).toBe(0x04034b50);expect(archive.includes(Buffer.from('frame-001.png'))).toBe(true);expect(archive.includes(Buffer.from('frame-002.png'))).toBe(true);
+});
