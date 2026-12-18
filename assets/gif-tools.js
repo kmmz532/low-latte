@@ -99,11 +99,13 @@ async function separate(signal){
     total+=blob.size;if(total>limits.totalBytes)throw new Error('出力容量が上限を超えます');
     const name=outputName('',format,used,$('split-prefix').value,$('split-start').valueAsNumber+outputs.length,$('split-digits').valueAsNumber);
     const preview= format==='image/tiff'||Math.max(ow,oh)>512?await scaledPreview(exportCanvas,512):blob;
+    signal.throwIfAborted();
     const url=URL.createObjectURL(preview);outputs.push({blob,name,url,delay:f.delay});
    }
    if(f.disposalType===2)clear(d.left,d.top,d.width,d.height,f.transparentIndex!==undefined);
    else if(prior)ctx.putImageData(prior,0,0);
   }
+  signal.throwIfAborted();
   for(const o of outputs){const figure=document.createElement('figure'),img=document.createElement('img'),caption=document.createElement('figcaption');img.src=o.url;img.alt=o.name;img.loading='lazy';img.decoding='async';caption.textContent=o.name+' · '+o.delay+' ms';figure.append(img,caption,button('保存',()=>save(o.blob,o.name),false));$('gif-frames').append(figure);}
  }finally{releaseAvifWorker();c.width=c.height=patch.width=patch.height=exportCanvas.width=exportCanvas.height=1;}
 }
