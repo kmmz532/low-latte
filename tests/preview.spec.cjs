@@ -12,3 +12,20 @@ test('PNGで解像度維持時に容量超過を失敗扱い',async({page})=>{
  await page.locator('#format').selectOption('image/png');await page.locator('#target').fill('1');await page.locator('#shrink').uncheck();
  await page.locator('#run').click();await expect(page.locator('#result-status')).toContainText('失敗 1枚');await expect(page.locator('#zip')).toBeDisabled();
 });
+
+test('固定寸法では追加縮小を許可しても容量超過を失敗扱い',async({page})=>{
+ await open(page);
+ await page.locator('#shrink').check();
+ await page.locator('#advanced summary').click();
+ await page.locator('#resize-mode').selectOption('contain');
+ await page.locator('#width').fill('320');await page.locator('#height').fill('240');
+ await page.locator('#format').selectOption('image/png');await page.locator('#target').fill('1');
+ await page.locator('#files').setInputFiles(await imageFile(page,'fixed.png',320,240));
+ await page.locator('#run').click();
+ await expect(page.locator('#result-status')).toContainText('失敗 1枚');
+ await expect(page.locator('#zip')).toBeDisabled();
+ await expect(page.getByRole('button',{name:'保存',exact:true})).toHaveCount(0);
+ await page.locator('#target').fill('0');await page.locator('#run').click();
+ await expect(page.locator('#result-status')).toContainText('成功 1 / 1枚');
+ expect(await page.locator('.thumb').evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight];})).toEqual([320,240]);
+});
