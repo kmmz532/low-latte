@@ -281,3 +281,38 @@ test('ヘルプチップのマウスホバー・本文への移動・クリッ�
  await chip.hover();await expect(panel).toBeVisible();await chip.click();await page.mouse.move(2,2);await page.waitForTimeout(250);await expect(panel).toBeVisible();
  await page.keyboard.press('Escape');await expect(panel).toBeHidden();
 });
+
+
+test('GIF差分フレームの透過・disposal 2/3と途中抽出',async({page})=>{
+ // 3x1 logical screen, global palette: black (transparent), red, green, blue.
+ // Each image uses clear codes between pixels so LZW codes stay three bits wide.
+ const bytes=[71,73,70,56,57,97,3,0,1,0,0x81,0,0,0,0,0,255,0,0,0,255,0,0,0,255];
+ function frame(left,pixels,disposal){
+  const codes=pixels.flatMap(pixel=>[4,pixel]);codes.push(5);
+  let bits=0,count=0;const data=[];
+  for(const code of codes){bits|=code<<count;count+=3;if(count>=8){data.push(bits&255);bits>>=8;count-=8;}}
+  if(count)data.push(bits&255);
+  bytes.push(0x21,0xf9,4,(disposal<<2)|1,10,0,0,0,
+   0x2c,left,0,0,0,pixels.length,0,1,0,0,2,data.length,...data,0);
+ }
+ frame(0,[1,1,1],1);
+ frame(0,[2,0],3);
+ frame(1,[3],2);
+ frame(2,[2],1);
+ bytes.push(0x3b);
+ await page.goto('http://127.0.0.1:8765/gif-splitter/');
+ await page.locator('#gif-files').setInputFiles({name:'disposal.gif',mimeType:'image/gif',buffer:Buffer.from(bytes)});
+ await page.locator('#split-options summary').click();
+ await page.locator('#split-first').fill('2');
+ await page.locator('#split-last').fill('4');
+ await page.locator('#gif-run').click();
+ await expect(page.locator('#gif-results')).toBeVisible({timeout:30000});
+ const images=page.locator('#gif-frames img');await expect(images).toHaveCount(3);
+ const actual=await images.evaluateAll(async imgs=>Promise.all(imgs.map(async img=>{
+  await img.decode();const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+  const ctx=c.getContext('2d');ctx.drawImage(img,0,0);
+  return Array.from(ctx.getImageData(0,0,c.width,c.height).data);
+ })));
+ const red=[255,0,0,255],green=[0,255,0,255],blue=[0,0,255,255],clear=[0,0,0,0];
+ expect(actual).toEqual([[...green,...red,...red],[...red,...blue,...red],[...red,...clear,...green]]);
+});
