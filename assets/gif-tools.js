@@ -27,9 +27,16 @@ function render(){
  for(const b of $('gif-frames').querySelectorAll('button'))b.disabled=busy;
  $('gif-list').replaceChildren(...files.map((file,i)=>{
   const li=document.createElement('li'),name=document.createElement('span'),actions=document.createElement('div');name.className='file-name';name.textContent=(split?'':(i+1)+'. ')+file.name;actions.className='file-buttons';
-  function move(j){[files[i],files[j]]=[files[j],files[i]];resetOutput();render();}
-  if(!split){actions.append(button('上へ',()=>move(i-1),busy||i===0),button('下へ',()=>move(i+1),busy||i===files.length-1));}
-  actions.append(button('削除',()=>{files.splice(i,1);resetOutput();render();},busy));li.append(name,actions);return li;
+  function focusAction(row,action){
+   const buttons=$('gif-list').children[row]?.querySelectorAll('button');
+   const target=buttons?.[action];
+   if(target&&!target.disabled)target.focus();
+   else (Array.from(buttons||[]).find(b=>!b.disabled)||$('gif-files')).focus();
+  }
+  function move(j,action){[files[i],files[j]]=[files[j],files[i]];resetOutput();render();focusAction(j,action);}
+  function fileButton(label,fn,disabled){const b=button(label,fn,disabled);b.setAttribute('aria-label',label+'：'+(i+1)+'. '+file.name);return b;}
+  if(!split){actions.append(fileButton('上へ',()=>move(i-1,0),busy||i===0),fileButton('下へ',()=>move(i+1,1),busy||i===files.length-1));}
+  actions.append(fileButton('削除',()=>{files.splice(i,1);resetOutput();render();focusAction(Math.min(i,files.length-1),split?0:2);},busy));li.append(name,actions);return li;
  }));
 }
 function add(list){
