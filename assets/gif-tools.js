@@ -63,6 +63,7 @@ async function make(signal){
    status((i+1)+' / '+files.length+' フレーム');await tick();signal.throwIfAborted();
    const img=await decodeSource(files[i]);
    try{
+    signal.throwIfAborted();
     if(img.width*img.height>limits.pixels)throw new Error('入力画像の解像度が大きすぎます');
     if(!c){const scale=Math.min(1,edge/Math.max(img.width,img.height));c=canvas(Math.max(1,Math.round(img.width*scale)),Math.max(1,Math.round(img.height*scale)));if(c.width*c.height*files.length>60_000_000)throw new Error('フレームの合計画素数が上限を超えます');}
     const ctx=c.getContext('2d',{willReadFrequently:true}),scale=Math.min(c.width/img.width,c.height/img.height,1),w=img.width*scale,h=img.height*scale;
@@ -76,7 +77,10 @@ async function make(signal){
 }
 async function separate(signal){
  const {parseGIF,decompressFrame}=await import('https://cdn.jsdelivr.net/npm/gifuct-js@2.1.2/+esm');
- const parsed=parseGIF(await files[0].arrayBuffer());
+ signal.throwIfAborted();
+ const buffer=await files[0].arrayBuffer();
+ signal.throwIfAborted();
+ const parsed=parseGIF(buffer);
  if(parsed.header?.signature!=='GIF')throw new Error('GIFファイルではありません');
  const {width:w,height:h}=parsed.lsd,frames=parsed.frames.filter(f=>f.image);
  if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>4_000_000||!frames.length||frames.length>120||w*h*frames.length>60_000_000)throw new Error('GIFの寸法またはフレーム数が上限を超えます');
