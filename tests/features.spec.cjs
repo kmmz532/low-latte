@@ -316,3 +316,19 @@ test('GIF差分フレームの透過・disposal 2/3と途中抽出',async({page}
  const red=[255,0,0,255],green=[0,255,0,255],blue=[0,0,255,255],clear=[0,0,0,0];
  expect(actual).toEqual([[...green,...red,...red],[...red,...blue,...red],[...red,...clear,...green]]);
 });
+
+test('GIF作成の並べ替えと削除後のフォーカス',async({page})=>{
+ await page.goto('http://127.0.0.1:8765/gif-maker/');
+ const input=page.locator('#gif-files'),list=page.locator('#gif-list');
+ await input.setInputFiles([await imageFile(page,'a.png',16,16),await imageFile(page,'b.png',16,16)]);
+ await expect(list.locator('li')).toHaveCount(2);
+ await list.getByRole('button',{name:'下へ：1. a.png',exact:true}).click();
+ await expect(list.locator('li').first()).toContainText('b.png');
+ await expect(list.getByRole('button',{name:'上へ：2. a.png',exact:true})).toBeFocused();
+ await list.getByRole('button',{name:'削除：2. a.png',exact:true}).click();
+ await expect(list.getByRole('button',{name:'削除：1. b.png',exact:true})).toBeFocused();
+ await expect(page.locator('#gif-run')).toBeDisabled();
+ await list.getByRole('button',{name:'削除：1. b.png',exact:true}).click();
+ await expect(list.locator('li')).toHaveCount(0);
+ await expect(input).toBeFocused();
+});
