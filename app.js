@@ -242,7 +242,6 @@ function appendTable(container, columns, values) {
 
 async function showTable(name) {
   selectedTable = name;
-  const quotedName = quoteId(name);
   const { rows: result, count } = await callWorker('table', { name });
   const container = $('table-data');
 
