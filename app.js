@@ -33,7 +33,7 @@ const HISTORY_LIMIT = 30;
 
 function startWorker() {
   workerError = null;
-  worker = new Worker('./database-worker.js?v=20261221-14', { type: 'module' });
+  worker = new Worker('./database-worker.js?v=20261221-15', { type: 'module' });
   worker.addEventListener('message', event => {
     const { id, result, error } = event.data;
     const pending = workerRequests.get(id);
@@ -671,7 +671,9 @@ async function deleteDatabase() {
 
 function setupResponsiveMenu() {
   const menu = $('mobile-menu');
-  const content = $('mobile-menu-content');
+  const databaseContent = $('mobile-database-content');
+  const fileActions = $('mobile-file-actions');
+  const currentDbActions = $('mobile-db-actions');
   const topActions = $('import-button').parentElement;
   const dbActions = $('export-db').parentElement;
   const sidebar = $('database-list').closest('.sidebar');
@@ -685,7 +687,9 @@ function setupResponsiveMenu() {
 
   const sync = () => {
     if (media.matches) {
-      content.append(sidebar, topActions, dbActions);
+      databaseContent.append(sidebar);
+      fileActions.append(topActions);
+      currentDbActions.append(dbActions);
     } else {
       topPlaceholder.after(topActions);
       dbPlaceholder.after(dbActions);
@@ -696,13 +700,30 @@ function setupResponsiveMenu() {
   media.addEventListener('change', sync);
   sync();
 
-  $('mobile-menu-button').addEventListener('click', () => menu.showModal());
-  $('close-mobile-menu').addEventListener('click', () => menu.close());
-  menu.addEventListener('click', event => {
-    if (event.target === menu) menu.close();
+  let closeTimer = null;
+  const closeMenu = () => {
+    if (!menu.open || menu.classList.contains('is-closing')) return;
+    menu.classList.add('is-closing');
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => {
+      menu.close();
+      menu.classList.remove('is-closing');
+    }, 190);
+  };
+  $('mobile-menu-button').addEventListener('click', () => {
+    menu.classList.remove('is-closing');
+    menu.showModal();
   });
-  content.addEventListener('click', event => {
-    if (event.target.closest('button')) menu.close();
+  $('close-mobile-menu').addEventListener('click', closeMenu);
+  menu.addEventListener('click', event => {
+    if (event.target === menu) closeMenu();
+  });
+  menu.querySelector('.mobile-menu-content').addEventListener('click', event => {
+    if (event.target.closest('button')) closeMenu();
+  });
+  menu.addEventListener('cancel', event => {
+    event.preventDefault();
+    closeMenu();
   });
 }
 
