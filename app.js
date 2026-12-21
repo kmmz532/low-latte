@@ -729,7 +729,7 @@ function setupResponsiveMenu() {
 
 function setupPaneLayout() {
   const app = $('app');
-  const mainArea = $('.main-area');
+  const mainArea = document.querySelector('.main-area');
   const sidebar = $('database-list').closest('.sidebar');
   const actionArea = $('action-area');
   const sidebarSplitter = $('sidebar-splitter');
