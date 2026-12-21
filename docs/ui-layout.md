@@ -22,7 +22,7 @@ The desktop sidebar and the editor/action boundary are explicit splitters. Both 
 
 ### Tablet
 
-Tablet uses a single sidebar/main-panel split where space permits. The action area can use a two-column arrangement, with results taking the full row. At compact widths it follows the mobile composition.
+At widths up to 900 CSS pixels, tablet follows the compact composition: a toolbar with a navigation drawer, editor area, and action area. This keeps navigation reachable when a persistent sidebar would compress the SQL editor. Wider layouts use the desktop navigation/sidebar/main-panel composition.
 
 ## Implementation rules
 
@@ -49,7 +49,7 @@ These are design references, not pixel-copy targets. Material 3 tokens and the p
 - Each pane can be collapsed and restored from the database heading controls. The last width is retained while collapsed.
 - Splitters use the ARIA separator pattern and support pointer dragging plus ArrowLeft / ArrowRight / Home / End keyboard commands.
 - Workbench layout preferences are stored separately under `database-studio:workbench-layout:v1`.
-- At compact widths, desktop splitters and pane controls are hidden. The existing mobile drawer and vertical editor/action flow remain in place.
+- At widths up to 900 CSS pixels, desktop splitters and pane controls are hidden. The navigation drawer and vertical editor/action flow remain in place.
 
 
 ## Mobile navigation refinements
