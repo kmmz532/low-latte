@@ -585,9 +585,14 @@ td.null { color: var(--on-surface-variant); font-style: italic; }
   box-shadow: 8px 0 28px #0002;
   overflow: hidden;
   transform: translateX(-102%);
-  transition: transform 240ms cubic-bezier(.2, 0, 0, 1);
+  transition: transform 240ms cubic-bezier(.2, 0, 0, 1), display 240ms allow-discrete;
+  transition-behavior: allow-discrete;
 }
 .mobile-menu[open] { transform: translateX(0); }
+@starting-style {
+  .mobile-menu[open] { transform: translateX(-102%); }
+  .mobile-menu[open]::backdrop { background: rgb(0 0 0 / 0%); }
+}
 .mobile-menu.is-closing { transform: translateX(-102%); }
 .mobile-menu::backdrop {
   background: rgb(0 0 0 / 0%);
