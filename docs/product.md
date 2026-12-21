@@ -24,7 +24,7 @@
 
 ## アーキテクチャ
 
-- 現在のMVPはSQLite APIを直接利用する。第二エンジンを追加する前に、DB管理UI・結果表示・テーブル閲覧からエンジン固有APIを分離するadapter境界を導入する。
+- UIはSQLiteエンジンを専用Worker RPC経由で操作する。エンジン共通契約・永続化境界・結果正規化の詳細は [database-engine-boundary](decisions/database-engine-boundary.md) に定義。現時点で実装済みのエンジンはSQLiteのみ。
 - MVPの実エンジンはSQLite WASM（sql.js）。SQLiteデータベースファイルとの互換性と軽い導入を優先する。
 - sql.jsはメモリ上で動作するため、永続化はIndexedDBへエクスポート済みSQLiteバイト列を保存する。これはDB全体のシリアライズであり、大規模DBには不向き。メモリと容量の実測後にSQLite公式WASM + OPFSを比較する。
 - SQLite WASMの初期化・SQL実行・スキーマ/テーブル参照・CSV/JSON取込・DB exportは専用Web Workerへ分離。UIスレッドでDOM更新とIndexedDB連携を行う。
@@ -49,6 +49,6 @@
 - 現在の実装エンジンはSQLiteのみ。Worker化と停止はこのPRで追加。PGlite/DuckDB-Wasmはまだ未実装で、エンジン選択UIにも表示しない。
 
 - 現在はSQLiteのみ。PostgreSQL・MySQL・DuckDB、サーバー接続、共同編集、同期、ユーザー認証は未実装。
-- データ編集GUI、スキーマ変更GUI、複数タブ競合、巨大DB、Worker実行は未実装。
+- データ編集GUI、スキーマ変更GUI、複数タブ競合、巨大DBの性能保証は未実装。
 - IndexedDB保存はSQL実行ごとにDB全体を書き出す。大容量DBでは遅くなり、メモリを消費する。
 - SQLiteの拡張・仮想テーブル・カスタム関数など、sql.jsビルドに含まれない機能は使えない。
