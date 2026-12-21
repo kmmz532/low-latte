@@ -18,6 +18,11 @@
 - Browser CIはPGliteプロトタイプと自動テーブル名・インラインエラーを含めて実行中。最新run: 50729962242（commit `211d7c8d`）。成功未確認。古いrunはキャンセル済みか確認し、最新runのBrowser testsの結果を確認する。
 - SQLite公式WASM + OPFS、PGlite本体統合、DuckDB-Wasmは未完了。エンジン選択UIには未実装のものを表示しない。
 
+## UIライブラリ評価
+
+- UIライブラリは未導入。Beer CSS 5.0.3をscoped CSSで隔離試作中（`experiments/ui-library-evaluation.html`）。実機・アクセシビリティ・ダークテーマ・オフライン配布を確認してから本体採用を決める。
+- Material Webはmaintenance modeのため新規採用保留。Split.jsはキーボード・折りたたみ・ARIA・幅保存の要件を一括で満たさず、現時点では採用しない。
+
 ## 次
 1. PWAのPlaywrightテストでmanifest、Service Worker制御、CDNのsql.js/WASMキャッシュ後のオフライン起動を確認。iOS Safari / Android Chromeでインストールと更新を実機確認。
 2. UIをAndroid実機幅で確認し、M3コンポーネントの密度・色コントラスト・キーボード操作を調整。
