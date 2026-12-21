@@ -1,0 +1,24 @@
+const {test,expect}=require('@playwright/test');
+const base='http://127.0.0.1:8765/';
+async function open(page){await page.goto(base);await expect(page.locator('#app')).toBeVisible({timeout:30000});}
+test('SQLiteを起動して複数SQLと結果表示',async({page})=>{
+ await open(page);await page.locator('#run-query').click();await expect(page.locator('#query-status')).toContainText('完了');await expect(page.locator('#table-list')).toContainText('users');await expect(page.locator('#query-results')).toContainText('Alice');await expect(page.locator('#query-results')).toContainText('Bob');
+});
+test('SQL実行後のDBをIndexedDBへ保存し再読み込みで復元',async({page})=>{
+ await open(page);await page.locator('#sql-editor').fill("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT); INSERT INTO notes(body) VALUES ('persisted');");await page.locator('#run-query').click();await expect(page.locator('#save-status')).toContainText('保存済み');await page.reload();await expect(page.locator('#app')).toBeVisible();await page.locator('#sql-editor').fill('SELECT body FROM notes;');await page.locator('#run-query').click();await expect(page.locator('#query-results')).toContainText('persisted');
+});
+test('SQLエラーを表示し入力を保持',async({page})=>{
+ await open(page);const sql='SELECT * FROM missing_table;';await page.locator('#sql-editor').fill(sql);await page.locator('#run-query').click();await expect(page.locator('#query-error')).toBeVisible();await expect(page.locator('#sql-editor')).toHaveValue(sql);
+});
+test('データベースを作成して切り替え',async({page})=>{
+ await open(page);await page.locator('#new-database').click();await page.locator('#new-name').fill('Second DB');await page.locator('#create-database').click();await expect(page.locator('#database-name')).toHaveText('Second DB');await page.locator('.database-item').first().click();await expect(page.locator('#database-name')).toHaveText('My database');
+});
+test('SQLiteファイルをエクスポートし再インポート',async({page})=>{
+ await open(page);await page.locator('#sql-editor').fill("CREATE TABLE export_test (value TEXT); INSERT INTO export_test VALUES ('portable');");await page.locator('#run-query').click();const download=page.waitForEvent('download');await page.locator('#export-db').click();const file=await download;const path=await file.path();expect(file.suggestedFilename()).toContain('.sqlite');await page.locator('#import-button').click();await page.locator('#import-file').setInputFiles(path);await expect(page.locator('#database-name')).toContainText('My database');await page.locator('#sql-editor').fill('SELECT value FROM export_test;');await page.locator('#run-query').click();await expect(page.locator('#query-results')).toContainText('portable');
+});
+test('スマートフォン幅で横にはみ出さない',async({page})=>{
+ for(const width of [320,360,393,430]){await page.setViewportSize({width,height:800});await open(page);expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);}
+});
+test('DB作成ダイアログをキャンセルしても作成されない',async({page})=>{
+ await open(page);const before=await page.locator('.database-item').count();await page.locator('#new-database').click();await page.locator('[data-close]').first().click();await expect(page.locator('.database-item')).toHaveCount(before);
+});
