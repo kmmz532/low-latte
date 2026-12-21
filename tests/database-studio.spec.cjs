@@ -200,6 +200,8 @@ test('スマホはToolbar・Editor・Actionの3領域でDB一覧をドロワー�
  await expect(page.locator('.editor-area')).toBeVisible();
  await expect(page.locator('.action-area')).toBeVisible();
  await expect(page.locator('#mobile-menu-button')).toBeVisible();
+ await expect(page.locator('#mobile-menu-button svg path')).toHaveAttribute('d','M4 6.5h16M4 12h16M4 17.5h16');
+ await expect(page.locator('.topbar .brand')).toHaveText('Database Studio');
  await expect(page.locator('#app > .sidebar')).toBeHidden();
  await page.locator('#new-database').click();
  await page.locator('#new-name').fill('Mobile DB');
@@ -298,18 +300,19 @@ test('モバイルではデスクトップ用のペイン分割操作を表示�
  await expect(page.locator('#mobile-menu .database-item').first()).toBeVisible();
 });
 
-test('モバイルメニューは左端から現れるMaterial風モーダルドロワー',async({page})=>{
+test('左上のハンバーガーからコンパクトなナビゲーションドロワーを開く',async({page})=>{
  await page.setViewportSize({width:393,height:852});
  await open(page);
  const drawer=page.locator('#mobile-menu');
  await page.locator('#mobile-menu-button').click();
  await expect(drawer).toBeVisible();
- await expect(drawer.locator('.drawer-brand-copy')).toContainText('Database Studio');
+ await expect(page.locator('.drawer-header')).toHaveCount(0);
  await expect(drawer.locator('#drawer-databases-heading')).toBeVisible();
+ await expect(drawer.locator('.database-item')).toHaveCSS('min-height','42px');
  const rect=await drawer.evaluate(el=>el.getBoundingClientRect().toJSON());
  expect(rect.left).toBeGreaterThanOrEqual(-1);
  expect(rect.left).toBeLessThan(2);
- expect(rect.width).toBeLessThanOrEqual(340);
+ expect(rect.width).toBeLessThanOrEqual(320);
  await page.locator('#close-mobile-menu').click();
  await expect(drawer).toBeHidden();
 });
