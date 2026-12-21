@@ -714,7 +714,6 @@ function setupResponsiveMenu() {
     menu.classList.remove('is-closing');
     menu.showModal();
   });
-  $('close-mobile-menu').addEventListener('click', closeMenu);
   menu.addEventListener('click', event => {
     if (event.target === menu) closeMenu();
   });
