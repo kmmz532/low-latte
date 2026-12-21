@@ -40,15 +40,13 @@
 - PostgreSQLはPGliteを次の実装候補とする。ブラウザIndexedDB VFSを使い、Worker内で実行する。SQLiteファイルとは別形式として管理する。
 - DuckDB-Wasmは分析用エンジンとして追加し、CSV/Parquet読み込みや列指向結果を扱う。OLTP用途のSQLite/PostgreSQLと同列の用途表示にしない。
 - エンジンごとに保存形式・import/export・型変換・中断動作が異なる。DB一覧にはエンジン識別子とバージョンを持たせ、異なるエンジン間でファイル互換を約束しない。
-- Material Design 3をUI基準とし、ラベルや説明文を削減。操作に必要な補足はツールチップとアクセシブルな説明へ移す。
+- UIはAndroidアプリ風のMaterial Design 3を基準にする。Simple is bestを優先し、装飾的な見出し・不要なアイコン・重複する状態表示・余計な説明文を避ける。補足は必要な場合だけツールチップとアクセシブルな説明へ移す。
 
 エンジンを選べる構成は目指すが、製品名が似ていても実行モデルは異なる。SQLiteは単一ファイル型でブラウザ内実行に適する。PostgreSQLはPGlite等のWASM実装を評価候補とする。DuckDB-Wasmは分析・Parquet/CSV用途の候補。MySQLは通常サーバー型であり、ブラウザ内でMySQLサーバー相当を実行できる成熟したWASM実装・永続化・互換性を確認するまでは、SQLite互換を装う選択肢として提供しない。リモートMySQL接続はブラウザから直接DBへ接続する安全でない設計にせず、認証・認可を備えたバックエンド経由の別機能とする。
 
 ## 制約・対象外
 
-- 現在の実装エンジンはSQLiteのみ。Worker化と停止はこのPRで追加。PGlite/DuckDB-Wasmはまだ未実装で、エンジン選択UIにも表示しない。
-
-- 現在はSQLiteのみ。PostgreSQL・MySQL・DuckDB、サーバー接続、共同編集、同期、ユーザー認証は未実装。
+- 現在の実装エンジンはSQLiteのみ。PostgreSQL/PGlite・MySQL・DuckDB-Wasm、サーバー接続、共同編集、同期、ユーザー認証は未実装。
 - データ編集GUI、スキーマ変更GUI、複数タブ競合、巨大DBの性能保証は未実装。
 - IndexedDB保存はSQL実行ごとにDB全体を書き出す。大容量DBでは遅くなり、メモリを消費する。
 - SQLiteの拡張・仮想テーブル・カスタム関数など、sql.jsビルドに含まれない機能は使えない。
