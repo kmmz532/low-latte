@@ -14,8 +14,8 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./assets/icon-192.png">
-<link rel="stylesheet" href="./assets/style.css?v=20261221-14">
-<script type="module" src="./app.js?v=20261221-14"></script>
+<link rel="stylesheet" href="./assets/style.css?v=20261221-15">
+<script type="module" src="./app.js?v=20261221-15"></script>
 <title>Database Studio</title>
 </head>
 <body>
@@ -31,12 +31,33 @@
     <button id="new-database" class="button filled" type="button">新しいDB</button>
   </div>
 </header>
-<dialog id="mobile-menu" class="mobile-menu" aria-label="メニュー">
-  <div class="mobile-menu-heading"><h2>メニュー</h2><button id="close-mobile-menu" class="icon-button" type="button" aria-label="閉じる">×</button></div>
-  <div id="mobile-menu-content" class="mobile-menu-content"></div>
+<dialog id="mobile-menu" class="mobile-menu" aria-label="データベースメニュー">
+  <div class="drawer-header">
+    <div class="drawer-brand-mark" aria-hidden="true">D</div>
+    <div class="drawer-brand-copy"><strong>Database Studio</strong><span>SQLite workspace</span></div>
+    <button id="close-mobile-menu" class="icon-button" type="button" aria-label="閉じる">×</button>
+  </div>
+  <div class="mobile-menu-content">
+    <section class="drawer-section" aria-labelledby="drawer-databases-heading">
+      <h2 id="drawer-databases-heading">データベース</h2>
+      <div id="mobile-database-content"></div>
+    </section>
+    <section class="drawer-section" aria-labelledby="drawer-file-heading">
+      <h2 id="drawer-file-heading">ファイル</h2>
+      <div id="mobile-file-actions"></div>
+    </section>
+    <section class="drawer-section" aria-labelledby="drawer-current-heading">
+      <h2 id="drawer-current-heading">現在のデータベース</h2>
+      <div id="mobile-db-actions"></div>
+    </section>
+  </div>
 </dialog>
 <main>
-  <div id="startup" class="startup" role="status">SQLiteを準備しています…</div>
+  <div id="startup" class="startup" role="status" aria-live="polite">
+    <div class="startup-progress" aria-hidden="true"></div>
+    <p>データベースを準備しています</p>
+    <div class="startup-preview" aria-hidden="true"><span></span><span></span><span></span></div>
+  </div>
   <div id="app" hidden>
     <aside class="sidebar" aria-label="データベース">
       <div class="side-heading"><span>データベース</span><span id="database-count" class="database-count" aria-live="polite">0</span></div>
