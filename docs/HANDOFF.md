@@ -5,24 +5,26 @@
 ## 現在地
 
 - 旧RasterRelayは `rasterrelay-2026-12-21` に退避済み。元のmain SHAと一致を確認済み。
-- `main` はDatabase Studio。ブラウザ内SQLite (sql.js)、IndexedDB永続化、複数DB、SQL実行、テーブル閲覧、SQLiteファイルのimport/export、CSV/JSON取込、結果export、SQL履歴、選択範囲実行を実装。
-- PR #1は2026-12-21にsquash merge済み。merge commit: `354be7be2336c40d1d8da7b1e01c5081fa6dbd47`。
-- SQL実行とSQLite操作をmodule Workerへ移動し、SQLite adapter経由で呼び出す。DBレコードにengine/version/storage metadataを保持する。
+- `main` はDatabase Studio。ブラウザ内SQLite (sql.js)、IndexedDB永続化、複数DB、SQL実行、テーブル閲覧、SQLiteファイルimport/export、CSV/JSON取込、結果export、SQL履歴、選択範囲実行を実装。
+- PR #1はsquash merge済み。merge commit: `354be7be2336c40d1d8da7b1e01c5081fa6dbd47`。今後の通常開発はmainへ直接コミットする。
+- SQL実行とSQLite操作はmodule Worker内。SQLite adapterが結果を共通形式 `columns: [{name, type?}], rows: [][]` に正規化する。UIはsql.js固有の `values` を参照しない。
+- DBレコードはengine/version/storage metadataを持つ。現時点で本体UIが扱うエンジンはSQLiteのみ。
 - SQL停止はWorker terminate + 実行前SQLite snapshot復元。DB全体のexport/importを伴うため、大容量DBでは負荷がある。
-- SQLiteファイルのヘッダーを検証し、不正ファイルで現在のDBを置き換えない。
-- UIをAndroidアプリ風のMaterial Design 3へ整理。英語の飾りラベル、重複表示、空状態の装飾アイコン、不要なサイドバー情報を削除。カードの影と小さすぎる文字も抑えた。
-- CI: PR head `63f7bec` で14テスト中13成功後、失敗テストの修正を追加。PR run 50728816093はBrowser testsが完了したか未確認。merge後のpush run 50729044869も確認すること。成功扱いしない。
-- PGlite、DuckDB-Wasm、SQLite公式WASM + OPFSは未実装。エンジン選択UIにも表示しない。
-- Android実機・PCでの実機確認とDBサイズ別の性能測定は未実施。
+- SQLiteファイルのヘッダーを検証し、不正ファイルで現在のDBを置き換えない。importエラーは画面内に表示する。
+- UIはAndroidアプリ風のMaterial Design 3。英語の飾りラベル、重複表示、不要なリストアイコン、常時表示の補足を削減。Simple is best。
+- `experiments/pglite/` にPGlite 0.6.3の隔離プロトタイプを追加。Worker + IndexedDB VFS、複数SQL、結果型、dump、再読み込み後の永続化を検証する。メインアプリには未統合。
+- `docs/research/pglite-prototype.md` と `docs/research/database-wasm.md` に実装上の制約とOPFSの選択肢を記録。
+- Browser CIはPGliteプロトタイプを含めて再実行中。最新run: 50729659227。成功未確認。以前のrun 50729610457はPGlite追加直後のテスト実行中に停滞しているため、ログ・結果を確認する。
+- SQLite公式WASM + OPFS、PGlite本体統合、DuckDB-Wasmは未完了。エンジン選択UIには未実装のものを表示しない。
 
 ## 次
 
-1. merge後のCI run 50729044869を確認し、失敗があれば `main` に直接修正する。
-2. Workerキャンセル・SQLite header validation・DB切替・import/exportのテストを安定させる。特に不正SQLite importで既存DBが維持されるテストを確認。
-3. Material UIを実機で確認し、さらに不要な文字や表示がないか調整する。Androidアプリのようにシンプルで自然なUIを維持する。
-4. SQLite公式WASM + OPFSの小さな試作を作り、sql.js + IndexedDBと性能・互換性・複数タブ動作を比較する。既存データを壊す移行はしない。
-5. PGliteを独立したPostgreSQLエンジンとして追加。IndexedDB FSから開始し、型・複数SQL・永続化・Worker終了後の復旧を検証する。
-6. DuckDB-Wasmを分析用エンジンとして追加。CSV/ParquetとArrow結果を扱い、大きな結果を一括配列化しない設計を検証する。
+1. 最新CI 50729659227の結果を確認。失敗したテストを直し、成功を確認する。
+2. PGlite prototypeのChromium実行結果を確認し、CDN/Worker/IndexedDB FSの問題を解消する。Firefox/Safariでも確認する。
+3. SQLite公式WASM + OPFSの隔離試作を作る。SAH PoolはCOOP/COEP不要で性能優先だが、同一DBの複数タブ同時接続に制約がある。初期化失敗時に既存データを消さない `preserveOnInitFailure: true` を使う。
+4. PGliteを本体へ統合する前に、キャンセル仕様、単一接続と複数タブ、PostgreSQL型、native dump/import、DBレコードモデルを設計する。Worker強制終了をキャンセル手段にしない。
+5. DuckDB-Wasmを分析用途として隔離試作。CSV/ParquetとArrow結果のページング・メモリ使用量を検証する。
+6. UIを実機で確認。余計な説明・飾り・カードを増やさず、Androidアプリのような自然な操作感を維持する。
 
 ## 開発ルール
 
