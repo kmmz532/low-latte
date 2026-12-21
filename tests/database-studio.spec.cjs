@@ -37,5 +37,5 @@ test('SQL結果をCSVとJSONでエクスポート',async({page})=>{
 });
 
 test('SQLエディターで選択した範囲だけを実行',async({page})=>{
- await open(page);const editor=page.locator('#sql-editor');const sql='CREATE TABLE selected_only (id INTEGER);\\nCREATE TABLE not_selected (id INTEGER);';await editor.fill(sql);await editor.evaluate(el=>el.setSelectionRange(0,el.value.indexOf('\\n')));await page.locator('#run-query').click();await expect(page.locator('#table-list')).toContainText('selected_only');await expect(page.locator('#table-list')).not.toContainText('not_selected');
+ await open(page);const editor=page.locator('#sql-editor');const sql='CREATE TABLE selected_only (id INTEGER);\nCREATE TABLE not_selected (id INTEGER);';await editor.fill(sql);await editor.evaluate(el=>el.setSelectionRange(0,el.value.indexOf('\n')));await page.locator('#run-query').click();await expect(page.locator('#table-list')).toContainText('selected_only');await expect(page.locator('#table-list')).not.toContainText('not_selected');
 });
