@@ -18,7 +18,7 @@ The mobile document order follows the user's primary workflow: identify the data
 2. **Sidebar** — database navigation and, in future iterations, schema/history navigation.
 3. **Main Panel** — editor and action/result panes.
 
-The desktop main panel can allocate space to editor and results independently. Sidebar and panel boundaries are explicit so resizers, collapse controls, and persisted layout preferences can be added without coupling them to SQL execution state.
+The desktop sidebar and the editor/action boundary are explicit splitters. Both support pointer dragging and keyboard adjustment (arrow keys, Home, End), with bounded widths and independent collapse controls. Widths and collapsed state are stored in a dedicated workbench layout preference; SQL editor content, query results, selected database, and database storage are not part of that preference.
 
 ### Tablet
 
@@ -40,3 +40,13 @@ Tablet uses a single sidebar/main-panel split where space permits. The action ar
 - Supabase Studio: responsive web navigation and database-oriented workflows.
 
 These are design references, not pixel-copy targets. Material 3 tokens and the product's Simple-is-best principle remain the visual baseline.
+
+
+## Desktop pane behavior
+
+- Sidebar width defaults to 248px and can be resized within a bounded range.
+- The action/results pane defaults to 42% of the main panel and can be resized independently on wide desktop screens.
+- Each pane can be collapsed and restored from the database heading controls. The last width is retained while collapsed.
+- Splitters use the ARIA separator pattern and support pointer dragging plus ArrowLeft / ArrowRight / Home / End keyboard commands.
+- Workbench layout preferences are stored separately under `database-studio:workbench-layout:v1`.
+- At compact widths, desktop splitters and pane controls are hidden. The existing mobile drawer and vertical editor/action flow remain in place.
