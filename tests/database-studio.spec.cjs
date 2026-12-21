@@ -136,3 +136,17 @@ test('壊れた保存済みDBがあっても新しいDBで起動でき、元デ�
  }));
  expect(stored.invalidReason).toContain('SQLite形式');
 });
+
+
+test('起動エラーの詳細をスマートフォンでも表示してコピーできる',async({page})=>{
+ await page.addInitScript(()=>{
+  window.Worker=class{constructor(){throw new Error('worker boot failed for diagnostics test');}};
+ });
+ await page.goto(base);
+ await expect(page.locator('#startup')).toContainText('起動できませんでした');
+ await expect(page.locator('.diagnostic-details')).toContainText('worker boot failed for diagnostics test');
+ await expect(page.locator('.diagnostic-details')).toContainText('User-Agent:');
+ await expect(page.locator('.diagnostic-details')).toContainText('スタックトレース:');
+ await expect(page.getByRole('button',{name:'エラー情報をコピー'})).toBeVisible();
+ expect(await page.locator('.diagnostic-details').evaluate(el=>getComputedStyle(el).userSelect)).toBe('text');
+});
