@@ -33,7 +33,7 @@ const HISTORY_LIMIT = 30;
 
 function startWorker() {
   workerError = null;
-  worker = new Worker('./database-worker.js?v=20261221-10', { type: 'module' });
+  worker = new Worker('./database-worker.js?v=20261221-13', { type: 'module' });
   worker.addEventListener('message', event => {
     const { id, result, error } = event.data;
     const pending = workerRequests.get(id);
@@ -674,6 +674,9 @@ function setupResponsiveMenu() {
   const content = $('mobile-menu-content');
   const topActions = $('import-button').parentElement;
   const dbActions = $('export-db').parentElement;
+  const sidebar = $('database-list').closest('.sidebar');
+  const sidebarPlaceholder = document.createComment('database-sidebar');
+  sidebar.before(sidebarPlaceholder);
   const topPlaceholder = document.createComment('top-actions');
   const dbPlaceholder = document.createComment('db-actions');
   topActions.before(topPlaceholder);
@@ -682,10 +685,11 @@ function setupResponsiveMenu() {
 
   const sync = () => {
     if (media.matches) {
-      content.append(topActions, dbActions);
+      content.append(sidebar, topActions, dbActions);
     } else {
       topPlaceholder.after(topActions);
       dbPlaceholder.after(dbActions);
+      sidebarPlaceholder.after(sidebar);
       if (menu.open) menu.close();
     }
   };
