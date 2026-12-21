@@ -103,7 +103,10 @@ function validateSnapshot(bytes) {
       ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
       : null;
   const signature = 'SQLite format 3\0';
-  if (!view || view.byteLength < 100 || new TextDecoder().decode(view.subarray(0, 16)) !== signature) {
+  // SQLite serializes a pristine, never-written in-memory database as a valid
+  // zero-byte snapshot. Non-empty snapshots must have a complete SQLite header.
+  if (!view || (view.byteLength > 0 &&
+      (view.byteLength < 100 || new TextDecoder().decode(view.subarray(0, 16)) !== signature))) {
     throw new Error('SQLiteスナップショットが不正です（' + (view?.byteLength ?? 'unknown') + ' bytes）。保存データは更新していません。');
   }
   return bytes;
@@ -813,6 +816,19 @@ async function start() {
   activeId = null;
   dbReady = false;
   const rejectedDatabases = [];
+
+  // Older builds incorrectly marked pristine zero-byte SQLite snapshots as
+  // corrupt. Revalidate those records using SQLite's actual empty-DB semantics.
+  for (const record of storedDatabases) {
+    if (!record.invalidReason) continue;
+    try {
+      validateSnapshot(record.bytes);
+      delete record.invalidReason;
+      await putRecord(record);
+    } catch {
+      // Keep genuinely malformed records quarantined.
+    }
+  }
 
   for (const record of storedDatabases) {
     if (record.invalidReason) {
