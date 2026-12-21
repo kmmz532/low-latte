@@ -25,7 +25,7 @@ test('新規DBの空スナップショットを開き、書き込み後に保存
  await expect(page.locator('#query-status')).toContainText('完了');
  records=await readSnapshot();
  expect(records[0].bytes).toBeGreaterThanOrEqual(100);
- expect(String.fromCharCode(...records[0].header)).toBe('SQLite format 3\\0');
+ expect(String.fromCharCode(...records[0].header)).toBe('SQLite format 3\0');
  await page.reload();
  await expect(page.locator('#app')).toBeVisible();
  await page.locator('#sql-editor').fill('SELECT value FROM snapshot_check;');
