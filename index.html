@@ -14,13 +14,14 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./assets/icon-192.png">
-<link rel="stylesheet" href="./assets/style.css?v=20261221-11">
-<script type="module" src="./app.js?v=20261221-11"></script>
+<link rel="stylesheet" href="./assets/style.css?v=20261221-12">
+<script type="module" src="./app.js?v=20261221-12"></script>
 <title>Database Studio</title>
 </head>
 <body>
 <header class="topbar">
   <a class="brand" href="./">Database Studio</a>
+  <button id="mobile-menu-button" class="icon-button mobile-menu-button" type="button" aria-label="メニューを開く" aria-haspopup="dialog" aria-controls="mobile-menu">⋮</button>
   <div class="top-actions">
     <button id="import-button" class="button tonal" type="button">DBを開く</button>
     <input id="import-file" type="file" accept=".db,.sqlite,.sqlite3" hidden>
@@ -29,6 +30,10 @@
     <button id="new-database" class="button filled" type="button">新しいDB</button>
   </div>
 </header>
+<dialog id="mobile-menu" class="mobile-menu" aria-label="メニュー">
+  <div class="mobile-menu-heading"><h2>メニュー</h2><button id="close-mobile-menu" class="icon-button" type="button" aria-label="閉じる">×</button></div>
+  <div id="mobile-menu-content" class="mobile-menu-content"></div>
+</dialog>
 <main>
   <div id="startup" class="startup" role="status">SQLiteを準備しています…</div>
   <div id="app" hidden>
