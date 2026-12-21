@@ -15,7 +15,7 @@
 ## 重要な一次資料
 
 - [SQLite WASM公式README](https://github.com/sqlite/sqlite-wasm): npmパッケージ、WorkerでのOPFS利用、COOP/COEPヘッダー。
-- [SQLite WASM永続化資料](https://sqlite.org/wasm/doc/trunk/persistence.md): OPFSはWorker内のみ。VFSごとの性能・並行性・互換性の違い。
+- [SQLite WASM永続化資料](https://sqlite.org/wasm/doc/trunk/persistence.md): OPFSはWorker内のみ。標準OPFS VFSはCOOP/COEPを必要とし、Safari 17未満で問題がある。SAH Poolはヘッダー不要で高速だが、同一DBの同時接続・複数タブには制約がある。
 - [sql.js公式](https://sql.js.org/): SQLiteをWASMで実行。基本形はメモリ内DBで、ファイルのimport/exportを行う。
 - [PGlite公式概要](https://pglite.dev/docs/about): PostgreSQLをWASMとしてブラウザ内で実行。gzipで3MB未満と案内。
 - [PGlite Worker](https://pglite.dev/docs/multi-tab-worker): Worker内でPGliteを実行し、Worker APIをクライアントへ公開できる。
@@ -47,3 +47,12 @@
 - DuckDB-WasmはArrowを結果プロトコルにする。現行UIの単純な行配列へ変換する場合、大きな結果の全件materializeでメモリを使い切らないよう、limit・streaming・ページングを検討する。
 - SQLite公式WASMのOPFSはWorker限定。複数タブの同時利用が必要か、単一タブの性能を優先するかでVFS選択が変わる。
 - 現時点でOPFSの本採用は保留。GitHub Pages等の実際の配信ヘッダー、Safari/Firefox/Chromium、複数タブ、ブラウザ再起動後の復元を実機検証してから判断する。
+
+## SQLite公式WASM / OPFSの追加検討
+
+- SQLite公式WASMの通常の `opfs` VFSはWorker限定で、SharedArrayBufferを使うためCOOP: same-origin / COEP: require-corp が必要。Safari 17未満は通常OPFS VFSに非互換の注意がある。
+- `opfs-sahpool` はCOOP/COEP不要で高い性能が期待でき、Safariを含む主要ブラウザで利用できる設計。ただし同じDBを複数タブ/Workerから同時に開けない。GitHub Pagesのように任意のCOOP/COEPヘッダーを設定できない静的ホストでは第一候補になり得るが、複数タブの利用体験は別途設計が必要。
+- `installOpfsSAHPoolVfs()` は初期化失敗時にストレージを掃除する既定動作がある。SQLite 3.54以降は `preserveOnInitFailure: true` が用意されているため、既存DBを保護する目的で明示する。これは試作でも必須の安全策とする。
+- SAH Poolの容量はDBファイル数・journal/temp file数に依存し、既定値は1〜2DB程度の用途。複数DBを同時に開く設計では容量計画が必要。
+- 標準OPFS VFSは複数タブを扱える余地がある一方、ファイルロック競合をアプリ側で処理し、SQLITE_BUSYを適切に扱う必要がある。
+- SQLite公式WASMにはES module初期化APIと専用Worker1/Promiser APIがある。現在のsql.js Workerへ単純に置き換えるのではなく、専用のOPFS Worker試作でDB作成・再読込・複数タブロック・異常初期化を検証する。
