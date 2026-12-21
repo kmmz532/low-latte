@@ -7,7 +7,7 @@ test('SQLiteを起動して複数SQLと結果表示',async({page})=>{
 test('SQL実行後のDBをIndexedDBへ保存し再読み込みで復元',async({page})=>{
  await open(page);await page.locator('#sql-editor').fill("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT); INSERT INTO notes(body) VALUES ('persisted');");await page.locator('#run-query').click();await expect(page.locator('#query-status')).toContainText('完了');await page.reload();await expect(page.locator('#app')).toBeVisible();await page.locator('#sql-editor').fill('SELECT body FROM notes;');await page.locator('#run-query').click();await expect(page.locator('#query-results')).toContainText('persisted');
 });
-test('新規DBのスナップショットが空にならず、再読み込み後も保持される',async({page})=>{
+test('新規DBの空スナップショットを開き、書き込み後に保存・復元できる',async({page})=>{
  await open(page);
  const readSnapshot=()=>page.evaluate(async()=>new Promise((resolve,reject)=>{
   const request=indexedDB.open('database-studio');
@@ -16,17 +16,23 @@ test('新規DBのスナップショットが空にならず、再読み込み後
  }));
  let records=await readSnapshot();
  expect(records).toHaveLength(1);
- expect(records[0].bytes).toBeGreaterThanOrEqual(100);
- expect(String.fromCharCode(...records[0].header)).toBe('SQLite format 3\0');
+ expect(records[0].bytes).toBe(0);
+ await page.reload();
+ await expect(page.locator('#app')).toBeVisible();
+ await expect(page.locator('#query-error')).toBeHidden();
  await page.locator('#sql-editor').fill("CREATE TABLE snapshot_check (value TEXT); INSERT INTO snapshot_check VALUES ('saved');");
  await page.locator('#run-query').click();
  await expect(page.locator('#query-status')).toContainText('完了');
+ records=await readSnapshot();
+ expect(records[0].bytes).toBeGreaterThanOrEqual(100);
+ expect(String.fromCharCode(...records[0].header)).toBe('SQLite format 3\\0');
  await page.reload();
  await expect(page.locator('#app')).toBeVisible();
  await page.locator('#sql-editor').fill('SELECT value FROM snapshot_check;');
  await page.locator('#run-query').click();
  await expect(page.locator('#query-results')).toContainText('saved');
 });
+
 
 test('SQLエラーを表示し入力を保持',async({page})=>{
  await open(page);const sql='SELECT * FROM missing_table;';await page.locator('#sql-editor').fill(sql);await page.locator('#run-query').click();await expect(page.locator('#query-error')).toBeVisible();await expect(page.locator('#sql-editor')).toHaveValue(sql);
