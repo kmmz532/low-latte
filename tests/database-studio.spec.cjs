@@ -170,6 +170,15 @@ test('壊れた保存済みDBがあっても新しいDBで起動でき、元デ�
 });
 
 
+test('起動エラー時にアプリキャッシュの復旧操作を表示する',async({page})=>{
+ await page.addInitScript(()=>{
+  window.Worker=class{constructor(){throw new Error('worker boot failed for cache test');}};
+ });
+ await page.goto(base);
+ await expect(page.locator('#startup')).toContainText('起動できませんでした');
+ await expect(page.getByRole('button',{name:'キャッシュを消して再読み込み'})).toBeVisible();
+});
+
 test('起動エラーの詳細をスマートフォンでも表示してコピーできる',async({page})=>{
  await page.addInitScript(()=>{
   window.Worker=class{constructor(){throw new Error('worker boot failed for diagnostics test');}};
