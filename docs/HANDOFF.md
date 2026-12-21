@@ -13,8 +13,9 @@
 
 ## 次
 
-1. SQL Worker化と実行キャンセルを設計・検証。UIスレッドを塞がない実行方式を優先。
-2. CSV / JSON取込の型推定、文字コード、エラー時ロールバックを追加検証。
-3. Android実機とPCで操作性・メモリ・DBサイズ別の保存時間を確認。
-4. SQLite公式WASM + OPFSとsql.js + IndexedDBを比較。COOP/COEPヘッダーを設定できない公開環境での制約を確認。
-5. PGlite (PostgreSQL) と DuckDB-Wasmを評価。MySQLは実際のブラウザ内実行環境とライセンス・互換性を確認してから判断。
+1. Worker化のCIを確認し、Worker停止時・初期化失敗時・DB切替中の競合を追加検証。
+2. SQLキャンセルの全DBスナップショット方式を大容量DBで計測。OPFS移行後はファイルコピーなしの停止・復旧方法を検討。
+3. SQLite公式WASM + OPFSを試作し、sql.js + IndexedDBと起動・保存・メモリ・複数タブ動作を比較。
+4. エンジン共通RPC契約とDBメタデータ（engine/version）を設計し、PGliteを追加。PostgreSQLの型・複数ステートメント・永続化を検証。
+5. DuckDB-Wasmを分析用エンジンとして追加。CSV/Parquetのローカル取込・クエリ・結果表示を検証。
+6. Material Design 3への画面統一と不要ラベル削減を進める。Android実機・PCで操作性とメモリを測定。
