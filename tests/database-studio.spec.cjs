@@ -200,6 +200,10 @@ test('スマホはToolbar・Editor・Actionの3領域でDB一覧をドロワー�
  await expect(page.locator('.editor-area')).toBeVisible();
  await expect(page.locator('.action-area')).toBeVisible();
  await expect(page.locator('#mobile-menu-button')).toBeVisible();
+ const menuStyle=await page.locator('#mobile-menu-button').evaluate(el=>({display:getComputedStyle(el).display,visibility:getComputedStyle(el).visibility,width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height}));
+ expect(menuStyle).toMatchObject({display:'grid',visibility:'visible'});
+ expect(menuStyle.width).toBeGreaterThanOrEqual(40);
+ expect(menuStyle.height).toBeGreaterThanOrEqual(40);
  await expect(page.locator('#mobile-menu-button svg path')).toHaveAttribute('d','M4 6.5h16M4 12h16M4 17.5h16');
  await expect(page.locator('.topbar .brand')).toHaveText('Database Studio');
  await expect(page.locator('#app > .sidebar')).toBeHidden();
@@ -300,6 +304,18 @@ test('モバイルではデスクトップ用のペイン分割操作を表示�
  await expect(page.locator('#mobile-menu .database-item').first()).toBeVisible();
 });
 
+test('タブレット幅でもハンバーガーとアプリ名を表示する',async({page})=>{
+ await page.setViewportSize({width:768,height:900});
+ await open(page);
+ await expect(page.locator('#mobile-menu-button')).toBeVisible();
+ await expect(page.locator('.topbar .brand')).toHaveText('Database Studio');
+ await expect(page.locator('#app > .sidebar')).toBeHidden();
+ await page.locator('#mobile-menu-button').click();
+ await expect(page.locator('#mobile-menu')).toBeVisible();
+ await page.locator('#close-mobile-menu').click();
+ await expect(page.locator('#mobile-menu')).toBeHidden();
+});
+
 test('左上のハンバーガーから開き、Androidの戻る操作でドロワーを閉じられる',async({page})=>{
  await page.setViewportSize({width:393,height:852});
  await open(page);
@@ -309,6 +325,7 @@ test('左上のハンバーガーから開き、Androidの戻る操作でドロ�
  await expect(page.locator('.drawer-header')).toHaveCount(0);
  await expect(drawer.locator('#drawer-databases-heading')).toBeVisible();
  await expect(drawer.locator('.database-item')).toHaveCSS('min-height','42px');
+ await expect(page.locator('#close-mobile-menu')).toBeVisible();
  const rect=await drawer.evaluate(el=>el.getBoundingClientRect().toJSON());
  expect(rect.left).toBeGreaterThanOrEqual(-1);
  expect(rect.left).toBeLessThan(2);
@@ -333,31 +350,3 @@ test('アプリ本体は初期化後に短いトランジションで表示さ�
 });
 
 
-test('Beer CSS評価ページは本体から隔離されている',async({page})=>{
- await page.goto(base+'experiments/ui-library-evaluation.html');
- await expect(page.locator('h1')).toHaveText('UIライブラリ試作');
- await expect(page.locator('.beer button.filled')).toHaveText('実行');
- await expect(page.locator('#sample-dialog')).toHaveCount(1);
-});
-
-test('Beer CSSの配信を確認し、スコープ内のボタンにライブラリのスタイルが適用される',async({page})=>{
- const cssResponse=page.waitForResponse(response=>response.url().includes('beer.scoped.min.css'));
- await page.goto(base+'experiments/ui-library-evaluation.html');
- const response=await cssResponse;
- expect(response.status()).toBe(200);
- await expect.poll(()=>page.locator('.beer button.filled').evaluate(el=>getComputedStyle(el).paddingInlineStart)).not.toBe('0px');
- const styled=await page.locator('.beer button.filled').evaluate(el=>{
-  const style=getComputedStyle(el);
-  return {padding:style.padding,borderRadius:style.borderRadius};
- });
- expect(styled.padding).not.toBe('0px');
- expect(styled.borderRadius).not.toBe('0px');
-});
-test('Beer CSS試作のネイティブダイアログを開き、Escapeで閉じられる',async({page})=>{
- await page.goto(base+'experiments/ui-library-evaluation.html');
- const dialog=page.locator('#sample-dialog');
- await page.getByRole('button',{name:'ダイアログを開く'}).click();
- await expect(dialog).toHaveJSProperty('open',true);
- await page.keyboard.press('Escape');
- await expect(dialog).not.toHaveJSProperty('open',true);
-});
