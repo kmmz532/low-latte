@@ -18,6 +18,9 @@
 - SQL実行前のスナップショット取得中は二重実行を防ぎ、準備エラーを画面に表示する。
 - Workerモジュールのロード/メッセージエラーを捕捉し、RPCが無期限待ちにならないようにした。
 - SQL Workerのキャンセル、IndexedDB永続化、SQL実行、DBファイルimport/exportを引き続きChromiumで検証中。以前のCI run 50727290376 はBrowser tests段階で実行中のまま。ログ取得不可のため成功扱いしない。最新commitのCI結果を確認すること。
+- `database-worker.js` 内のSQLite処理をadapterに分離し、execute / listTables / readTable / export / importRows / capabilitiesを公開。UIからエンジン固有APIを隠す第一段階を実装。
+- DBレコードへengineId / engineVersion / storageKind / recordVersionを追加。旧レコードはSQLiteとして移行。未対応エンジンのrecordを誤ってSQLiteで開かないようガード。
+- SQL実行中のDB切替・作成・削除・importをガードし、SQL結果と別DBの保存先が混ざる競合を防止。
 - `docs/decisions/database-engine-boundary.md` にエンジン・永続化・結果正規化・Worker RPC・キャンセルの共通契約を追加。
 - PGlite IndexedDB/OPFSの挙動、DuckDB-Wasm OPFS + CHECKPOINT、SQLite OPFSのVFS制約を公式資料で再確認し、`docs/research/database-wasm.md` に追記。
 - 不正なSQLiteファイルを開いても既存DBが維持されることのブラウザテストを追加。
@@ -26,7 +29,7 @@
 ## 次
 
 1. 最新CIが止まる原因を特定する。WorkerのCDNロード、Browser test timeout、キャンセルテストを確認し、テストを通す。
-2. Worker境界のSQLite adapterを実装契約に合わせて整理し、DBレコードへengine/version metadataを追加する。
+2. SQLite adapterのテストを追加し、Worker RPCの失敗・復元・複数DB切替をCIで安定して検証する。
 3. SQLite公式WASM + OPFSの最小プロトタイプを別セッション/ブランチで作り、既存sql.js+IndexedDBと性能・互換性・複数タブを比較する。既存データを壊す切替はしない。
 4. PGliteを独立DBとして追加。IndexedDB FSから開始し、PostgreSQLの型・複数SQL・永続化・Worker終了後の復旧を検証する。
 5. DuckDB-Wasmを分析用DBとして追加。CSV/Parquetを読み込み、Arrow結果を大きな配列に一括変換しない設計を検証する。
