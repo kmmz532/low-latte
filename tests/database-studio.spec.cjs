@@ -39,3 +39,39 @@ test('SQL結果をCSVとJSONでエクスポート',async({page})=>{
 test('SQLエディターで選択した範囲だけを実行',async({page})=>{
  await open(page);const editor=page.locator('#sql-editor');const sql='CREATE TABLE selected_only (id INTEGER);\nCREATE TABLE not_selected (id INTEGER);';await editor.fill(sql);await editor.evaluate(el=>el.setSelectionRange(0,el.value.indexOf('\n')));await page.locator('#run-query').click();await expect(page.locator('#table-list')).toContainText('selected_only');await expect(page.locator('#table-list')).not.toContainText('not_selected');
 });
+
+test('SQL Workerで実行し、キャンセル時は実行前の状態へ戻す',async({page})=>{
+ await open(page);
+ await page.locator('#new-database').click();
+ await page.locator('#new-name').fill('Second DB');
+ await page.locator('#create-database').click();
+ await page.locator('.database-item').first().click();
+ const editor=page.locator('#sql-editor');
+ await editor.fill('CREATE TABLE cancelled_change (id INTEGER); WITH RECURSIVE n(x) AS (VALUES(0) UNION ALL SELECT x+1 FROM n WHERE x<100000000) SELECT sum(x) FROM n;');
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-status')).toHaveText('実行中…');
+ await page.locator('.database-item').nth(1).click();
+ await expect(page.locator('#database-name')).toHaveText('My database');
+ await page.locator('#cancel-query').click();
+ await expect(page.locator('#query-status')).toHaveText('キャンセル済み');
+ await editor.fill("SELECT name FROM sqlite_master WHERE type='table' AND name='cancelled_change';");
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-status')).toContainText('完了');
+ await expect(page.locator('#query-results')).not.toContainText('cancelled_change');
+});
+
+
+test('不正なSQLiteファイルを開いても現在のDBを維持する',async({page})=>{
+ await open(page);
+ await page.locator('#sql-editor').fill("CREATE TABLE keep_me (value TEXT); INSERT INTO keep_me VALUES ('still here');");
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-status')).toContainText('完了');
+ page.once('dialog',dialog=>{expect(dialog.message()).toContain('SQLiteデータベースを開けませんでした');dialog.accept();});
+ await page.locator('#import-button').click();
+ await page.locator('#import-file').setInputFiles({name:'broken.sqlite',mimeType:'application/vnd.sqlite3',buffer:Buffer.from('not a sqlite database')});
+ await expect(page.locator('.database-item')).toHaveCount(1);
+ await expect(page.locator('#database-name')).toHaveText('My database');
+ await page.locator('#sql-editor').fill('SELECT value FROM keep_me;');
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-results')).toContainText('still here');
+});

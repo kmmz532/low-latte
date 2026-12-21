@@ -24,10 +24,11 @@
 
 ## アーキテクチャ
 
-- 現在のMVPはSQLite APIを直接利用する。第二エンジンを追加する前に、DB管理UI・結果表示・テーブル閲覧からエンジン固有APIを分離するadapter境界を導入する。
+- UIはSQLiteエンジンを専用Worker RPC経由で操作する。エンジン共通契約・永続化境界・結果正規化の詳細は [database-engine-boundary](decisions/database-engine-boundary.md) に定義。現時点で実装済みのエンジンはSQLiteのみ。
 - MVPの実エンジンはSQLite WASM（sql.js）。SQLiteデータベースファイルとの互換性と軽い導入を優先する。
-- sql.jsはメモリ上で動作するため、永続化はIndexedDBへエクスポート済みSQLiteバイト列を保存する。これはDB全体のシリアライズであり、大規模DBには不向き。メモリと容量の実測後にSQLite公式WASM + OPFSを比較する。
-- SQL実行はUIスレッド上の現実装。長時間クエリのWorker化・中断・メモリ制限は今後の検討事項。
+- sql.jsはメモリ上で動作するため、永続化はIndexedDBへエクスポート済みSQLiteバイト列を保存する。これはDB全体のシリアライズであり、大規模DBには不向き。DBレコードにはengineId / engineVersion / storageKind / recordVersionを保持し、旧レコードはSQLiteとして移行する。メモリと容量の実測後にSQLite公式WASM + OPFSを比較する。
+- SQLite WASMの初期化・SQL実行・スキーマ/テーブル参照・CSV/JSON取込・DB exportは専用Web Workerへ分離。UIスレッドでDOM更新とIndexedDB連携を行う。
+- SQL停止は同期処理中のWorkerをterminateし、実行直前に取得したDBスナップショットを新しいWorkerへ復元する方式。途中までの変更を残さないが、DB全体のスナップショット取得・復元コストがある。大容量DBではOPFS方式と合わせて再設計する。
 - CSV / JSON取込は新規テーブル作成方式。CSVは1行目を列名、JSONはオブジェクト配列を想定し、列型は簡易推定する。高度な型指定や既存テーブルへのappendは未対応。
 - SQL履歴はDBごとにブラウザlocalStorageへ直近30件を保存する。履歴はDBファイルには含まれず、ブラウザデータ消去で失われる。
 - ブラウザ内のデータは同一オリジンのストレージに属し、ブラウザデータ消去・プライベートブラウズ・容量制限等で失われ得る。必要なDBファイルの定期エクスポートを推奨する。
@@ -35,11 +36,19 @@
 
 ## エンジン選択の方針
 
+- UIとエンジン処理はWorker RPCを境界に分離し、将来は `create/open/exec/schema/table/export/import` の共通契約を定義する。各エンジンのSQL方言・永続化・結果型はアダプター内で扱い、共通機能が存在するように偽装しない。
+- PostgreSQLはPGliteを次の実装候補とする。ブラウザIndexedDB VFSを使い、Worker内で実行する。SQLiteファイルとは別形式として管理する。
+- DuckDB-Wasmは分析用エンジンとして追加し、CSV/Parquet読み込みや列指向結果を扱う。OLTP用途のSQLite/PostgreSQLと同列の用途表示にしない。
+- エンジンごとに保存形式・import/export・型変換・中断動作が異なる。DB一覧にはエンジン識別子とバージョンを持たせ、異なるエンジン間でファイル互換を約束しない。
+- Material Design 3をUI基準とし、ラベルや説明文を削減。操作に必要な補足はツールチップとアクセシブルな説明へ移す。
+
 エンジンを選べる構成は目指すが、製品名が似ていても実行モデルは異なる。SQLiteは単一ファイル型でブラウザ内実行に適する。PostgreSQLはPGlite等のWASM実装を評価候補とする。DuckDB-Wasmは分析・Parquet/CSV用途の候補。MySQLは通常サーバー型であり、ブラウザ内でMySQLサーバー相当を実行できる成熟したWASM実装・永続化・互換性を確認するまでは、SQLite互換を装う選択肢として提供しない。リモートMySQL接続はブラウザから直接DBへ接続する安全でない設計にせず、認証・認可を備えたバックエンド経由の別機能とする。
 
 ## 制約・対象外
 
+- 現在の実装エンジンはSQLiteのみ。Worker化と停止はこのPRで追加。PGlite/DuckDB-Wasmはまだ未実装で、エンジン選択UIにも表示しない。
+
 - 現在はSQLiteのみ。PostgreSQL・MySQL・DuckDB、サーバー接続、共同編集、同期、ユーザー認証は未実装。
-- データ編集GUI、スキーマ変更GUI、複数タブ競合、巨大DB、Worker実行は未実装。
+- データ編集GUI、スキーマ変更GUI、複数タブ競合、巨大DBの性能保証は未実装。
 - IndexedDB保存はSQL実行ごとにDB全体を書き出す。大容量DBでは遅くなり、メモリを消費する。
 - SQLiteの拡張・仮想テーブル・カスタム関数など、sql.jsビルドに含まれない機能は使えない。
