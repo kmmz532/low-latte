@@ -14,8 +14,8 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./assets/icon-192.png">
-<link rel="stylesheet" href="./assets/style.css?v=20261221-10">
-<script type="module" src="./app.js?v=20261221-10"></script>
+<link rel="stylesheet" href="./assets/style.css?v=20261221-11">
+<script type="module" src="./app.js?v=20261221-11"></script>
 <title>Database Studio</title>
 </head>
 <body>
@@ -33,7 +33,7 @@
   <div id="startup" class="startup" role="status">SQLiteを準備しています…</div>
   <div id="app" hidden>
     <aside class="sidebar" aria-label="データベース">
-      <div class="side-heading">データベース</div>
+      <div class="side-heading"><span>データベース</span><span id="database-count" class="database-count" aria-live="polite">0</span></div>
       <ul id="database-list" class="database-list"></ul>
     </aside>
     <section class="main-area">
