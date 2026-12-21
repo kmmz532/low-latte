@@ -906,6 +906,39 @@ async function collectDiagnostics(error) {
   return lines.join('\\n');
 }
 
+async function clearAppCachesAndReload(button) {
+  button.disabled = true;
+  button.textContent = 'キャッシュを削除しています…';
+  try {
+    // Remove only this app's Cache Storage entries. IndexedDB (user databases)
+    // and localStorage (query history) are deliberately left untouched.
+    const keys = await caches.keys();
+    await Promise.all(keys
+      .filter(key => key.startsWith('database-studio-'))
+      .map(key => caches.delete(key)));
+
+    if ('serviceWorker' in navigator) {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations
+        .filter(registration => {
+          const script = registration.active?.scriptURL ||
+            registration.waiting?.scriptURL || registration.installing?.scriptURL || '';
+          return script.startsWith(new URL('./sw.js', location.href).href);
+        })
+        .map(registration => registration.unregister()));
+    }
+
+    // A unique navigation URL also bypasses stale document-level HTTP caches.
+    const url = new URL(location.href);
+    url.searchParams.set('refresh', String(Date.now()));
+    location.replace(url.href);
+  } catch (error) {
+    button.disabled = false;
+    button.textContent = 'キャッシュを消して再読み込み';
+    showRuntimeError(new Error('キャッシュの削除に失敗しました: ' + (error.message || error)));
+  }
+}
+
 function showStartupError(error) {
   const target = $('startup');
   target.className = 'startup startup-error';
@@ -926,9 +959,13 @@ function showStartupError(error) {
   copy.type = 'button';
   copy.className = 'button filled';
   copy.textContent = 'エラー情報をコピー';
+  const clearCache = document.createElement('button');
+  clearCache.type = 'button';
+  clearCache.className = 'button tonal';
+  clearCache.textContent = 'キャッシュを消して再読み込み';
   const retry = document.createElement('button');
   retry.type = 'button';
-  retry.className = 'button tonal';
+  retry.className = 'button text-button';
   retry.textContent = '再試行';
   copy.addEventListener('click', async () => {
     const text = details.textContent;
@@ -944,8 +981,9 @@ function showStartupError(error) {
       copy.textContent = '選択しました。コピーしてください';
     }
   });
+  clearCache.addEventListener('click', () => clearAppCachesAndReload(clearCache));
   retry.addEventListener('click', () => location.reload());
-  actions.append(copy, retry);
+  actions.append(copy, clearCache, retry);
   target.append(heading, message, details, actions);
   collectDiagnostics(error).then(value => { details.textContent = value; });
   console.error(error);
