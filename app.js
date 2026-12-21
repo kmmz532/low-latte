@@ -350,6 +350,7 @@ function renderResults(results) {
 }
 
 async function activate(id) {
+  if (busy) return;
   const record = databases.find(item => item.id === id);
   if (!record) return;
 
@@ -382,6 +383,7 @@ async function activate(id) {
 }
 
 async function createDatabase(name) {
+  if (busy) throw new Error('SQL実行中はデータベースを作成できません。');
   const cleanName = name.trim();
   if (!cleanName) throw new Error('データベース名を入力してください。');
 
@@ -568,6 +570,7 @@ function inferSqlType(values) {
 }
 
 async function importTabularFile(file) {
+  if (busy) throw new Error('SQL実行中はデータを取り込めません。');
   if (file.size > 25 * 1024 * 1024) throw new Error('ファイルサイズは25MBまでです。');
   const source = await file.text();
   let columns;
@@ -616,7 +619,7 @@ function downloadBlob(blob, name) {
 }
 
 async function exportDatabase() {
-  if (!dbReady) return;
+  if (!dbReady || busy) return;
 
   const record = databases.find(item => item.id === activeId);
   const name = (record?.name || 'database').replace(/[\\/:*?"<>|]/g, '_');
@@ -627,6 +630,7 @@ async function exportDatabase() {
 }
 
 async function importDatabase(file) {
+  if (busy) throw new Error('SQL実行中はデータベースを開けません。');
   const input = new Uint8Array(await file.arrayBuffer());
   await callWorker('open', { bytes: input });
   const importedBytes = await callWorker('export');
@@ -649,6 +653,7 @@ async function importDatabase(file) {
 }
 
 async function deleteDatabase() {
+  if (busy) return;
   const record = databases.find(item => item.id === activeId);
   if (!record) return;
 
