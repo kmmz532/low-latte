@@ -500,3 +500,74 @@ td.null { color: var(--on-surface-variant); font-style: italic; }
   .editor-actions { width: auto; justify-content: flex-start; }
   #run-query kbd { display: none; }
 }
+
+
+/* Three-region responsive workspace: desktop navigation/sidebar/main panel,
+   mobile toolbar/editor/action area. */
+.application-shell { min-height: 100vh; }
+.main-area { display: flex; flex-direction: column; min-height: 0; }
+.editor-area { min-width: 0; }
+.workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr);
+  gap: 16px;
+  align-items: start;
+}
+.editor-card { grid-column: auto; }
+.action-area {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-content: start;
+}
+@media (min-width: 901px) {
+  #app { grid-template-columns: 248px minmax(0, 1fr); gap: 20px; }
+  .sidebar { align-self: start; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
+}
+@media (max-width: 900px) and (min-width: 621px) {
+  .workspace-grid { grid-template-columns: minmax(0, 1fr); }
+  .action-area { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .result-card { grid-column: 1 / -1; }
+}
+@media (max-width: 620px) {
+  .application-shell { display: flex; flex-direction: column; }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    min-height: 56px;
+    padding-top: max(4px, env(safe-area-inset-top));
+    padding-inline: 12px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--outline-variant);
+  }
+  main { padding: 8px 8px max(24px, env(safe-area-inset-bottom)); }
+  #app { display: flex; flex-direction: column; gap: 12px; }
+  /* The database navigator lives in the overflow drawer on compact screens. */
+  #app > .sidebar { display: none; }
+  .main-area { gap: 8px; }
+  .db-heading { min-height: 48px; margin: 0 4px; }
+  .db-heading h1 { font-size: 20px; }
+  .workspace-grid { display: flex; flex-direction: column; gap: 12px; }
+  .editor-area, .action-area { width: 100%; }
+  .editor-card .section-heading { align-items: center; flex-direction: row; flex-wrap: wrap; }
+  .editor-actions { width: 100%; justify-content: flex-start; gap: 4px; }
+  .editor-actions .button { min-height: 44px; padding-inline: 12px; }
+  #sql-editor { min-height: min(38vh, 320px); }
+  .action-area { display: flex; flex-direction: column; gap: 12px; }
+  .action-area > .surface-panel { width: 100%; }
+  .mobile-menu-content .sidebar {
+    display: block;
+    width: 100%;
+    padding: 4px 0 8px;
+    border-radius: 12px;
+    background: transparent;
+  }
+  .mobile-menu-content .side-heading { padding: 8px 12px; }
+  .mobile-menu-content .database-list { display: grid; gap: 2px; max-height: 34vh; overflow-y: auto; }
+  .mobile-menu-content .database-list li { min-width: 0; }
+  .mobile-menu-content .database-item { width: 100%; max-width: none; min-height: 48px; }
+  .mobile-menu-content { gap: 12px; }
+  #run-query kbd { display: none; }
+}
