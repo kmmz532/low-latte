@@ -14,7 +14,7 @@
 - UIはAndroidアプリ風のMaterial Design 3。英語の飾りラベル、重複表示、不要なリストアイコン、常時表示の補足を削減。Simple is best。
 - `experiments/pglite/` にPGlite 0.6.3の隔離プロトタイプを追加。Worker + IndexedDB VFS、複数SQL、結果型、dump、再読み込み後の永続化を検証する。メインアプリには未統合。
 - `docs/research/pglite-prototype.md` と `docs/research/database-wasm.md` に実装上の制約とOPFSの選択肢を記録。
-- Browser CIはPGliteプロトタイプを含めて再実行中。最新run: 50729659227。成功未確認。以前のrun 50729610457はPGlite追加直後のテスト実行中に停滞しているため、ログ・結果を確認する。
+- Browser CIはPGliteプロトタイプと自動テーブル名・インラインエラーを含めて実行中。最新run: 50729962242（commit `211d7c8d`）。成功未確認。古いrunはキャンセル済みか確認し、最新runのBrowser testsの結果を確認する。
 - SQLite公式WASM + OPFS、PGlite本体統合、DuckDB-Wasmは未完了。エンジン選択UIには未実装のものを表示しない。
 
 ## 次
@@ -22,9 +22,10 @@
 1. 最新CI 50729659227の結果を確認。失敗したテストを直し、成功を確認する。
 2. PGlite prototypeのChromium実行結果を確認し、CDN/Worker/IndexedDB FSの問題を解消する。Firefox/Safariでも確認する。
 3. SQLite公式WASM + OPFSの隔離試作を作る。SAH PoolはCOOP/COEP不要で性能優先だが、同一DBの複数タブ同時接続に制約がある。初期化失敗時に既存データを消さない `preserveOnInitFailure: true` を使う。
-4. PGliteを本体へ統合する前に、キャンセル仕様、単一接続と複数タブ、PostgreSQL型、native dump/import、DBレコードモデルを設計する。Worker強制終了をキャンセル手段にしない。
-5. DuckDB-Wasmを分析用途として隔離試作。CSV/ParquetとArrow結果のページング・メモリ使用量を検証する。
-6. UIを実機で確認。余計な説明・飾り・カードを増やさず、Androidアプリのような自然な操作感を維持する。
+4. CSV/JSON取込はファイル名をテーブル名にし、ブラウザのprompt/alertを廃止。DB作成・取込エラーは画面内に表示する。
+5. PGliteを本体へ統合する前に、キャンセル仕様、単一接続と複数タブ、PostgreSQL型、native dump/import、DBレコードモデルを設計する。Worker強制終了をキャンセル手段にしない。
+6. DuckDB-Wasmを分析用途として隔離試作。CSV/ParquetとArrow結果のページング・メモリ使用量を検証する。
+7. UIを実機で確認。余計な説明・飾り・カードを増やさず、Androidアプリのような自然な操作感を維持する。
 
 ## 開発ルール
 
