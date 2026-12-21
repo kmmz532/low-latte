@@ -107,3 +107,32 @@ test('Service Workerでアプリシェルをキャッシュしオフライン起
  await expect(page.locator('#query-results')).toContainText('7');
  await context.setOffline(false);
 });
+
+
+test('壊れた保存済みDBがあっても新しいDBで起動でき、元データは保持する',async({page})=>{
+ await page.goto(base);
+ await page.evaluate(async()=>{
+  const db=await new Promise((resolve,reject)=>{
+   const request=indexedDB.open('database-studio',1);
+   request.onupgradeneeded=()=>request.result.createObjectStore('databases',{keyPath:'id'});
+   request.onsuccess=()=>resolve(request.result);
+   request.onerror=()=>reject(request.error);
+  });
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction('databases','readwrite');
+   tx.objectStore('databases').put({id:'broken-snapshot',name:'壊れたDB',bytes:new Uint8Array([1,2,3])});
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+  });
+  db.close();
+ });
+ await page.reload();
+ await expect(page.locator('#app')).toBeVisible({timeout:30000});
+ await expect(page.locator('#database-name')).toHaveText('My database');
+ await expect(page.locator('#query-error')).toContainText('壊れたDB');
+ const stored=await page.evaluate(async()=>new Promise((resolve,reject)=>{
+  const request=indexedDB.open('database-studio');
+  request.onsuccess=()=>{const db=request.result;const tx=db.transaction('databases','readonly');const get=tx.objectStore('databases').get('broken-snapshot');get.onsuccess=()=>{resolve(get.result);db.close();};get.onerror=()=>reject(get.error);};
+  request.onerror=()=>reject(request.error);
+ }));
+ expect(stored.invalidReason).toContain('SQLite形式');
+});
