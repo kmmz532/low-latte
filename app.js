@@ -671,6 +671,8 @@ async function deleteDatabase() {
 
 function setupResponsiveMenu() {
   const menu = $('mobile-menu');
+  const menuButton = $('mobile-menu-button');
+  const closeButton = $('close-mobile-menu');
   const databaseContent = $('mobile-database-content');
   const fileActions = $('mobile-file-actions');
   const currentDbActions = $('mobile-db-actions');
@@ -683,7 +685,7 @@ function setupResponsiveMenu() {
   const dbPlaceholder = document.createComment('db-actions');
   topActions.before(topPlaceholder);
   dbActions.before(dbPlaceholder);
-  const media = window.matchMedia('(max-width: 620px)');
+  const media = window.matchMedia('(max-width: 900px)');
 
   const sync = () => {
     if (media.matches) {
@@ -700,30 +702,19 @@ function setupResponsiveMenu() {
   media.addEventListener('change', sync);
   sync();
 
-  let closeTimer = null;
-  const closeMenu = () => {
-    if (!menu.open || menu.classList.contains('is-closing')) return;
-    menu.classList.add('is-closing');
-    clearTimeout(closeTimer);
-    closeTimer = setTimeout(() => {
-      menu.close();
-      menu.classList.remove('is-closing');
-    }, 190);
-  };
-  $('mobile-menu-button').addEventListener('click', () => {
-    menu.classList.remove('is-closing');
-    menu.showModal();
+  menuButton.addEventListener('click', () => {
+    if (menu.open) menu.close();
+    else menu.showModal();
   });
+  closeButton.addEventListener('click', () => menu.close());
+  menu.addEventListener('close', () => menuButton.setAttribute('aria-expanded', 'false'));
   menu.addEventListener('click', event => {
-    if (event.target === menu) closeMenu();
+    if (event.target === menu) menu.close();
   });
   menu.querySelector('.mobile-menu-content').addEventListener('click', event => {
-    if (event.target.closest('button')) closeMenu();
+    if (event.target.closest('button')) menu.close();
   });
-  menu.addEventListener('cancel', event => {
-    event.preventDefault();
-    closeMenu();
-  });
+  menuButton.addEventListener('click', () => menuButton.setAttribute('aria-expanded', String(menu.open)));
 }
 
 function setupPaneLayout() {
@@ -735,7 +726,7 @@ function setupPaneLayout() {
   const actionSplitter = $('action-splitter');
   const sidebarToggle = $('toggle-sidebar');
   const actionToggle = $('toggle-actions');
-  const desktop = window.matchMedia('(min-width: 621px)');
+  const desktop = window.matchMedia('(min-width: 901px)');
   const wideDesktop = window.matchMedia('(min-width: 1101px)');
   const storageKey = 'database-studio:workbench-layout:v1';
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
