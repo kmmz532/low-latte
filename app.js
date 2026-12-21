@@ -96,12 +96,25 @@ const putRecord = record => storeRequest('readwrite', store => store.put(record)
 const removeRecord = id => storeRequest('readwrite', store => store.delete(id));
 const quoteId = name => '"' + String(name).replaceAll('"', '""') + '"';
 
+function validateSnapshot(bytes) {
+  const view = bytes instanceof ArrayBuffer
+    ? new Uint8Array(bytes)
+    : ArrayBuffer.isView(bytes)
+      ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+      : null;
+  const signature = 'SQLite format 3\\0';
+  if (!view || view.byteLength < 100 || new TextDecoder().decode(view.subarray(0, 16)) !== signature) {
+    throw new Error('SQLiteスナップショットが不正です（' + (view?.byteLength ?? 'unknown') + ' bytes）。保存データは更新していません。');
+  }
+  return bytes;
+}
+
 async function persist() {
   if (!dbReady || !activeId) return;
   const record = databases.find(item => item.id === activeId);
   if (!record) return;
 
-  record.bytes = await callWorker('export');
+  record.bytes = validateSnapshot(await callWorker('export'));
   record.updatedAt = Date.now();
   await putRecord(record);
 
@@ -372,7 +385,7 @@ async function createDatabase(name) {
   if (!cleanName) throw new Error('データベース名を入力してください。');
 
   await callWorker('create');
-  const emptyBytes = await callWorker('export');
+  const emptyBytes = validateSnapshot(await callWorker('export'));
   const record = {
     id: crypto.randomUUID(),
     name: cleanName,
@@ -612,7 +625,7 @@ async function importDatabase(file) {
   if (busy) throw new Error('SQL実行中はデータベースを開けません。');
   const input = new Uint8Array(await file.arrayBuffer());
   await callWorker('open', { bytes: input });
-  const importedBytes = await callWorker('export');
+  const importedBytes = validateSnapshot(await callWorker('export'));
   const name = file.name.replace(/\.(sqlite3?|db)$/i, '') || 'Imported database';
   const record = {
     id: crypto.randomUUID(),
