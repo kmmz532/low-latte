@@ -1,5 +1,5 @@
-const CACHE_NAME = 'database-studio-shell-v4';
-const RUNTIME_CACHE = 'database-studio-runtime-v4';
+const CACHE_NAME = 'database-studio-shell-v5';
+const RUNTIME_CACHE = 'database-studio-runtime-v5';
 const CDN_ASSETS = [
   'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/+esm',
   'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/sql-wasm.wasm'
