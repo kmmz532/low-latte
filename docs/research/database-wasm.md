@@ -56,3 +56,33 @@
 - SAH Poolの容量はDBファイル数・journal/temp file数に依存し、既定値は1〜2DB程度の用途。複数DBを同時に開く設計では容量計画が必要。
 - 標準OPFS VFSは複数タブを扱える余地がある一方、ファイルロック競合をアプリ側で処理し、SQLITE_BUSYを適切に扱う必要がある。
 - SQLite公式WASMにはES module初期化APIと専用Worker1/Promiser APIがある。現在のsql.js Workerへ単純に置き換えるのではなく、専用のOPFS Worker試作でDB作成・再読込・複数タブロック・異常初期化を検証する。
+
+
+## 2026-12-21 公式資料の再確認
+
+### SQLite公式WASM / OPFS VFSの選択
+
+SQLite公式WASMの現行資料では、OPFSの選択は「性能優先か、複数タブの同時アクセス優先か」で分ける。
+
+- `opfs`: Worker内でのみ利用可能。SharedArrayBufferを使うためCOOP: same-origin / COEP: require-corpが必要。Safari 17未満にはsub-workerのストレージ実装上の非互換がある。
+- `opfs-wl`: `opfs` と同様のVFSで、ロックにWeb Locksを使う。2025年以降に広く利用可能になった `Atomics.waitAsync()` が必要なため、`opfs` よりブラウザ要件が新しい。
+- `opfs-sahpool`: COOP/COEP不要で、バッチ処理時の性能が高い。一方、同じDBへの複数タブ/Workerからの同時接続を標準ではサポートしない。複数タブでの共有にはアプリ側の協調が必要。
+- SAH Poolの既定容量は6ファイル。DB本体だけでなくjournal/temp fileも使うため、複数DBを保持する場合は容量を計画する。既存DBを初期化失敗で消さないため、SQLite 3.54以降の `preserveOnInitFailure: true` を指定する。
+
+静的ホストでCOOP/COEPを自由に設定できない可能性があるため、第一候補はSAH Pool。ただしMetaRoom等の他プロダクトと同じoriginで使う場合はVFS directoryを固有にし、アプリ間の名前空間を分ける。複数タブの扱いは「同一DBを複数タブで開く」か「一つのタブだけが所有する」かを決めてから実装する。
+
+### PGliteの実装前検証
+
+- PGlite 0.6.3を固定した隔離プロトタイプを `experiments/pglite/` に追加。
+- Worker内でPGliteを起動し、`idb://` でIndexedDB永続化する。
+- `exec()` は複数SQL文を実行し、文ごとにrows / fields / affectedRows / commandを返す。SQLiteと同じ結果形へ正規化できる。
+- `dumpDataDir('gzip')` はPostgreSQLのデータディレクトリをtar.gzとして出力する。SQLiteファイルとは異なるため、拡張子・MIME・import/export経路を分ける。
+- PGliteはsingle connection。複数タブで同じインスタンスを共有するなら公式Multi Tab Workerを利用するか、アプリで単一所有者を保証する。
+- PGlite IndexedDB FSは起動時に全ファイルをメモリへ読み込み、クエリ後に変更ファイルをflushする。大きなDBでの起動時間・メモリ・flush時間を測定する。
+- PGliteのWorkerを強制終了してSQLをキャンセルする設計は採用しない。現行SQLiteのsnapshot + terminate方式とは別のキャンセル仕様が必要。
+
+### 追加した試験項目
+
+- PGliteでPostgreSQLの複数SQL文を実行し、field metadata / affectedRows / commandを受け取れること。
+- PGlite IndexedDB FSに保存したデータをページ再読み込み後に復元できること。
+- SQLiteとPGliteの結果表示・エラー・export/importを同じUIで扱うため、Worker境界の結果形式を `columns: [{name, type?}], rows: [][]` に統一する。
