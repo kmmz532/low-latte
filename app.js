@@ -834,7 +834,99 @@ async function start() {
   $('app').hidden = false;
 }
 
-start().catch(error => {
-  $('startup').textContent = '起動できませんでした: ' + error.message;
+function errorText(error) {
+  if (error instanceof Error) return error.stack || error.name + ': ' + error.message;
+  if (typeof error === 'string') return error;
+  try { return JSON.stringify(error, null, 2); } catch { return String(error); }
+}
+
+async function collectDiagnostics(error) {
+  const lines = [
+    'Database Studio 起動エラー',
+    '日時: ' + new Date().toISOString(),
+    'URL: ' + location.href,
+    'エラー: ' + (error?.name || 'Error') + ': ' + (error?.message || String(error)),
+    '',
+    'スタックトレース:',
+    errorText(error),
+    '',
+    '環境:',
+    'User-Agent: ' + navigator.userAgent,
+    'Online: ' + navigator.onLine,
+    'Service Worker: ' + (navigator.serviceWorker?.controller?.scriptURL || 'controllerなし')
+  ];
+  try {
+    const records = await getAll();
+    lines.push('', '保存データベース: ' + records.length + ' 件');
+    for (const record of records) {
+      const bytes = record.bytes;
+      const view = bytes instanceof ArrayBuffer
+        ? new Uint8Array(bytes)
+        : ArrayBuffer.isView(bytes) ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) : null;
+      const header = view ? Array.from(view.slice(0, 16), byte => byte.toString(16).padStart(2, '0')).join(' ') : '取得不可';
+      lines.push('- ' + (record.name || '(no name)') +
+        ' / id=' + record.id +
+        ' / bytes=' + (view?.byteLength ?? 'unknown') +
+        ' / type=' + (bytes?.constructor?.name || typeof bytes) +
+        ' / header=' + header +
+        ' / invalid=' + (record.invalidReason || 'no'));
+    }
+  } catch (diagnosticError) {
+    lines.push('', 'IndexedDB診断エラー: ' + errorText(diagnosticError));
+  }
+  return lines.join('\\n');
+}
+
+function showStartupError(error) {
+  const target = $('startup');
+  target.className = 'startup startup-error';
+  target.replaceChildren();
+
+  const heading = document.createElement('h1');
+  heading.textContent = '起動できませんでした';
+  const message = document.createElement('p');
+  message.className = 'startup-message';
+  message.textContent = error?.message || String(error);
+  const details = document.createElement('pre');
+  details.className = 'diagnostic-details';
+  details.textContent = 'エラー情報を取得しています…';
+  details.setAttribute('aria-label', 'エラー詳細');
+  const actions = document.createElement('div');
+  actions.className = 'diagnostic-actions';
+  const copy = document.createElement('button');
+  copy.type = 'button';
+  copy.className = 'button filled';
+  copy.textContent = 'エラー情報をコピー';
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.className = 'button tonal';
+  retry.textContent = '再試行';
+  copy.addEventListener('click', async () => {
+    const text = details.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      copy.textContent = 'コピーしました';
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(details);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      copy.textContent = '選択しました。コピーしてください';
+    }
+  });
+  retry.addEventListener('click', () => location.reload());
+  actions.append(copy, retry);
+  target.append(heading, message, details, actions);
+  collectDiagnostics(error).then(value => { details.textContent = value; });
   console.error(error);
+}
+
+window.addEventListener('error', event => {
+  console.error('Uncaught error:', event.error || event.message);
 });
+window.addEventListener('unhandledrejection', event => {
+  console.error('Unhandled rejection:', event.reason);
+});
+
+start().catch(showStartupError);
