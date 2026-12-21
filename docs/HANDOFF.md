@@ -4,34 +4,29 @@
 
 ## 現在地
 
-- RasterRelayのmainを `rasterrelay-2026-12-21` に保存し、元main SHA `0a5b8cf5f90048ef0590c1e79ba7e2ae621928b4` と一致することを確認。
-- Database Studioへプロダクト転換。SQLite WASM (sql.js) によるブラウザ内実行、IndexedDB保存、複数DB、SQL実行、テーブル閲覧、SQLiteファイルのインポート・エクスポートを実装。
-- CI 50726705423: 12/12成功。SQLite実行、IndexedDB永続化、SQLエラー、DB作成・切替、SQLite import/export、SQL履歴、CSV / JSON取込・結果出力、320〜430px幅をChromiumで検証。
-- WASM調査を追加。SQLite公式WASM/OPFS、PGlite、DuckDB-Wasm、TiDB-Wasmを比較。MySQL互換の実験実装とMySQL Server本体を区別する。
-- SQL選択範囲実行を追加し、選択したSQLだけを実行できることもChromiumで検証済み。
-- 実機確認・性能測定は未実施。
-
-## 現在の追加作業（PR #1）
-
-- `feature/multi-engine-worker` でWorker化・停止機能・Material Design 3の初期調整を進行中。PR #1はDraftのまま、main未マージ。
-- SQL停止時のスナップショット競合を修正。キャンセル側が復元用バイト列をローカル変数に保持し、実行側はキャンセル時のUI/状態を変更しない。復元失敗も画面へ表示する。
-- SQL実行前のスナップショット取得中は二重実行を防ぎ、準備エラーを画面に表示する。
-- Workerモジュールのロード/メッセージエラーを捕捉し、RPCが無期限待ちにならないようにした。
-- 初回CI失敗の原因をPlaywright traceで特定。CSPの `worker-src` がCDNからのES module importを拒否していた。許可リストに固定配布元の jsDelivr を追加して修正。13テストすべてが起動時に失敗していたため、CSP修正後のCIを再確認する。
-- SQL Workerのキャンセル、IndexedDB永続化、SQL実行、DBファイルimport/exportを引き続きChromiumで検証中。以前のCI run 50727290376 はBrowser tests段階で実行中のまま。ログ取得不可のため成功扱いしない。最新commitのCI結果を確認すること。
-- `database-worker.js` 内のSQLite処理をadapterに分離し、execute / listTables / readTable / export / importRows / capabilitiesを公開。UIからエンジン固有APIを隠す第一段階を実装。
-- DBレコードへengineId / engineVersion / storageKind / recordVersionを追加。旧レコードはSQLiteとして移行。未対応エンジンのrecordを誤ってSQLiteで開かないようガード。
-- SQL実行中のDB切替・作成・削除・importをガードし、SQL結果と別DBの保存先が混ざる競合を防止。
-- `docs/decisions/database-engine-boundary.md` にエンジン・永続化・結果正規化・Worker RPC・キャンセルの共通契約を追加。
-- PGlite IndexedDB/OPFSの挙動、DuckDB-Wasm OPFS + CHECKPOINT、SQLite OPFSのVFS制約を公式資料で再確認し、`docs/research/database-wasm.md` に追記。
-- 不正なSQLiteファイルを開いても既存DBが維持されることのブラウザテストを追加。
-- PGlite/DuckDB-WasmとSQLite公式WASM + OPFSの実装はまだ未着手。エンジン選択UIに未実装項目を表示しない。
+- 旧RasterRelayは `rasterrelay-2026-12-21` に退避済み。元のmain SHAと一致を確認済み。
+- `main` はDatabase Studio。ブラウザ内SQLite (sql.js)、IndexedDB永続化、複数DB、SQL実行、テーブル閲覧、SQLiteファイルのimport/export、CSV/JSON取込、結果export、SQL履歴、選択範囲実行を実装。
+- PR #1は2026-12-21にsquash merge済み。merge commit: `354be7be2336c40d1d8da7b1e01c5081fa6dbd47`。
+- SQL実行とSQLite操作をmodule Workerへ移動し、SQLite adapter経由で呼び出す。DBレコードにengine/version/storage metadataを保持する。
+- SQL停止はWorker terminate + 実行前SQLite snapshot復元。DB全体のexport/importを伴うため、大容量DBでは負荷がある。
+- SQLiteファイルのヘッダーを検証し、不正ファイルで現在のDBを置き換えない。
+- UIをAndroidアプリ風のMaterial Design 3へ整理。英語の飾りラベル、重複表示、空状態の装飾アイコン、不要なサイドバー情報を削除。カードの影と小さすぎる文字も抑えた。
+- CI: PR head `63f7bec` で14テスト中13成功後、失敗テストの修正を追加。PR run 50728816093はBrowser testsが完了したか未確認。merge後のpush run 50729044869も確認すること。成功扱いしない。
+- PGlite、DuckDB-Wasm、SQLite公式WASM + OPFSは未実装。エンジン選択UIにも表示しない。
+- Android実機・PCでの実機確認とDBサイズ別の性能測定は未実施。
 
 ## 次
 
-1. 最新CIが止まる原因を特定する。WorkerのCDNロード、Browser test timeout、キャンセルテストを確認し、テストを通す。
-2. SQLite adapterのテストを追加し、Worker RPCの失敗・復元・複数DB切替をCIで安定して検証する。
-3. SQLite公式WASM + OPFSの最小プロトタイプを別セッション/ブランチで作り、既存sql.js+IndexedDBと性能・互換性・複数タブを比較する。既存データを壊す切替はしない。
-4. PGliteを独立DBとして追加。IndexedDB FSから開始し、PostgreSQLの型・複数SQL・永続化・Worker終了後の復旧を検証する。
-5. DuckDB-Wasmを分析用DBとして追加。CSV/Parquetを読み込み、Arrow結果を大きな配列に一括変換しない設計を検証する。
-6. Material Design 3の画面全体を見直し、ラベルをさらに減らし、モバイル実機・PCで操作性とメモリを測定する。
+1. merge後のCI run 50729044869を確認し、失敗があれば `main` に直接修正する。
+2. Workerキャンセル・SQLite header validation・DB切替・import/exportのテストを安定させる。特に不正SQLite importで既存DBが維持されるテストを確認。
+3. Material UIを実機で確認し、さらに不要な文字や表示がないか調整する。Androidアプリのようにシンプルで自然なUIを維持する。
+4. SQLite公式WASM + OPFSの小さな試作を作り、sql.js + IndexedDBと性能・互換性・複数タブ動作を比較する。既存データを壊す移行はしない。
+5. PGliteを独立したPostgreSQLエンジンとして追加。IndexedDB FSから開始し、型・複数SQL・永続化・Worker終了後の復旧を検証する。
+6. DuckDB-Wasmを分析用エンジンとして追加。CSV/ParquetとArrow結果を扱い、大きな結果を一括配列化しない設計を検証する。
+
+## 開発ルール
+
+- 通常の作業は `main` に直接コミットする。
+- ブランチは別プロダクトを `main` から退避するときだけ作る。
+- 通常の機能追加でPull Requestを作らない。既存PRがある場合は確認してマージする。
+- UIはSimple is best。Androidアプリ風のMaterial Design 3を基準に、AI-Slopな装飾・説明・重複表示を避ける。
