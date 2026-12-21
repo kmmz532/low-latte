@@ -17,6 +17,7 @@ const SAMPLE_SQL = [
 ].join('\n');
 
 let worker;
+let workerError = null;
 let workerRequestId = 0;
 const workerRequests = new Map();
 let databases = [];
@@ -31,6 +32,7 @@ let queryHistory = [];
 const HISTORY_LIMIT = 30;
 
 function startWorker() {
+  workerError = null;
   worker = new Worker('./database-worker.js', { type: 'module' });
   worker.addEventListener('message', event => {
     const { id, result, error } = event.data;
@@ -41,12 +43,19 @@ function startWorker() {
     else pending.resolve(result);
   });
   worker.addEventListener('error', event => {
-    for (const pending of workerRequests.values()) pending.reject(new Error(event.message || 'Database Worker failed'));
+    workerError = new Error(event.message || 'Database Worker failed to load');
+    for (const pending of workerRequests.values()) pending.reject(workerError);
+    workerRequests.clear();
+  });
+  worker.addEventListener('messageerror', () => {
+    workerError = new Error('Database Worker message could not be decoded');
+    for (const pending of workerRequests.values()) pending.reject(workerError);
     workerRequests.clear();
   });
 }
 function callWorker(type, payload = {}) {
   return new Promise((resolve, reject) => {
+    if (workerError) { reject(workerError); return; }
     const id = ++workerRequestId;
     workerRequests.set(id, { resolve, reject });
     worker.postMessage({ id, type, payload });
