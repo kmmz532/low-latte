@@ -1,5 +1,9 @@
 const CACHE_NAME = 'database-studio-shell-v2';
 const RUNTIME_CACHE = 'database-studio-runtime-v2';
+const CDN_ASSETS = [
+  'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/+esm',
+  'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/sql-wasm.wasm'
+];
 const SHELL = [
   './',
   './index.html',
@@ -16,6 +20,15 @@ self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     await cache.addAll(SHELL);
+    const runtime = await caches.open(RUNTIME_CACHE);
+    await Promise.all(CDN_ASSETS.map(async url => {
+      try {
+        const response = await fetch(url, { mode: 'cors' });
+        if (response.ok) await runtime.put(url, response);
+      } catch {
+        // The app shell can still install; successful runtime requests are cached later.
+      }
+    }));
   })());
 });
 
