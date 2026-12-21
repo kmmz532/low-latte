@@ -164,17 +164,14 @@ function renderDatabases() {
   for (const item of databases) {
     const li = document.createElement('li');
     const button = document.createElement('button');
-    const glyph = document.createElement('span');
     const name = document.createElement('span');
 
     button.type = 'button';
     button.className = 'database-item';
     button.setAttribute('aria-current', String(item.id === activeId));
-    glyph.className = 'db-symbol';
-    glyph.textContent = '▤';
     name.textContent = item.name;
 
-    button.append(glyph, name);
+    button.append(name);
     button.addEventListener('click', () => activate(item.id));
     li.append(button);
     list.append(li);
@@ -186,15 +183,10 @@ function renderTableEmpty() {
   $('data-meta').textContent = 'テーブルを選択してください';
 
   const target = $('table-data');
-  const empty = document.createElement('div');
-  const glyph = document.createElement('span');
   const message = document.createElement('p');
-
-  empty.className = 'empty-result';
-  glyph.textContent = '▤';
-  message.textContent = '左のテーブル名を選択するとレコードを表示します。';
-  empty.append(glyph, message);
-  target.replaceChildren(empty);
+  message.className = 'empty-result';
+  message.textContent = 'テーブルを選択するとレコードを表示します。';
+  target.replaceChildren(message);
 }
 
 function renderTableEmptyMessage(message) {
@@ -205,7 +197,7 @@ function renderTableEmptyMessage(message) {
   target.replaceChildren(paragraph);
 }
 
-function appendTable(container, columns, values) {
+function appendTable(container, columns, rows) {
   const wrapper = document.createElement('div');
   const table = document.createElement('table');
   const head = document.createElement('thead');
@@ -215,7 +207,7 @@ function appendTable(container, columns, values) {
 
   for (const column of columns) {
     const th = document.createElement('th');
-    th.textContent = column;
+    th.textContent = typeof column === 'string' ? column : column.name;
     headerRow.append(th);
   }
 
@@ -223,7 +215,7 @@ function appendTable(container, columns, values) {
   table.append(head);
 
   const body = document.createElement('tbody');
-  for (const row of values) {
+  for (const row of rows) {
     const tr = document.createElement('tr');
 
     for (const value of row) {
@@ -251,15 +243,15 @@ function appendTable(container, columns, values) {
 
 async function showTable(name) {
   selectedTable = name;
-  const { rows: result, count } = await callWorker('table', { name });
+  const { result, count } = await callWorker('table', { name });
   const container = $('table-data');
 
   $('data-title').textContent = name;
-  $('data-meta').textContent = Number(count).toLocaleString('ja-JP') + ' rows · 最大200件表示';
+  $('data-meta').textContent = Number(count).toLocaleString('ja-JP') + ' 行（最大200件）';
   container.replaceChildren();
 
-  if (result[0]) {
-    appendTable(container, result[0].columns, result[0].values);
+  if (result) {
+    appendTable(container, result.columns, result.rows);
   } else {
     renderTableEmptyMessage('レコードはありません。');
   }
@@ -285,17 +277,14 @@ async function renderSchema() {
 
   for (const name of tables) {
     const button = document.createElement('button');
-    const glyph = document.createElement('span');
     const label = document.createElement('span');
 
     button.type = 'button';
     button.dataset.table = name;
     button.setAttribute('aria-pressed', String(name === selectedTable));
-    glyph.className = 'table-glyph';
-    glyph.textContent = '▦';
     label.textContent = name;
 
-    button.append(glyph, label);
+    button.append(label);
     button.addEventListener('click', () => showTable(name));
     list.append(button);
   }
@@ -330,16 +319,16 @@ function renderResults(results) {
 
   let total = 0;
   results.forEach((result, index) => {
-    total += result.values.length;
+    total += result.rows.length;
 
     const section = document.createElement('section');
     const label = document.createElement('div');
     section.className = 'result-set';
     label.className = 'result-set-label';
-    label.textContent = 'Result ' + (index + 1) + ' · ' + result.values.length + ' rows';
+    label.textContent = '結果 ' + (index + 1) + ' · ' + result.rows.length + ' 行';
 
     section.append(label);
-    appendTable(section, result.columns, result.values);
+    appendTable(section, result.columns, result.rows);
     target.append(section);
   });
 
@@ -519,14 +508,14 @@ function csvCell(value) {
 function exportResults(format) {
   if (!lastResults.length) return;
   const payload = lastResults.map(result => {
-    const rows = result.values.map(row => Object.fromEntries(
-      result.columns.map((column, index) => [column, row[index] instanceof Uint8Array
+    const rows = result.rows.map(row => Object.fromEntries(
+      result.columns.map((column, index) => [typeof column === 'string' ? column : column.name, row[index] instanceof Uint8Array
         ? { type: 'base64', data: btoa(Array.from(row[index], byte => String.fromCharCode(byte)).join('')) }
         : row[index]])
     ));
-    if (format === 'json') return { columns: result.columns, rows };
-    return result.columns.map(csvCell).join(',') + '\r\n' +
-      result.values.map(row => row.map(csvCell).join(',')).join('\r\n');
+    if (format === 'json') return { columns: result.columns.map(column => typeof column === 'string' ? column : column.name), rows };
+    return result.columns.map(column => csvCell(typeof column === 'string' ? column : column.name)).join(',') + '\r\n' +
+      result.rows.map(row => row.map(csvCell).join(',')).join('\r\n');
   });
   const content = format === 'json'
     ? JSON.stringify(payload, null, 2)
