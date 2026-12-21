@@ -13,7 +13,7 @@ self.onmessage = async ({data}) => {
     await ready();
     let result;
     if (type === 'create') { if (db) db.close(); db = new SQL.Database(); result = db.export(); }
-    else if (type === 'open') { if (db) db.close(); db = new SQL.Database(new Uint8Array(payload.bytes)); result = true; }
+    else if (type === 'open') { const next = new SQL.Database(new Uint8Array(payload.bytes)); if (db) db.close(); db = next; result = true; }
     else if (type === 'exec') result = results(db.exec(payload.sql));
     else if (type === 'schema') {
       const rows = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
