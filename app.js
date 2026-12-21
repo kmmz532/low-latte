@@ -157,6 +157,12 @@ function setStatus(message) {
   $('query-status').textContent = message;
 }
 
+function showError(message, status = 'エラー') {
+  $('query-error').textContent = message;
+  $('query-error').hidden = false;
+  setStatus(status);
+}
+
 function renderDatabases() {
   const list = $('database-list');
   list.replaceChildren();
@@ -312,7 +318,7 @@ function renderResults(results) {
     empty.className = 'empty-result';
     empty.textContent = '実行しました。表示する行はありません。';
     target.append(empty);
-    $('result-count').textContent = '0 rows';
+    $('result-count').textContent = '0 行';
     updateResultExports();
     return;
   }
@@ -332,7 +338,7 @@ function renderResults(results) {
     target.append(section);
   });
 
-  $('result-count').textContent = total.toLocaleString('ja-JP') + ' rows';
+  $('result-count').textContent = total.toLocaleString('ja-JP') + ' 行';
   updateResultExports();
 }
 
@@ -584,16 +590,11 @@ async function importTabularFile(file) {
   if (rows.length > 100000) throw new Error('一度に取り込める行数は100,000行までです。');
   if (new Set(columns).size !== columns.length) throw new Error('列名が重複しています。');
 
-  const tableName = prompt('取り込み先のテーブル名を入力してください', file.name.replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N}_]/gu, '_'));
-  if (!tableName?.trim()) return;
-  const definitions = columns.map((column, index) => {
-    const values = rows.map(row => row[index]);
-    return quoteId(column) + ' ' + inferSqlType(values);
-  });
-  await callWorker('importRows', { tableName: tableName.trim(), columns, types: columns.map((_, index) => inferSqlType(rows.map(row => row[index]))), rows });
+  const tableName = file.name.replace(/\.[^.]+$/, '').normalize('NFKC').replace(/[^\p{L}\p{N}_]/gu, '_') || 'imported_data';
+  await callWorker('importRows', { tableName, columns, types: columns.map((_, index) => inferSqlType(rows.map(row => row[index]))), rows });
   await persist();
   renderSchema();
-  $('query-status').textContent = rows.length.toLocaleString('ja-JP') + ' rows imported';
+  setStatus(rows.length.toLocaleString('ja-JP') + ' 行を取り込みました');
 }
 
 function downloadBlob(blob, name) {
@@ -663,6 +664,8 @@ async function deleteDatabase() {
 function bind() {
   $('new-database').addEventListener('click', () => {
     $('new-name').value = 'My database';
+    $('new-error').hidden = true;
+    $('new-error').textContent = '';
     $('new-dialog').showModal();
     $('new-name').focus();
   });
@@ -674,7 +677,8 @@ function bind() {
       await createDatabase($('new-name').value);
       $('new-dialog').close();
     } catch (error) {
-      alert(error.message);
+      $('new-error').textContent = error.message;
+      $('new-error').hidden = false;
     }
   });
   $('new-form').querySelectorAll('[data-close]').forEach(button => {
@@ -713,7 +717,7 @@ function bind() {
     try {
       await importTabularFile(file);
     } catch (error) {
-      alert('CSV / JSONを取り込めませんでした: ' + error.message);
+      showError('CSV / JSONを取り込めませんでした: ' + error.message);
     } finally {
       event.target.value = '';
     }
