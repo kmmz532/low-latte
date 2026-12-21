@@ -14,8 +14,8 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./assets/icon-192.png">
-<link rel="stylesheet" href="./assets/style.css?v=20261221-16">
-<script type="module" src="./app.js?v=20261221-16"></script>
+<link rel="stylesheet" href="./assets/style.css?v=20261221-17">
+<script type="module" src="./app.js?v=20261221-17"></script>
 <title>Database Studio</title>
 </head>
 <body>
@@ -59,13 +59,23 @@
     <div class="startup-preview" aria-hidden="true"><span></span><span></span><span></span></div>
   </div>
   <div id="app" hidden>
-    <aside class="sidebar" aria-label="データベース">
+    <aside id="database-sidebar" class="sidebar" aria-label="データベース">
       <div class="side-heading"><span>データベース</span><span id="database-count" class="database-count" aria-live="polite">0</span></div>
       <ul id="database-list" class="database-list"></ul>
     </aside>
+    <div id="sidebar-splitter" class="pane-splitter sidebar-splitter" role="separator"
+      aria-label="サイドバーの幅" aria-orientation="vertical" aria-valuemin="180" aria-valuemax="420" aria-valuenow="248" tabindex="0"></div>
     <section class="main-area" aria-label="メインパネル">
       <div class="editor-area">
       <div class="db-heading">
+        <div class="pane-controls" aria-label="ペイン表示">
+          <button id="toggle-sidebar" class="icon-button pane-toggle" type="button" aria-label="サイドバーを折りたたむ" aria-controls="database-sidebar" aria-expanded="true" title="サイドバーを折りたたむ">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM9 5.5v13"/></svg>
+          </button>
+          <button id="toggle-actions" class="icon-button pane-toggle" type="button" aria-label="アクション領域を折りたたむ" aria-controls="action-area" aria-expanded="true" title="アクション領域を折りたたむ">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM15 5.5v13"/></svg>
+          </button>
+        </div>
         <h1 id="database-name">My database</h1>
         <div class="db-actions">
           <button id="export-db" class="button text-button" type="button">エクスポート</button>
@@ -106,7 +116,9 @@ SELECT * FROM users;</textarea>
           <div id="query-error" class="query-error" role="alert" hidden></div>
         </section>
       </div>
-      <div class="action-area" aria-label="アクションと結果">
+      <div id="action-splitter" class="pane-splitter action-splitter" role="separator"
+        aria-label="アクション領域の幅" aria-orientation="vertical" aria-valuemin="300" aria-valuemax="620" aria-valuenow="420" tabindex="0"></div>
+      <div id="action-area" class="action-area" aria-label="アクションと結果">
         <section class="surface-panel result-card">
           <div class="section-heading">
             <h2>結果</h2>
