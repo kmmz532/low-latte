@@ -696,7 +696,7 @@ td.null { color: var(--on-surface-variant); font-style: italic; }
     gap: 0;
     transition: grid-template-columns 180ms cubic-bezier(.2, 0, 0, 1);
   }
-  #app.is-sidebar-collapsed { --sidebar-track: 0px; }
+  #app.is-sidebar-collapsed { --sidebar-track: 0px; grid-template-columns: 0 0 minmax(0, 1fr); }
   #app > .sidebar {
     min-width: 0;
     overflow: hidden;
