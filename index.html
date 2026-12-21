@@ -14,8 +14,8 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./assets/icon-192.png">
-<link rel="stylesheet" href="./assets/style.css?v=20261221-19">
-<script type="module" src="./app.js?v=20261221-19"></script>
+<link rel="stylesheet" href="./assets/style.css?v=20261221-20">
+<script type="module" src="./app.js?v=20261221-20"></script>
 <title>Database Studio</title>
 </head>
 <body>
@@ -26,11 +26,11 @@
   </button>
   <a class="brand" href="./">Database Studio</a>
   <div class="top-actions">
-    <button id="import-button" class="button tonal" type="button">DBを開く</button>
+    <button id="import-button" class="button tonal" type="button"><span class="menu-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 7.5h6l2 2h9v9h-17zM3.5 7.5v-2h6l2 2"/></svg></span>DBを開く</button>
     <input id="import-file" type="file" accept=".db,.sqlite,.sqlite3" hidden>
     <input id="import-data-file" type="file" accept=".csv,.json,text/csv,application/json" hidden>
-    <button id="pwa-install" class="button tonal" type="button" hidden>インストール</button>
-    <button id="new-database" class="button filled" type="button">新しいDB</button>
+    <button id="pwa-install" class="button tonal" type="button" hidden><span class="menu-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"/></svg></span>インストール</button>
+    <button id="new-database" class="button filled" type="button"><span class="menu-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>新しいDB</button>
   </div>
 </header>
 <dialog id="mobile-menu" class="mobile-menu" aria-label="データベースメニュー">
@@ -75,8 +75,8 @@
         </div>
         <h1 id="database-name">My database</h1>
         <div class="db-actions">
-          <button id="export-db" class="button text-button" type="button">エクスポート</button>
-          <button id="delete-db" class="button text-button danger" type="button">削除</button>
+          <button id="export-db" class="button text-button" type="button"><span class="menu-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"/></svg></span>エクスポート</button>
+          <button id="delete-db" class="button text-button danger" type="button"><span class="menu-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v6m4-6v6"/></svg></span>削除</button>
         </div>
       </div>
       <div class="workspace-grid">
