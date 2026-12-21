@@ -33,7 +33,7 @@ const HISTORY_LIMIT = 30;
 
 function startWorker() {
   workerError = null;
-  worker = new Worker('./database-worker.js?v=20261221-16', { type: 'module' });
+  worker = new Worker('./database-worker.js?v=20261221-17', { type: 'module' });
   worker.addEventListener('message', event => {
     const { id, result, error } = event.data;
     const pending = workerRequests.get(id);
@@ -727,8 +727,173 @@ function setupResponsiveMenu() {
   });
 }
 
+function setupPaneLayout() {
+  const app = $('app');
+  const mainArea = $('.main-area');
+  const sidebar = $('database-list').closest('.sidebar');
+  const actionArea = $('action-area');
+  const sidebarSplitter = $('sidebar-splitter');
+  const actionSplitter = $('action-splitter');
+  const sidebarToggle = $('toggle-sidebar');
+  const actionToggle = $('toggle-actions');
+  const desktop = window.matchMedia('(min-width: 621px)');
+  const wideDesktop = window.matchMedia('(min-width: 1101px)');
+  const storageKey = 'database-studio:workbench-layout:v1';
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  let stored = {};
+  try {
+    stored = JSON.parse(localStorage.getItem(storageKey) || '{}') || {};
+  } catch {
+    stored = {};
+  }
+  const state = {
+    sidebarWidth: Number.isFinite(stored.sidebarWidth) ? stored.sidebarWidth : 248,
+    actionWidth: Number.isFinite(stored.actionWidth) ? stored.actionWidth : null,
+    sidebarCollapsed: stored.sidebarCollapsed === true,
+    actionCollapsed: stored.actionCollapsed === true
+  };
+
+  const sidebarBounds = () => {
+    const width = app.clientWidth || Math.max(320, window.innerWidth - 40);
+    return { min: 180, max: Math.max(180, Math.min(420, width * .42)) };
+  };
+  const actionBounds = () => {
+    const width = mainArea.clientWidth || Math.max(680, window.innerWidth - 360);
+    return { min: 300, max: Math.max(300, Math.min(620, width - 372)) };
+  };
+  const currentActionWidth = () => {
+    const measured = actionArea.getBoundingClientRect().width;
+    if (measured > 0) return measured;
+    return state.actionWidth ?? (mainArea.clientWidth || Math.max(680, window.innerWidth - 360)) * .42;
+  };
+  const save = () => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(state));
+    } catch {
+      // Layout preferences are optional; the workspace remains usable without storage.
+    }
+  };
+  const updateToggle = (button, expanded, expandedLabel, collapsedLabel) => {
+    button.setAttribute('aria-expanded', String(expanded));
+    button.setAttribute('aria-label', expanded ? expandedLabel : collapsedLabel);
+    button.title = expanded ? expandedLabel : collapsedLabel;
+  };
+  const apply = () => {
+    const expandedSidebar = !state.sidebarCollapsed;
+    const expandedActions = !state.actionCollapsed;
+    updateToggle(sidebarToggle, expandedSidebar, 'サイドバーを折りたたむ', 'サイドバーを表示');
+    updateToggle(actionToggle, expandedActions, 'アクション領域を折りたたむ', 'アクション領域を表示');
+
+    if (!desktop.matches) {
+      app.classList.remove('is-sidebar-collapsed');
+      mainArea.classList.remove('is-actions-collapsed');
+      sidebar.inert = false;
+      actionArea.inert = false;
+      sidebarSplitter.setAttribute('aria-hidden', 'true');
+      actionSplitter.setAttribute('aria-hidden', 'true');
+      sidebarSplitter.tabIndex = -1;
+      actionSplitter.tabIndex = -1;
+      return;
+    }
+
+    const side = clamp(state.sidebarWidth, ...Object.values(sidebarBounds()));
+    app.style.setProperty('--sidebar-track', state.sidebarCollapsed ? '0px' : side + 'px');
+    app.classList.toggle('is-sidebar-collapsed', state.sidebarCollapsed);
+    sidebar.inert = state.sidebarCollapsed;
+    sidebarSplitter.setAttribute('aria-hidden', String(state.sidebarCollapsed));
+    sidebarSplitter.tabIndex = state.sidebarCollapsed ? -1 : 0;
+    sidebarSplitter.setAttribute('aria-valuemin', String(sidebarBounds().min));
+    sidebarSplitter.setAttribute('aria-valuemax', String(Math.round(sidebarBounds().max)));
+    sidebarSplitter.setAttribute('aria-valuenow', String(Math.round(side)));
+    sidebarSplitter.setAttribute('aria-valuetext', Math.round(side) + 'ピクセル');
+
+    const action = clamp(state.actionWidth ?? currentActionWidth(), ...Object.values(actionBounds()));
+    if (state.actionWidth === null) mainArea.style.removeProperty('--action-track');
+    else mainArea.style.setProperty('--action-track', action + 'px');
+    mainArea.classList.toggle('is-actions-collapsed', state.actionCollapsed);
+    actionArea.inert = state.actionCollapsed;
+    actionSplitter.setAttribute('aria-hidden', String(state.actionCollapsed || !wideDesktop.matches));
+    actionSplitter.tabIndex = state.actionCollapsed || !wideDesktop.matches ? -1 : 0;
+    actionSplitter.setAttribute('aria-valuemin', String(actionBounds().min));
+    actionSplitter.setAttribute('aria-valuemax', String(Math.round(actionBounds().max)));
+    actionSplitter.setAttribute('aria-valuenow', String(Math.round(action)));
+    actionSplitter.setAttribute('aria-valuetext', Math.round(action) + 'ピクセル');
+  };
+
+  sidebarToggle.addEventListener('click', () => {
+    state.sidebarCollapsed = !state.sidebarCollapsed;
+    apply();
+    save();
+  });
+  actionToggle.addEventListener('click', () => {
+    state.actionCollapsed = !state.actionCollapsed;
+    apply();
+    save();
+  });
+
+  const attachResize = (element, kind) => {
+    let drag = null;
+    const bounds = kind === 'sidebar' ? sidebarBounds : actionBounds;
+    const readValue = kind === 'sidebar'
+      ? () => clamp(state.sidebarWidth, ...Object.values(sidebarBounds()))
+      : () => clamp(currentActionWidth(), ...Object.values(actionBounds()));
+    const writeValue = value => {
+      const next = clamp(value, ...Object.values(bounds()));
+      if (kind === 'sidebar') state.sidebarWidth = next;
+      else state.actionWidth = next;
+      apply();
+    };
+    const enabled = () => kind === 'sidebar' ? desktop.matches : wideDesktop.matches;
+
+    element.addEventListener('pointerdown', event => {
+      if (!enabled() || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      event.preventDefault();
+      drag = { pointerId: event.pointerId, startX: event.clientX, startValue: readValue() };
+      try { element.setPointerCapture(event.pointerId); } catch { /* Pointer capture is an enhancement. */ }
+      document.body.classList.add('is-pane-resizing');
+    });
+    element.addEventListener('pointermove', event => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      const delta = event.clientX - drag.startX;
+      writeValue(kind === 'sidebar' ? drag.startValue + delta : drag.startValue - delta);
+    });
+    const finish = event => {
+      if (!drag || (event && drag.pointerId !== event.pointerId)) return;
+      drag = null;
+      document.body.classList.remove('is-pane-resizing');
+      save();
+    };
+    element.addEventListener('pointerup', finish);
+    element.addEventListener('pointercancel', finish);
+    element.addEventListener('lostpointercapture', finish);
+
+    element.addEventListener('keydown', event => {
+      const boundsNow = bounds();
+      const current = readValue();
+      let next;
+      const step = event.shiftKey ? 48 : 16;
+      if (event.key === 'Home') next = boundsNow.min;
+      else if (event.key === 'End') next = boundsNow.max;
+      else if (event.key === 'ArrowLeft') next = current + (kind === 'action' ? step : -step);
+      else if (event.key === 'ArrowRight') next = current + (kind === 'action' ? -step : step);
+      else return;
+      event.preventDefault();
+      writeValue(next);
+      save();
+    });
+  };
+
+  attachResize(sidebarSplitter, 'sidebar');
+  attachResize(actionSplitter, 'action');
+  desktop.addEventListener('change', apply);
+  wideDesktop.addEventListener('change', apply);
+  window.addEventListener('resize', apply);
+  apply();
+}
+
 function bind() {
   setupResponsiveMenu();
+  setupPaneLayout();
   $('new-database').addEventListener('click', () => {
     $('new-name').value = 'My database';
     $('new-error').hidden = true;
