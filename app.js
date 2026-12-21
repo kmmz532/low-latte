@@ -739,7 +739,9 @@ function bind() {
     try {
       await importDatabase(file);
     } catch (error) {
-      alert('SQLiteデータベースを開けませんでした: ' + error.message);
+      $('query-error').textContent = 'SQLiteデータベースを開けませんでした: ' + error.message;
+      $('query-error').hidden = false;
+      setStatus('エラー');
     } finally {
       event.target.value = '';
     }
