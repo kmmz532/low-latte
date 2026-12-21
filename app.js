@@ -389,13 +389,24 @@ async function runQuery() {
   const sql = selectedSql || editor.value.trim();
   if (!sql) return;
 
-  querySnapshot = await callWorker('export');
   cancelRequested = false;
   busy = true;
   $('run-query').disabled = true;
-  $('cancel-query').disabled = false;
+  $('cancel-query').disabled = true;
   $('query-error').hidden = true;
   $('query-error').textContent = '';
+  setStatus('準備中…');
+  try {
+    querySnapshot = await callWorker('export');
+  } catch (error) {
+    busy = false;
+    $('run-query').disabled = false;
+    setStatus('準備エラー');
+    $('query-error').textContent = error.message;
+    $('query-error').hidden = false;
+    return;
+  }
+  $('cancel-query').disabled = false;
   setStatus('実行中…');
 
   const startedAt = performance.now();
