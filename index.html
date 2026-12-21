@@ -14,12 +14,13 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./assets/icon-192.png">
-<link rel="stylesheet" href="./assets/style.css?v=20261221-12">
-<script type="module" src="./app.js?v=20261221-12"></script>
+<link rel="stylesheet" href="./assets/style.css?v=20261221-13">
+<script type="module" src="./app.js?v=20261221-13"></script>
 <title>Database Studio</title>
 </head>
 <body>
-<header class="topbar">
+<div class="application-shell">
+<header class="topbar" aria-label="ナビゲーションバー">
   <a class="brand" href="./">Database Studio</a>
   <button id="mobile-menu-button" class="icon-button mobile-menu-button" type="button" aria-label="メニューを開く" aria-haspopup="dialog" aria-controls="mobile-menu">⋮</button>
   <div class="top-actions">
@@ -41,7 +42,8 @@
       <div class="side-heading"><span>データベース</span><span id="database-count" class="database-count" aria-live="polite">0</span></div>
       <ul id="database-list" class="database-list"></ul>
     </aside>
-    <section class="main-area">
+    <section class="main-area" aria-label="メインパネル">
+      <div class="editor-area">
       <div class="db-heading">
         <h1 id="database-name">My database</h1>
         <div class="db-actions">
@@ -50,7 +52,7 @@
         </div>
       </div>
       <div class="workspace-grid">
-        <section class="surface-panel editor-card">
+        <section class="surface-panel editor-card" aria-label="SQLエディター">
           <div class="section-heading">
             <h2>SQL</h2>
             <div class="editor-actions">
@@ -82,6 +84,8 @@ SELECT * FROM users;</textarea>
           <span id="query-status" class="sr-only" role="status" aria-live="polite">待機中</span>
           <div id="query-error" class="query-error" role="alert" hidden></div>
         </section>
+      </div>
+      <div class="action-area" aria-label="アクションと結果">
         <section class="surface-panel result-card">
           <div class="section-heading">
             <h2>結果</h2>
@@ -111,6 +115,7 @@ SELECT * FROM users;</textarea>
     </section>
   </div>
 </main>
+</div>
 <dialog id="new-dialog" class="modal">
   <form method="dialog" id="new-form">
     <div class="modal-heading">
