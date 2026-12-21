@@ -364,7 +364,9 @@ async function createDatabase(name) {
 async function runQuery() {
   if (!db || busy) return;
 
-  const sql = $('sql-editor').value.trim();
+  const editor = $('sql-editor');
+  const selectedSql = editor.value.slice(editor.selectionStart, editor.selectionEnd).trim();
+  const sql = selectedSql || editor.value.trim();
   if (!sql) return;
 
   busy = true;
