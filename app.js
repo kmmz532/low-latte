@@ -405,12 +405,7 @@ async function runQuery() {
     results = await callWorker('exec', { sql });
   } catch (error) {
     if (cancelRequested) {
-      $('query-error').hidden = true;
-      setStatus('キャンセル済み');
-      busy = false;
-      $('run-query').disabled = false;
-      $('cancel-query').disabled = true;
-      querySnapshot = null;
+      // cancelQuery owns restoration and UI cleanup; do not clear its snapshot here.
       return;
     }
     $('query-error').textContent = error.message;
@@ -453,14 +448,28 @@ async function runQuery() {
 
 async function cancelQuery() {
   if (!busy || !querySnapshot) return;
+  const snapshot = querySnapshot;
   cancelRequested = true;
   worker.terminate();
   for (const pending of workerRequests.values()) pending.reject(new Error('Query cancelled'));
   workerRequests.clear();
-  startWorker();
-  await callWorker('open', { bytes: querySnapshot });
-  dbReady = true;
-  setStatus('キャンセル済み');
+
+  try {
+    startWorker();
+    await callWorker('open', { bytes: snapshot });
+    dbReady = true;
+    setStatus('キャンセル済み');
+  } catch (error) {
+    dbReady = false;
+    $('query-error').textContent = 'キャンセル後のDB復元に失敗しました: ' + error.message;
+    $('query-error').hidden = false;
+    setStatus('復元エラー');
+  } finally {
+    busy = false;
+    $('run-query').disabled = false;
+    $('cancel-query').disabled = true;
+    querySnapshot = null;
+  }
 }
 
 function csvCell(value) {
