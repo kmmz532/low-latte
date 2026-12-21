@@ -319,11 +319,9 @@ function renderResults(results) {
   target.replaceChildren();
 
   if (!results.length) {
-    const empty = document.createElement('div');
-    const paragraph = document.createElement('p');
+    const empty = document.createElement('p');
     empty.className = 'empty-result';
-    paragraph.textContent = '実行しました。表示する行はありません。';
-    empty.append(paragraph);
+    empty.textContent = '実行しました。表示する行はありません。';
     target.append(empty);
     $('result-count').textContent = '0 rows';
     updateResultExports();
