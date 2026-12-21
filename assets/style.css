@@ -481,12 +481,6 @@ td.null { color: var(--on-surface-variant); font-style: italic; }
   #app { grid-template-columns: 248px minmax(0, 1fr); gap: 20px; }
   .sidebar { align-self: start; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
 }
-@media (max-width: 900px) and (min-width: 901px) {
-  .main-area { display: flex; flex-direction: column; gap: 12px; }
-  .workspace-grid { display: block; }
-  .action-area { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .result-card { grid-column: 1 / -1; }
-}
 @media (max-width: 900px) {
   .application-shell { display: flex; flex-direction: column; }
   .topbar {
