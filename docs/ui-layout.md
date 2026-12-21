@@ -50,3 +50,10 @@ These are design references, not pixel-copy targets. Material 3 tokens and the p
 - Splitters use the ARIA separator pattern and support pointer dragging plus ArrowLeft / ArrowRight / Home / End keyboard commands.
 - Workbench layout preferences are stored separately under `database-studio:workbench-layout:v1`.
 - At compact widths, desktop splitters and pane controls are hidden. The existing mobile drawer and vertical editor/action flow remain in place.
+
+
+## Mobile navigation refinements
+
+- The mobile top app bar places a hamburger navigation button at the left, immediately beside the app title; it opens the left-edge modal drawer.
+- The drawer omits a duplicate app-brand header. Database entries and file/database actions use compact list rows, not large pill buttons.
+- Mobile typography and control heights are deliberately denser than desktop while retaining comfortable touch targets.
