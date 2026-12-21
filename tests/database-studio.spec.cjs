@@ -339,3 +339,25 @@ test('Beer CSS評価ページは本体から隔離されている',async({page})
  await expect(page.locator('.beer button.filled')).toHaveText('実行');
  await expect(page.locator('#sample-dialog')).toHaveCount(1);
 });
+
+test('Beer CSSの配信を確認し、スコープ内のボタンにライブラリのスタイルが適用される',async({page})=>{
+ const cssResponse=page.waitForResponse(response=>response.url().includes('beer.scoped.min.css'));
+ await page.goto(base+'experiments/ui-library-evaluation.html');
+ const response=await cssResponse;
+ expect(response.status()).toBe(200);
+ await expect.poll(()=>page.locator('.beer button.filled').evaluate(el=>getComputedStyle(el).paddingInlineStart)).not.toBe('0px');
+ const styled=await page.locator('.beer button.filled').evaluate(el=>{
+  const style=getComputedStyle(el);
+  return {padding:style.padding,borderRadius:style.borderRadius};
+ });
+ expect(styled.padding).not.toBe('0px');
+ expect(styled.borderRadius).not.toBe('0px');
+});
+test('Beer CSS試作のネイティブダイアログを開き、Escapeで閉じられる',async({page})=>{
+ await page.goto(base+'experiments/ui-library-evaluation.html');
+ const dialog=page.locator('#sample-dialog');
+ await page.getByRole('button',{name:'ダイアログを開く'}).click();
+ await expect(dialog).toHaveJSProperty('open',true);
+ await page.keyboard.press('Escape');
+ await expect(dialog).not.toHaveJSProperty('open',true);
+});
