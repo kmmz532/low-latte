@@ -19,7 +19,7 @@ jobs:
         run: |
           mkdir -p _site/assets
           cp index.html app.js _site/
-          cp assets/style.css _site/assets/
+          cp assets/style.css assets/favicon.svg _site/assets/
       - run: npm install --no-save --package-lock=false @playwright/test@1.58.2
       - run: npx playwright install --with-deps chromium
       - name: Browser tests
