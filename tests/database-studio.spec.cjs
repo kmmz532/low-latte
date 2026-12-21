@@ -101,5 +101,9 @@ test('Service Workerでアプリシェルをキャッシュしオフライン起
  await page.reload();
  await expect(page.locator('#app')).toBeVisible({timeout:30000});
  await expect(page.locator('#database-name')).toHaveText('My database');
+ await page.locator('#sql-editor').fill('SELECT 7 AS offline_value;');
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-results')).toContainText('offline_value');
+ await expect(page.locator('#query-results')).toContainText('7');
  await context.setOffline(false);
 });
