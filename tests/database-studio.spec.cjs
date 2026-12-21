@@ -53,3 +53,17 @@ test('SQL Workerで実行し、キャンセル時は実行前の状態へ戻す'
  await expect(page.locator('#query-status')).toContainText('完了');
  await expect(page.locator('#query-results')).not.toContainText('cancelled_change');
 });
+
+
+test('不正なSQLiteファイルを開いても現在のDBを維持する',async({page})=>{
+ await open(page);
+ await page.locator('#sql-editor').fill("CREATE TABLE keep_me (value TEXT); INSERT INTO keep_me VALUES ('still here');");
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-status')).toContainText('完了');
+ page.once('dialog',dialog=>dialog.accept());
+ await page.locator('#import-button').click();
+ await page.locator('#import-file').setInputFiles({name:'broken.sqlite',mimeType:'application/vnd.sqlite3',buffer:Buffer.from('not a sqlite database')});
+ await page.locator('#sql-editor').fill('SELECT value FROM keep_me;');
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-results')).toContainText('still here');
+});
