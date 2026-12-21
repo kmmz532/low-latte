@@ -331,3 +331,11 @@ test('アプリ本体は初期化後に短いトランジションで表示さ�
  const animation=await page.locator('#app').evaluate(el=>getComputedStyle(el).animationName);
  expect(animation).toContain('workspace-enter');
 });
+
+
+test('Beer CSS評価ページは本体から隔離されている',async({page})=>{
+ await page.goto(base+'experiments/ui-library-evaluation.html');
+ await expect(page.locator('h1')).toHaveText('UIライブラリ試作');
+ await expect(page.locator('.beer button.filled')).toHaveText('実行');
+ await expect(page.locator('#sample-dialog')).toHaveCount(1);
+});
