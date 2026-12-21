@@ -17,6 +17,11 @@ test('新規DBの空スナップショットを開き、書き込み後に保存
  let records=await readSnapshot();
  expect(records).toHaveLength(1);
  expect(records[0].bytes).toBe(0);
+ await page.evaluate(async()=>new Promise((resolve,reject)=>{
+  const request=indexedDB.open('database-studio');
+  request.onsuccess=()=>{const db=request.result;const tx=db.transaction('databases','readwrite');const store=tx.objectStore('databases');const get=store.getAll();get.onsuccess=()=>{const record=get.result[0];record.invalidReason='SQLite形式のファイルではありません。';store.put(record);};tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);};
+  request.onerror=()=>reject(request.error);
+ }));
  await page.reload();
  await expect(page.locator('#app')).toBeVisible();
  await expect(page.locator('#query-error')).toBeHidden();
