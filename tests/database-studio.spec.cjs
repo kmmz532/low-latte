@@ -39,3 +39,17 @@ test('SQL結果をCSVとJSONでエクスポート',async({page})=>{
 test('SQLエディターで選択した範囲だけを実行',async({page})=>{
  await open(page);const editor=page.locator('#sql-editor');const sql='CREATE TABLE selected_only (id INTEGER);\nCREATE TABLE not_selected (id INTEGER);';await editor.fill(sql);await editor.evaluate(el=>el.setSelectionRange(0,el.value.indexOf('\n')));await page.locator('#run-query').click();await expect(page.locator('#table-list')).toContainText('selected_only');await expect(page.locator('#table-list')).not.toContainText('not_selected');
 });
+
+test('SQL Workerで実行し、キャンセル時は実行前の状態へ戻す',async({page})=>{
+ await open(page);
+ const editor=page.locator('#sql-editor');
+ await editor.fill('CREATE TABLE cancelled_change (id INTEGER); WITH RECURSIVE n(x) AS (VALUES(0) UNION ALL SELECT x+1 FROM n WHERE x<100000000) SELECT sum(x) FROM n;');
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-status')).toHaveText('実行中…');
+ await page.locator('#cancel-query').click();
+ await expect(page.locator('#query-status')).toHaveText('キャンセル済み');
+ await editor.fill("SELECT name FROM sqlite_master WHERE type='table' AND name='cancelled_change';");
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-status')).toContainText('完了');
+ await expect(page.locator('#query-results')).not.toContainText('cancelled_change');
+});
