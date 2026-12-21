@@ -793,27 +793,28 @@ function setupPwa() {
 async function start() {
   bind();
   setupPwa();
-
   startWorker();
 
   const storedDatabases = await getAll();
-  databases = [];
+  databases = storedDatabases;
+  activeId = null;
+  dbReady = false;
   const rejectedDatabases = [];
 
   for (const record of storedDatabases) {
-    // Keep previously rejected bytes in IndexedDB for possible manual recovery,
-    // but do not let one damaged snapshot prevent the rest of the app from starting.
     if (record.invalidReason) {
       rejectedDatabases.push(record);
+      databases = databases.filter(item => item.id !== record.id);
       continue;
     }
     try {
       await activate(record.id);
-      databases.push(record);
+      break;
     } catch (error) {
       record.invalidReason = error.message || 'SQLiteデータを開けませんでした';
       await putRecord(record);
       rejectedDatabases.push(record);
+      databases = databases.filter(item => item.id !== record.id);
       console.warn('保存済みデータベースを開けませんでした:', record.name, error);
     }
   }
