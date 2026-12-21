@@ -19,10 +19,10 @@
 - [sql.js公式](https://sql.js.org/): SQLiteをWASMで実行。基本形はメモリ内DBで、ファイルのimport/exportを行う。
 - [PGlite公式概要](https://pglite.dev/docs/about): PostgreSQLをWASMとしてブラウザ内で実行。gzipで3MB未満と案内。
 - [PGlite Worker](https://pglite.dev/docs/multi-tab-worker): Worker内でPGliteを実行し、Worker APIをクライアントへ公開できる。
-- [PGliteファイルシステム](https://pglite.dev/docs/filesystems): IndexedDB FSはブラウザで推奨。OPFS AHPはWorker限定でSafari非対応。
-- [PGliteファイルシステム](https://pglite.dev/docs/filesystems): ブラウザではIndexedDB VFSを推奨。OPFS VFSはSafari非対応の制約が記載されている。
+- [PGliteファイルシステム](https://pglite.dev/docs/filesystems): IndexedDB FSはDBファイル群をメモリへ読み込み、クエリ後に変更ファイルをflushする。OPFS AHPはWorker限定でSafari非対応。
 - [DuckDB-Wasm公式概要](https://duckdb.org/docs/stable/clients/wasm/overview): Arrowを介した結果交換、CSV/Parquetの読込、WorkerとWASMメモリ制約。
-- [DuckDB-Wasm公式初期化](https://duckdb.org/docs/stable/clients/wasm/instantiation): Worker/WASM資産の配信方法とブラウザ能力に応じたBundle選択。
+- [DuckDB-Wasm公式初期化](https://duckdb.org/docs/current/clients/wasm/instantiation): Worker/WASM資産の配信方法、OPFS永続化、CHECKPOINTによるflush、ファイルハンドルの排他制約。
+- [DuckDB公式OPFS解説](https://duckdb.org/2026/09/18/opfs-wasm): OPFS上のDBファイル・Parquetファイルをブラウザ内で保持する設計例。
 - [SQLite公式OPFS永続化](https://sqlite.org/wasm/doc/trunk/persistence.md): Worker限定のOPFS VFSと、性能・並行性・ヘッダー要件のトレードオフ。
 - [DuckDB-Wasm論文](https://duckdb.org/pdf/VLDB2022-kohn-duckdb-wasm.pdf): Web向け分析DBとしてWorkerでの非同期クエリ等を説明。
 - [Google web.dev: WordPress PlaygroundとWASM](https://web.dev/articles/wordpress-playground): ブラウザで動作するMySQL WASMがないため、WordPress PlaygroundがSQLiteを利用し、MySQLクエリを変換する経緯を説明。
@@ -32,9 +32,18 @@
 
 1. 最初からエンジン選択UIだけ作り、実装されていないDBを選択できるようにはしない。
 2. SQLite処理はWeb Workerへ分離。同期SQLの停止はWorkerをterminateし、実行前スナップショットを復元する。
-3. OPFSの採用はブラウザ対応と複数タブ制御、COOP/COEPの公開環境要件を実測して判断する。
+3. SQLite公式WASMとDuckDB-WasmはいずれもWorker + OPFSの選択肢がある。ただしSQLiteはVFSごとに性能・並行性の差があり、DuckDBはCHECKPOINTが永続化の区切りとなる。ブラウザ対応と複数タブ制御を実測して判断する。
 4. MVPはSQLite。既存のSQLiteファイルを開けること、エクスポートできることを優先。
 5. 次にPGliteを追加する価値が高い。IndexedDB永続化がライブラリ側にあり、PostgreSQL方言や拡張も検証できる。
 6. DuckDB-Wasmは分析ワークスペースとして追加する場合に検討。
 7. MySQL互換を必要とする場合、TiDB-Wasmの現状・サイズ・モバイル性能・保守状態を再調査する。MySQL Serverそのものの実行と、MySQL方言互換エンジンを区別する。
 8. いずれも初期化時間、WASM転送量、メモリ、DBサイズ別の保存・再読込時間、モバイル動作を測定してから採否を決める。
+
+## 2026-12-21 追加調査
+
+- PGliteのIndexedDB FSは「差分ページだけを保存する」仕組みではない。PostgreSQLのファイル単位で扱い、起動時にファイル群をメモリへ読み込み、クエリ後に変更されたファイルをflushする。小さなクエリでもflush時間が発生し得る。
+- PGlite OPFS AHPはWorker内でのみ利用できる。Safariは同期アクセスハンドル数の上限により非対応と明記されているため、初期設定にしない。
+- DuckDB-WasmはOPFSのDBファイルを開き、クエリ後にCHECKPOINTを実行して永続化できる。OPFSファイルをSQLから扱う場合、登録/解放とファイルハンドルの排他に注意する。
+- DuckDB-WasmはArrowを結果プロトコルにする。現行UIの単純な行配列へ変換する場合、大きな結果の全件materializeでメモリを使い切らないよう、limit・streaming・ページングを検討する。
+- SQLite公式WASMのOPFSはWorker限定。複数タブの同時利用が必要か、単一タブの性能を優先するかでVFS選択が変わる。
+- 現時点でOPFSの本採用は保留。GitHub Pages等の実際の配信ヘッダー、Safari/Firefox/Chromium、複数タブ、ブラウザ再起動後の復元を実機検証してから判断する。
