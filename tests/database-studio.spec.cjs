@@ -35,3 +35,7 @@ test('JSONを新しいテーブルに取り込む',async({page})=>{
 test('SQL結果をCSVとJSONでエクスポート',async({page})=>{
  await open(page);await page.locator('#sql-editor').fill("SELECT 'A, B' AS name, 7 AS score;");await page.locator('#run-query').click();const csvDownload=page.waitForEvent('download');await page.locator('#export-csv').click();expect((await csvDownload).suggestedFilename()).toBe('query-results.csv');const jsonDownload=page.waitForEvent('download');await page.locator('#export-json').click();expect((await jsonDownload).suggestedFilename()).toBe('query-results.json');
 });
+
+test('SQLエディターで選択した範囲だけを実行',async({page})=>{
+ await open(page);const editor=page.locator('#sql-editor');const sql='CREATE TABLE selected_only (id INTEGER);\\nCREATE TABLE not_selected (id INTEGER);';await editor.fill(sql);await editor.evaluate(el=>el.setSelectionRange(0,el.value.indexOf('\\n')));await page.locator('#run-query').click();await expect(page.locator('#table-list')).toContainText('selected_only');await expect(page.locator('#table-list')).not.toContainText('not_selected');
+});
