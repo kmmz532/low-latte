@@ -179,6 +179,7 @@ function showError(message, status = 'エラー') {
 
 function renderDatabases() {
   const list = $('database-list');
+  $('database-count').textContent = String(databases.length);
   list.replaceChildren();
 
   for (const item of databases) {
