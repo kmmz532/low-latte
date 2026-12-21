@@ -1,10 +1,10 @@
 # Database engine boundary
 
-Status: proposed implementation contract; SQLite Worker is the first implementation.
+Status: implementation contract; the SQLite Worker now uses the first adapter implementation. PostgreSQL and DuckDB adapters remain future work.
 
 ## Design rule
 
-The UI talks to a database session through Worker RPC. It must not import an engine package, hold an engine connection, or depend on an engine's native result object. Engine selection belongs to database creation/opening, not to individual SQL statements.
+The UI talks to a database session through Worker RPC. It must not import an engine package, hold an engine connection, or depend on an engine's native result object. The current Worker wraps sql.js in a SQLite adapter exposing execute/listTables/readTable/export/importRows and capability metadata. Engine selection belongs to database creation/opening, not to individual SQL statements.
 
 Separate three concerns:
 
