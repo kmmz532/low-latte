@@ -1,20 +1,62 @@
 <!doctype html>
-<html lang="ja"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="ブラウザ内でSQLを実行するローカルファーストのDatabase Studio。">
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="ブラウザ内でSQLを実行するDatabase Studio。">
+<meta name="theme-color" content="#f7f2fa">
 <meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Database Studio">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'none'; form-action 'none'">
-<link rel="canonical" href="https://kmmz.jp/low-latte/"><link rel="icon" href="./assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./assets/style.css">
-<script type="module" src="./app.js"></script><title>Database Studio — ブラウザで使えるローカルDB</title></head>
+<link rel="canonical" href="https://kmmz.jp/low-latte/">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./assets/icon-192.png">
+<link rel="stylesheet" href="./assets/style.css?v=20261221-2">
+<script type="module" src="./app.js?v=20261221-2"></script>
+<title>Database Studio</title>
+</head>
 <body>
-<header class="topbar"><a class="brand" href="./"><span>Database Studio</span></a><div class="top-actions"><button id="import-button" class="button secondary" type="button">DBを開く</button><input id="import-file" type="file" accept=".db,.sqlite,.sqlite3" hidden><input id="import-data-file" type="file" accept=".csv,.json,text/csv,application/json" hidden><button id="new-database" class="button primary" type="button">＋ 新しいDB</button></div></header>
-<main><div id="startup" class="startup" role="status">SQLiteを準備しています…</div><div id="app" hidden>
-<aside class="sidebar"><div class="side-heading"><span>データベース</span><button id="sidebar-new" class="icon-button" type="button" aria-label="データベースを作成">＋</button></div><ul id="database-list" class="database-list"></ul>
-</aside>
-<section class="main-area"><div class="db-heading"><div><h1 id="database-name">My database</h1><p id="db-meta">ブラウザ内に保存されます</p></div><div class="db-actions"><button id="export-db" class="button secondary" type="button">↓ エクスポート</button><button id="delete-db" class="button subtle-danger" type="button">削除</button></div></div>
-<div class="workspace-grid">
-<section class="card editor-card"><div class="card-heading"><div><h2>SQL</h2></div><div class="editor-actions"><button id="sample-query" class="button small secondary" type="button" title="SQLの例をエディターに挿入">サンプル</button><button id="import-data-button" class="button small secondary" type="button" title="CSVまたはJSONから新しいテーブルを作成">データ取込</button><button id="cancel-query" class="button small secondary" type="button" disabled title="実行中のSQLを停止し、実行前の状態に戻します">停止</button><button id="run-query" class="button small run-button" type="button">実行 <kbd>Ctrl ↵</kbd></button></div></div>
-<label class="sr-only" for="sql-editor">SQLクエリ</label><textarea id="sql-editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="SQLエディター">-- テーブルを作成してみましょう
+<header class="topbar">
+  <a class="brand" href="./">Database Studio</a>
+  <div class="top-actions">
+    <button id="import-button" class="button tonal" type="button">DBを開く</button>
+    <input id="import-file" type="file" accept=".db,.sqlite,.sqlite3" hidden>
+    <input id="import-data-file" type="file" accept=".csv,.json,text/csv,application/json" hidden>
+    <button id="pwa-install" class="button tonal" type="button" hidden>インストール</button>
+    <button id="new-database" class="button filled" type="button">新しいDB</button>
+  </div>
+</header>
+<main>
+  <div id="startup" class="startup" role="status">SQLiteを準備しています…</div>
+  <div id="app" hidden>
+    <aside class="sidebar" aria-label="データベース">
+      <div class="side-heading">データベース</div>
+      <ul id="database-list" class="database-list"></ul>
+    </aside>
+    <section class="main-area">
+      <div class="db-heading">
+        <h1 id="database-name">My database</h1>
+        <div class="db-actions">
+          <button id="export-db" class="button text-button" type="button">エクスポート</button>
+          <button id="delete-db" class="button text-button danger" type="button">削除</button>
+        </div>
+      </div>
+      <div class="workspace-grid">
+        <section class="surface-panel editor-card">
+          <div class="section-heading">
+            <h2>SQL</h2>
+            <div class="editor-actions">
+              <button id="sample-query" class="button tonal" type="button" title="SQLの例を挿入">サンプル</button>
+              <button id="import-data-button" class="button tonal" type="button" title="CSVまたはJSONからテーブルを作成">データ取込</button>
+              <button id="cancel-query" class="button tonal" type="button" disabled title="実行中のSQLを停止して実行前の状態に戻します">停止</button>
+              <button id="run-query" class="button filled run-button" type="button">実行 <kbd>Ctrl ↵</kbd></button>
+            </div>
+          </div>
+          <label class="sr-only" for="sql-editor">SQLクエリ</label>
+          <textarea id="sql-editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="SQLエディター">-- テーブルを作成してみましょう
 CREATE TABLE users (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL,
@@ -27,10 +69,61 @@ INSERT OR IGNORE INTO users (name, email) VALUES
   ('Bob', 'bob@example.com');
 
 SELECT * FROM users;</textarea>
-<div class="query-tools"><label for="query-history">実行履歴</label><select id="query-history" aria-label="SQL実行履歴"><option value="">履歴はありません</option></select><button id="restore-history" class="button small secondary" type="button" disabled>SQLを復元</button></div><div class="editor-footer"><span id="query-status" role="status">待機中</span></div><div id="query-error" class="query-error" role="alert" hidden></div></section>
-<section class="card result-card"><div class="card-heading result-heading"><div><h2>結果</h2></div><div class="result-actions"><span id="result-count" class="result-count">結果はここに表示されます</span><button id="export-csv" class="button small secondary" type="button" disabled>CSV</button><button id="export-json" class="button small secondary" type="button" disabled>JSON</button></div></div><div id="query-results" class="query-results"><p class="empty-result">SQLを実行すると結果が表示されます。</p></div></section>
-<section class="card schema-card"><div class="card-heading"><div><h2>テーブル</h2></div><button id="refresh-schema" class="button small secondary" type="button">更新</button></div><div id="table-list" class="table-list"><p class="muted">テーブルはまだありません。</p></div></section>
-<section class="card data-card"><div class="card-heading"><div><h2 id="data-title">データ</h2></div><span id="data-meta" class="result-count">テーブルを選択してください</span></div><div id="table-data" class="table-data"><p class="empty-result">テーブルを選択するとレコードを表示します。</p></div></section>
-</div><footer class="statusbar"><span id="save-status">変更は自動保存されます</span></footer></section></div></main>
-<dialog id="new-dialog" class="modal"><form method="dialog" id="new-form"><div class="modal-heading"><div><h2>データベースを作成</h2></div><button class="icon-button" type="button" data-close aria-label="閉じる">×</button></div><label for="new-name">データベース名</label><input id="new-name" maxlength="64" required value="My database" autocomplete="off"><p id="new-error" class="form-error" role="alert" hidden></p><div class="modal-actions"><button class="button secondary" type="button" data-close>キャンセル</button><button id="create-database" class="button primary" value="default">作成</button></div></form></dialog>
-</body></html>
+          <div class="query-tools">
+            <label class="sr-only" for="query-history">実行履歴</label>
+            <select id="query-history" aria-label="実行履歴"><option value="">履歴はありません</option></select>
+            <button id="restore-history" class="button tonal" type="button" disabled>復元</button>
+          </div>
+          <span id="query-status" class="sr-only" role="status" aria-live="polite">待機中</span>
+          <div id="query-error" class="query-error" role="alert" hidden></div>
+        </section>
+        <section class="surface-panel result-card">
+          <div class="section-heading">
+            <h2>結果</h2>
+            <div class="result-actions">
+              <span id="result-count" class="result-count"></span>
+              <button id="export-csv" class="button tonal" type="button" disabled>CSV</button>
+              <button id="export-json" class="button tonal" type="button" disabled>JSON</button>
+            </div>
+          </div>
+          <div id="query-results" class="query-results"></div>
+        </section>
+        <section class="surface-panel schema-card">
+          <div class="section-heading">
+            <h2>テーブル</h2>
+            <button id="refresh-schema" class="button text-button" type="button">更新</button>
+          </div>
+          <div id="table-list" class="table-list"></div>
+        </section>
+        <section class="surface-panel data-card">
+          <div class="section-heading">
+            <h2 id="data-title">データ</h2>
+            <span id="data-meta" class="result-count"></span>
+          </div>
+          <div id="table-data" class="table-data"></div>
+        </section>
+      </div>
+    </section>
+  </div>
+</main>
+<dialog id="new-dialog" class="modal">
+  <form method="dialog" id="new-form">
+    <div class="modal-heading">
+      <h2>データベースを作成</h2>
+      <button class="icon-button" type="button" data-close aria-label="閉じる">×</button>
+    </div>
+    <label for="new-name">データベース名</label>
+    <input id="new-name" maxlength="64" required value="My database" autocomplete="off">
+    <p id="new-error" class="form-error" role="alert" hidden></p>
+    <div class="modal-actions">
+      <button class="button text-button" type="button" data-close>キャンセル</button>
+      <button id="create-database" class="button filled" value="default">作成</button>
+    </div>
+  </form>
+</dialog>
+<div id="update-notice" class="snackbar" role="status" hidden>
+  <span>更新があります</span>
+  <button id="apply-update" class="button text-button" type="button">再読み込み</button>
+</div>
+</body>
+</html>

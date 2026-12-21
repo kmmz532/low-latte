@@ -1,40 +1,37 @@
 {
   "id": "./",
-  "name": "RasterRelay — 画像加工・変換",
-  "short_name": "RasterRelay",
-  "description": "ブラウザ内で画像を一括加工・変換する無料ツール",
+  "name": "Database Studio",
+  "short_name": "Database Studio",
+  "description": "ブラウザ内でSQLを実行するDatabase Studio",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f5f6f8",
-  "theme_color": "#173354",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "theme_color": "#f7f2fa",
+  "background_color": "#f7f2fa",
   "icons": [
     {
-      "src": "assets/icon-192.png",
+      "src": "./assets/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "assets/icon-512.png",
+      "src": "./assets/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
-    }
-  ],
-  "shortcuts": [
-    {
-      "name": "変換ツール",
-      "url": "convert/"
+      "purpose": "any"
     },
     {
-      "name": "GIF作成",
-      "url": "gif-maker/"
-    },
-    {
-      "name": "GIF分解",
-      "url": "gif-splitter/"
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

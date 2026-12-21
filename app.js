@@ -105,8 +105,6 @@ async function persist() {
   record.updatedAt = Date.now();
   await putRecord(record);
 
-  $('save-status').textContent = '保存済み · ' + new Date(record.updatedAt).toLocaleTimeString('ja-JP');
-  $('db-meta').textContent = '最終保存 ' + new Date(record.updatedAt).toLocaleString('ja-JP');
 }
 
 function historyKey() {
@@ -186,13 +184,10 @@ function renderDatabases() {
 
 function renderTableEmpty() {
   $('data-title').textContent = 'データ';
-  $('data-meta').textContent = 'テーブルを選択してください';
+  $('data-meta').textContent = '';
 
   const target = $('table-data');
-  const message = document.createElement('p');
-  message.className = 'empty-result';
-  message.textContent = 'テーブルを選択するとレコードを表示します。';
-  target.replaceChildren(message);
+  target.replaceChildren();
 }
 
 function renderTableEmptyMessage(message) {
@@ -316,8 +311,6 @@ function renderResults(results) {
   if (!results.length) {
     const empty = document.createElement('p');
     empty.className = 'empty-result';
-    empty.textContent = '実行しました。表示する行はありません。';
-    target.append(empty);
     $('result-count').textContent = '0 行';
     updateResultExports();
     return;
@@ -331,9 +324,9 @@ function renderResults(results) {
     const label = document.createElement('div');
     section.className = 'result-set';
     label.className = 'result-set-label';
-    label.textContent = '結果 ' + (index + 1) + ' · ' + result.rows.length + ' 行';
+    label.textContent = '結果 ' + (index + 1);
 
-    section.append(label);
+    if (results.length > 1) section.append(label);
     appendTable(section, result.columns, result.rows);
     target.append(section);
   });
@@ -365,14 +358,12 @@ async function activate(id) {
   lastResults = [];
   updateResultExports();
   loadHistory();
-  $('db-meta').textContent = 'ブラウザ内に保存 · SQLite';
-  $('query-results').replaceChildren();
-  $('result-count').textContent = '結果はここに表示されます';
+    $('query-results').replaceChildren();
+  $('result-count').textContent = '';
 
   renderDatabases();
   renderSchema();
   renderTableEmpty();
-  setStatus('待機中');
 }
 
 async function createDatabase(name) {
@@ -669,7 +660,6 @@ function bind() {
     $('new-dialog').showModal();
     $('new-name').focus();
   });
-  $('sidebar-new').addEventListener('click', () => $('new-database').click());
 
   $('new-form').addEventListener('submit', async event => {
     event.preventDefault();
@@ -741,8 +731,68 @@ function bind() {
   });
 }
 
+let installPrompt = null;
+let waitingWorker = null;
+
+function setupPwa() {
+  if (!('serviceWorker' in navigator)) return;
+
+  const installButton = $('pwa-install');
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    installPrompt = event;
+    installButton.hidden = false;
+  });
+  window.addEventListener('appinstalled', () => {
+    installPrompt = null;
+    installButton.hidden = true;
+  });
+  installButton.addEventListener('click', async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    installButton.hidden = true;
+  });
+
+  const updateNotice = $('update-notice');
+  const applyUpdate = $('apply-update');
+  const showUpdate = worker => {
+    waitingWorker = worker;
+    updateNotice.hidden = false;
+  };
+  applyUpdate.addEventListener('click', () => {
+    if (waitingWorker) waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+  });
+
+  let hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) location.reload();
+    hadController = true;
+  });
+
+  navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+    .then(registration => {
+      if (registration.waiting && navigator.serviceWorker.controller) {
+        showUpdate(registration.waiting);
+      }
+      registration.addEventListener('updatefound', () => {
+        const installing = registration.installing;
+        if (!installing) return;
+        installing.addEventListener('statechange', () => {
+          if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+            showUpdate(installing);
+          }
+        });
+      });
+      registration.update().catch(() => {});
+    })
+    .catch(error => console.warn('Service Worker registration failed:', error));
+}
+
 async function start() {
   bind();
+  setupPwa();
 
   startWorker();
 

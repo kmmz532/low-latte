@@ -5,7 +5,7 @@ test('SQLiteを起動して複数SQLと結果表示',async({page})=>{
  await open(page);await page.locator('#run-query').click();await expect(page.locator('#query-status')).toContainText('完了');await expect(page.locator('#table-list')).toContainText('users');await expect(page.locator('#query-results')).toContainText('Alice');await expect(page.locator('#query-results')).toContainText('Bob');
 });
 test('SQL実行後のDBをIndexedDBへ保存し再読み込みで復元',async({page})=>{
- await open(page);await page.locator('#sql-editor').fill("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT); INSERT INTO notes(body) VALUES ('persisted');");await page.locator('#run-query').click();await expect(page.locator('#save-status')).toContainText('保存済み');await page.reload();await expect(page.locator('#app')).toBeVisible();await page.locator('#sql-editor').fill('SELECT body FROM notes;');await page.locator('#run-query').click();await expect(page.locator('#query-results')).toContainText('persisted');
+ await open(page);await page.locator('#sql-editor').fill("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT); INSERT INTO notes(body) VALUES ('persisted');");await page.locator('#run-query').click();await expect(page.locator('#query-status')).toContainText('完了');await page.reload();await expect(page.locator('#app')).toBeVisible();await page.locator('#sql-editor').fill('SELECT body FROM notes;');await page.locator('#run-query').click();await expect(page.locator('#query-results')).toContainText('persisted');
 });
 test('SQLエラーを表示し入力を保持',async({page})=>{
  await open(page);const sql='SELECT * FROM missing_table;';await page.locator('#sql-editor').fill(sql);await page.locator('#run-query').click();await expect(page.locator('#query-error')).toBeVisible();await expect(page.locator('#sql-editor')).toHaveValue(sql);
@@ -74,4 +74,32 @@ test('不正なSQLiteファイルを開いても現在のDBを維持する',asyn
  await page.locator('#sql-editor').fill('SELECT value FROM keep_me;');
  await page.locator('#run-query').click();
  await expect(page.locator('#query-results')).toContainText('still here');
+});
+
+test('PWA manifestとアプリアイコンを配信する',async({page})=>{
+ const response=await page.goto(base);
+ expect(response.ok()).toBeTruthy();
+ const manifest=await page.evaluate(async()=>{
+  const link=document.querySelector('link[rel="manifest"]');
+  const response=await fetch(link.href);
+  return response.json();
+ });
+ expect(manifest.name).toBe('Database Studio');
+ expect(manifest.display).toBe('standalone');
+ expect(manifest.icons.some(icon=>icon.sizes==='192x192')).toBeTruthy();
+ expect(manifest.icons.some(icon=>icon.sizes==='512x512')).toBeTruthy();
+});
+test('Service Workerでアプリシェルをキャッシュしオフライン起動できる',async({page,context})=>{
+ await open(page);
+ await page.evaluate(async()=>{
+  await navigator.serviceWorker.ready;
+  if(!navigator.serviceWorker.controller){
+   await new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
+  }
+ });
+ await context.setOffline(true);
+ await page.reload();
+ await expect(page.locator('#app')).toBeVisible({timeout:30000});
+ await expect(page.locator('#database-name')).toHaveText('My database');
+ await context.setOffline(false);
 });
