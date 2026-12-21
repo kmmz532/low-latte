@@ -24,6 +24,8 @@ let activeId = null;
 let dbReady = false;
 let selectedTable = null;
 let busy = false;
+let cancelRequested = false;
+let querySnapshot = null;
 let lastResults = [];
 let queryHistory = [];
 const HISTORY_LIMIT = 30;
@@ -388,8 +390,11 @@ async function runQuery() {
   const sql = selectedSql || editor.value.trim();
   if (!sql) return;
 
+  querySnapshot = await callWorker('export');
+  cancelRequested = false;
   busy = true;
   $('run-query').disabled = true;
+  $('cancel-query').disabled = false;
   $('query-error').hidden = true;
   $('query-error').textContent = '';
   setStatus('実行中…');
@@ -400,6 +405,15 @@ async function runQuery() {
   try {
     results = await callWorker('exec', { sql });
   } catch (error) {
+    if (cancelRequested) {
+      $('query-error').hidden = true;
+      setStatus('キャンセル済み');
+      busy = false;
+      $('run-query').disabled = false;
+      $('cancel-query').disabled = true;
+      querySnapshot = null;
+      return;
+    }
     $('query-error').textContent = error.message;
     $('query-error').hidden = false;
 
@@ -413,6 +427,8 @@ async function runQuery() {
     setStatus('エラー');
     busy = false;
     $('run-query').disabled = false;
+    $('cancel-query').disabled = true;
+    querySnapshot = null;
     return;
   }
 
@@ -431,7 +447,21 @@ async function runQuery() {
   } finally {
     busy = false;
     $('run-query').disabled = false;
+    $('cancel-query').disabled = true;
+    querySnapshot = null;
   }
+}
+
+async function cancelQuery() {
+  if (!busy || !querySnapshot) return;
+  cancelRequested = true;
+  worker.terminate();
+  for (const pending of workerRequests.values()) pending.reject(new Error('Query cancelled'));
+  workerRequests.clear();
+  startWorker();
+  await callWorker('open', { bytes: querySnapshot });
+  dbReady = true;
+  setStatus('キャンセル済み');
 }
 
 function csvCell(value) {
@@ -615,6 +645,7 @@ function bind() {
   });
 
   $('run-query').addEventListener('click', runQuery);
+  $('cancel-query').addEventListener('click', cancelQuery);
   $('sql-editor').addEventListener('keydown', event => {
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
       event.preventDefault();
