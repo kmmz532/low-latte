@@ -17,7 +17,7 @@ test('新規DBのスナップショットが空にならず、再読み込み後
  let records=await readSnapshot();
  expect(records).toHaveLength(1);
  expect(records[0].bytes).toBeGreaterThanOrEqual(100);
- expect(String.fromCharCode(...records[0].header)).toBe('SQLite format 3\\0');
+ expect(String.fromCharCode(...records[0].header)).toBe('SQLite format 3\0');
  await page.locator('#sql-editor').fill("CREATE TABLE snapshot_check (value TEXT); INSERT INTO snapshot_check VALUES ('saved');");
  await page.locator('#run-query').click();
  await expect(page.locator('#query-status')).toContainText('完了');
