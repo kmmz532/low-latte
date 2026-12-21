@@ -14,15 +14,17 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./assets/icon-192.png">
-<link rel="stylesheet" href="./assets/style.css?v=20261221-18">
-<script type="module" src="./app.js?v=20261221-18"></script>
+<link rel="stylesheet" href="./assets/style.css?v=20261221-19">
+<script type="module" src="./app.js?v=20261221-19"></script>
 <title>Database Studio</title>
 </head>
 <body>
 <div class="application-shell">
 <header class="topbar" aria-label="ナビゲーションバー">
+  <button id="mobile-menu-button" class="icon-button mobile-menu-button" type="button" aria-label="ナビゲーションメニューを開く" aria-haspopup="dialog" aria-controls="mobile-menu">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>
+  </button>
   <a class="brand" href="./">Database Studio</a>
-  <button id="mobile-menu-button" class="icon-button mobile-menu-button" type="button" aria-label="メニューを開く" aria-haspopup="dialog" aria-controls="mobile-menu">⋮</button>
   <div class="top-actions">
     <button id="import-button" class="button tonal" type="button">DBを開く</button>
     <input id="import-file" type="file" accept=".db,.sqlite,.sqlite3" hidden>
@@ -32,11 +34,6 @@
   </div>
 </header>
 <dialog id="mobile-menu" class="mobile-menu" aria-label="データベースメニュー">
-  <div class="drawer-header">
-    <div class="drawer-brand-mark" aria-hidden="true">D</div>
-    <div class="drawer-brand-copy"><strong>Database Studio</strong><span>SQLite workspace</span></div>
-    <button id="close-mobile-menu" class="icon-button" type="button" aria-label="閉じる">×</button>
-  </div>
   <div class="mobile-menu-content">
     <section class="drawer-section" aria-labelledby="drawer-databases-heading">
       <h2 id="drawer-databases-heading">データベース</h2>
