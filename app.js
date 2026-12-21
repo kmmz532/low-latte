@@ -796,11 +796,37 @@ async function start() {
 
   startWorker();
 
-  databases = await getAll();
-  if (databases.length) {
-    await activate(databases[0].id);
-  } else {
+  const storedDatabases = await getAll();
+  databases = [];
+  const rejectedDatabases = [];
+
+  for (const record of storedDatabases) {
+    // Keep previously rejected bytes in IndexedDB for possible manual recovery,
+    // but do not let one damaged snapshot prevent the rest of the app from starting.
+    if (record.invalidReason) {
+      rejectedDatabases.push(record);
+      continue;
+    }
+    try {
+      await activate(record.id);
+      databases.push(record);
+    } catch (error) {
+      record.invalidReason = error.message || 'SQLiteデータを開けませんでした';
+      await putRecord(record);
+      rejectedDatabases.push(record);
+      console.warn('保存済みデータベースを開けませんでした:', record.name, error);
+    }
+  }
+
+  if (!activeId) {
     await createDatabase('My database');
+  } else {
+    renderDatabases();
+  }
+
+  if (rejectedDatabases.length) {
+    const names = rejectedDatabases.map(record => record.name || '名称未設定').join('、');
+    showError('一部の保存済みデータベースを開けませんでした（' + names + '）。元データはIndexedDBに残しています。');
   }
 
   $('startup').hidden = true;
