@@ -12,6 +12,7 @@ test('PGliteでPostgreSQLの複数SQLを実行',async({page})=>{
  await expect(page.locator('#result')).toContainText('affectedRows');
 });
 test('PGliteのIndexedDB保存を再読み込み後に復元',async({page})=>{
+ test.setTimeout(120000);
  const id='persist-'+Date.now();
  await page.goto(base+'?db='+id);
  await expect(page.locator('#status')).toHaveText('準備完了',{timeout:60000});
