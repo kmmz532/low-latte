@@ -669,7 +669,41 @@ async function deleteDatabase() {
   }
 }
 
+function setupResponsiveMenu() {
+  const menu = $('mobile-menu');
+  const content = $('mobile-menu-content');
+  const topActions = $('import-button').parentElement;
+  const dbActions = $('export-db').parentElement;
+  const topPlaceholder = document.createComment('top-actions');
+  const dbPlaceholder = document.createComment('db-actions');
+  topActions.before(topPlaceholder);
+  dbActions.before(dbPlaceholder);
+  const media = window.matchMedia('(max-width: 620px)');
+
+  const sync = () => {
+    if (media.matches) {
+      content.append(topActions, dbActions);
+    } else {
+      topPlaceholder.after(topActions);
+      dbPlaceholder.after(dbActions);
+      if (menu.open) menu.close();
+    }
+  };
+  media.addEventListener('change', sync);
+  sync();
+
+  $('mobile-menu-button').addEventListener('click', () => menu.showModal());
+  $('close-mobile-menu').addEventListener('click', () => menu.close());
+  menu.addEventListener('click', event => {
+    if (event.target === menu) menu.close();
+  });
+  content.addEventListener('click', event => {
+    if (event.target.closest('button')) menu.close();
+  });
+}
+
 function bind() {
+  setupResponsiveMenu();
   $('new-database').addEventListener('click', () => {
     $('new-name').value = 'My database';
     $('new-error').hidden = true;
