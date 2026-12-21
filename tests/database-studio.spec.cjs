@@ -230,6 +230,74 @@ test('デスクトップはNavigation Bar・Sidebar・Main Panelの構造を維�
 });
 
 
+
+test('デスクトップのペインをドラッグとキーボードで調整し、幅を保存する',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await open(page);
+ const sidebar=page.locator('#app > .sidebar');
+ const sideSplitter=page.locator('#sidebar-splitter');
+ const sideBefore=await sidebar.evaluate(el=>el.getBoundingClientRect().width);
+ const sideBox=await sideSplitter.boundingBox();
+ await page.mouse.move(sideBox.x+sideBox.width/2,sideBox.y+30);
+ await page.mouse.down();
+ await page.mouse.move(sideBox.x+sideBox.width/2+56,sideBox.y+30);
+ await page.mouse.up();
+ await expect.poll(()=>sidebar.evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThan(sideBefore+40);
+ const afterDrag=await sidebar.evaluate(el=>el.getBoundingClientRect().width);
+ await sideSplitter.focus();
+ await page.keyboard.press('ArrowRight');
+ await expect.poll(()=>sidebar.evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThan(afterDrag+8);
+
+ const action=page.locator('#action-area');
+ const actionSplitter=page.locator('#action-splitter');
+ const actionBefore=await action.evaluate(el=>el.getBoundingClientRect().width);
+ const actionBox=await actionSplitter.boundingBox();
+ await page.mouse.move(actionBox.x+actionBox.width/2,actionBox.y+30);
+ await page.mouse.down();
+ await page.mouse.move(actionBox.x+actionBox.width/2-56,actionBox.y+30);
+ await page.mouse.up();
+ await expect.poll(()=>action.evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThan(actionBefore+40);
+
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('database-studio:workbench-layout:v1')));
+ expect(saved.sidebarWidth).toBeGreaterThan(sideBefore+40);
+ expect(saved.actionWidth).toBeGreaterThan(actionBefore+40);
+ await page.reload();
+ await expect(page.locator('#app')).toBeVisible();
+ await expect.poll(()=>sidebar.evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThan(sideBefore+40);
+});
+
+test('デスクトップのサイドバーとアクション領域を折りたたんで元の幅に戻せる',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await open(page);
+ const sidebar=page.locator('#app > .sidebar');
+ const action=page.locator('#action-area');
+ const beforeSidebar=await sidebar.evaluate(el=>el.getBoundingClientRect().width);
+ const beforeAction=await action.evaluate(el=>el.getBoundingClientRect().width);
+ await page.locator('#toggle-sidebar').click();
+ await expect(page.locator('#toggle-sidebar')).toHaveAttribute('aria-expanded','false');
+ await expect.poll(()=>sidebar.evaluate(el=>el.getBoundingClientRect().width)).toBeLessThan(1);
+ await page.locator('#toggle-sidebar').click();
+ await expect(page.locator('#toggle-sidebar')).toHaveAttribute('aria-expanded','true');
+ await expect.poll(()=>sidebar.evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThan(beforeSidebar-1);
+
+ await page.locator('#toggle-actions').click();
+ await expect(page.locator('#toggle-actions')).toHaveAttribute('aria-expanded','false');
+ await expect.poll(()=>action.evaluate(el=>el.getBoundingClientRect().width)).toBeLessThan(1);
+ await page.locator('#toggle-actions').click();
+ await expect(page.locator('#toggle-actions')).toHaveAttribute('aria-expanded','true');
+ await expect.poll(()=>action.evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThan(beforeAction-1);
+});
+
+test('モバイルではデスクトップ用のペイン分割操作を表示しない',async({page})=>{
+ await page.setViewportSize({width:393,height:852});
+ await open(page);
+ await expect(page.locator('#sidebar-splitter')).toBeHidden();
+ await expect(page.locator('#action-splitter')).toBeHidden();
+ await expect(page.locator('#toggle-sidebar')).toBeHidden();
+ await page.locator('#mobile-menu-button').click();
+ await expect(page.locator('#mobile-menu .database-item').first()).toBeVisible();
+});
+
 test('モバイルメニューは左端から現れるMaterial風モーダルドロワー',async({page})=>{
  await page.setViewportSize({width:393,height:852});
  await open(page);
