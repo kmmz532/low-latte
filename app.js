@@ -16,15 +16,40 @@ const SAMPLE_SQL = [
   'SELECT * FROM users;'
 ].join('\n');
 
-let SQL;
+let worker;
+let workerRequestId = 0;
+const workerRequests = new Map();
 let databases = [];
 let activeId = null;
-let db = null;
+let dbReady = false;
 let selectedTable = null;
 let busy = false;
 let lastResults = [];
 let queryHistory = [];
 const HISTORY_LIMIT = 30;
+
+function startWorker() {
+  worker = new Worker('./database-worker.js', { type: 'module' });
+  worker.addEventListener('message', event => {
+    const { id, result, error } = event.data;
+    const pending = workerRequests.get(id);
+    if (!pending) return;
+    workerRequests.delete(id);
+    if (error) pending.reject(new Error(error.message));
+    else pending.resolve(result);
+  });
+  worker.addEventListener('error', event => {
+    for (const pending of workerRequests.values()) pending.reject(new Error(event.message || 'Database Worker failed'));
+    workerRequests.clear();
+  });
+}
+function callWorker(type, payload = {}) {
+  return new Promise((resolve, reject) => {
+    const id = ++workerRequestId;
+    workerRequests.set(id, { resolve, reject });
+    worker.postMessage({ id, type, payload });
+  });
+}
 
 function openStore() {
   return new Promise((resolve, reject) => {
@@ -61,11 +86,11 @@ const removeRecord = id => storeRequest('readwrite', store => store.delete(id));
 const quoteId = name => '"' + String(name).replaceAll('"', '""') + '"';
 
 async function persist() {
-  if (!db || !activeId) return;
+  if (!dbReady || !activeId) return;
   const record = databases.find(item => item.id === activeId);
   if (!record) return;
 
-  record.bytes = db.export();
+  record.bytes = await callWorker('export');
   record.updatedAt = Date.now();
   await putRecord(record);
 
@@ -213,11 +238,10 @@ function appendTable(container, columns, values) {
   container.append(wrapper);
 }
 
-function showTable(name) {
+async function showTable(name) {
   selectedTable = name;
   const quotedName = quoteId(name);
-  const result = db.exec('SELECT * FROM ' + quotedName + ' LIMIT 200');
-  const count = db.exec('SELECT COUNT(*) FROM ' + quotedName)[0]?.values[0]?.[0] ?? 0;
+  const { rows: result, count } = await callWorker('table', { name });
   const container = $('table-data');
 
   $('data-title').textContent = name;
@@ -235,13 +259,10 @@ function showTable(name) {
   }
 }
 
-function renderSchema() {
-  if (!db) return;
+async function renderSchema() {
+  if (!dbReady) return;
 
-  const result = db.exec(
-    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
-  );
-  const tables = result[0]?.values.map(row => row[0]) || [];
+  const tables = await callWorker('schema');
   const list = $('table-list');
   list.replaceChildren();
 
@@ -322,10 +343,9 @@ async function activate(id) {
   const record = databases.find(item => item.id === id);
   if (!record) return;
 
-  if (db) db.close();
-
   activeId = id;
-  db = new SQL.Database(new Uint8Array(record.bytes));
+  await callWorker('open', { bytes: record.bytes });
+  dbReady = true;
   selectedTable = null;
 
   $('database-name').textContent = record.name;
@@ -346,23 +366,22 @@ async function createDatabase(name) {
   const cleanName = name.trim();
   if (!cleanName) throw new Error('データベース名を入力してください。');
 
-  const emptyDatabase = new SQL.Database();
+  await callWorker('create');
+  const emptyBytes = await callWorker('export');
   const record = {
     id: crypto.randomUUID(),
     name: cleanName,
-    bytes: emptyDatabase.export(),
+    bytes: emptyBytes,
     createdAt: Date.now(),
     updatedAt: Date.now()
   };
-  emptyDatabase.close();
-
   databases.push(record);
   await putRecord(record);
   await activate(record.id);
 }
 
 async function runQuery() {
-  if (!db || busy) return;
+  if (!dbReady || busy) return;
 
   const editor = $('sql-editor');
   const selectedSql = editor.value.slice(editor.selectionStart, editor.selectionEnd).trim();
@@ -379,7 +398,7 @@ async function runQuery() {
   let results;
 
   try {
-    results = db.exec(sql);
+    results = await callWorker('exec', { sql });
   } catch (error) {
     $('query-error').textContent = error.message;
     $('query-error').hidden = false;
@@ -510,23 +529,7 @@ async function importTabularFile(file) {
     const values = rows.map(row => row[index]);
     return quoteId(column) + ' ' + inferSqlType(values);
   });
-  const sql = 'CREATE TABLE ' + quoteId(tableName.trim()) + ' (' + definitions.join(', ') + ')';
-  db.run(sql);
-  const placeholders = columns.map(() => '?').join(', ');
-  const statement = db.prepare('INSERT INTO ' + quoteId(tableName.trim()) + ' VALUES (' + placeholders + ')');
-  try {
-    db.run('BEGIN');
-    for (const row of rows) {
-      statement.run(row.map(value => value === '' ? null : typeof value === 'boolean' ? Number(value) : value));
-    }
-    db.run('COMMIT');
-  } catch (error) {
-    try { db.run('ROLLBACK'); } catch {}
-    db.run('DROP TABLE IF EXISTS ' + quoteId(tableName.trim()));
-    throw error;
-  } finally {
-    statement.free();
-  }
+  await callWorker('importRows', { tableName: tableName.trim(), columns, types: columns.map((_, index) => inferSqlType(rows.map(row => row[index]))), rows });
   await persist();
   renderSchema();
   $('query-status').textContent = rows.length.toLocaleString('ja-JP') + ' rows imported';
@@ -541,30 +544,30 @@ function downloadBlob(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-function exportDatabase() {
-  if (!db) return;
+async function exportDatabase() {
+  if (!dbReady) return;
 
   const record = databases.find(item => item.id === activeId);
   const name = (record?.name || 'database').replace(/[\\/:*?"<>|]/g, '_');
   downloadBlob(
-    new Blob([db.export()], { type: 'application/vnd.sqlite3' }),
+    new Blob([await callWorker('export')], { type: 'application/vnd.sqlite3' }),
     name + '.sqlite'
   );
 }
 
 async function importDatabase(file) {
   const input = new Uint8Array(await file.arrayBuffer());
-  const imported = new SQL.Database(input);
+  await callWorker('open', { bytes: input });
+  const importedBytes = await callWorker('export');
   const name = file.name.replace(/\.(sqlite3?|db)$/i, '') || 'Imported database';
   const record = {
     id: crypto.randomUUID(),
     name,
-    bytes: imported.export(),
+    bytes: importedBytes,
     createdAt: Date.now(),
     updatedAt: Date.now()
   };
 
-  imported.close();
   databases.push(record);
   await putRecord(record);
   await activate(record.id);
@@ -577,8 +580,8 @@ async function deleteDatabase() {
   if (!confirm('「' + record.name + '」を削除します。この操作は取り消せません。')) return;
 
   const id = activeId;
-  db.close();
-  db = null;
+  dbReady = false;
+  await callWorker('create');
   await removeRecord(id);
   try { localStorage.removeItem('database-studio:history:' + id); } catch {}
   databases = databases.filter(item => item.id !== id);
@@ -667,12 +670,7 @@ function bind() {
 async function start() {
   bind();
 
-  const { default: initSqlJs } = await import(
-    'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/+esm'
-  );
-  SQL = await initSqlJs({
-    locateFile: file => 'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/' + file
-  });
+  startWorker();
 
   databases = await getAll();
   if (databases.length) {
