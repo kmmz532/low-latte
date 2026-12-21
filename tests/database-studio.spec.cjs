@@ -66,9 +66,9 @@ test('不正なSQLiteファイルを開いても現在のDBを維持する',asyn
  await page.locator('#sql-editor').fill("CREATE TABLE keep_me (value TEXT); INSERT INTO keep_me VALUES ('still here');");
  await page.locator('#run-query').click();
  await expect(page.locator('#query-status')).toContainText('完了');
- page.once('dialog',dialog=>{expect(dialog.message()).toContain('SQLiteデータベースを開けませんでした');dialog.accept();});
  await page.locator('#import-button').click();
  await page.locator('#import-file').setInputFiles({name:'broken.sqlite',mimeType:'application/vnd.sqlite3',buffer:Buffer.from('not a sqlite database')});
+ await expect(page.locator('#query-error')).toContainText('SQLiteデータベースを開けませんでした');
  await expect(page.locator('.database-item')).toHaveCount(1);
  await expect(page.locator('#database-name')).toHaveText('My database');
  await page.locator('#sql-editor').fill('SELECT value FROM keep_me;');
