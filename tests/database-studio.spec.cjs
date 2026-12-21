@@ -228,3 +228,26 @@ test('デスクトップはNavigation Bar・Sidebar・Main Panelの構造を維�
  expect(layout.sidebarRight).toBeLessThan(layout.editorLeft);
  expect(layout.editorRight).toBeLessThan(layout.actionsLeft);
 });
+
+
+test('モバイルメニューは左端から現れるMaterial風モーダルドロワー',async({page})=>{
+ await page.setViewportSize({width:393,height:852});
+ await open(page);
+ const drawer=page.locator('#mobile-menu');
+ await page.locator('#mobile-menu-button').click();
+ await expect(drawer).toBeVisible();
+ await expect(drawer.locator('.drawer-brand-copy')).toContainText('Database Studio');
+ await expect(drawer.locator('#drawer-databases-heading')).toBeVisible();
+ const rect=await drawer.evaluate(el=>el.getBoundingClientRect().toJSON());
+ expect(rect.left).toBeGreaterThanOrEqual(-1);
+ expect(rect.left).toBeLessThan(2);
+ expect(rect.width).toBeLessThanOrEqual(340);
+ await page.locator('#close-mobile-menu').click();
+ await expect(drawer).toBeHidden();
+});
+test('アプリ本体は初期化後に短いトランジションで表示される',async({page})=>{
+ await page.goto(base);
+ await expect(page.locator('#app')).toBeVisible({timeout:30000});
+ const animation=await page.locator('#app').evaluate(el=>getComputedStyle(el).animationName);
+ expect(animation).toContain('workspace-enter');
+});
