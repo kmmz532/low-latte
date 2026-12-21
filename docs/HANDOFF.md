@@ -1,17 +1,17 @@
 # 引き継ぎ
 
-2026-12-16 / RasterRelay。旧Markdown Studioは `markdown-studio-2026-12-16-final` に保存済み。
+2026-12-21 / Database Studio
 
 ## 現在地
 
-- 全9形式・72変換ページ、GIF作成と分解、トップ詳細加工。CI 49754022650は31件成功。
-- ヘルプホバーの位置・遅延修正、PWA・favicon・OGP・構造化データ・縮小サムネイルを導入。全76ページの生成を共通化。
-- CI 49760004687: 34件成功、1件失敗。サムネイル・OGP・基本オフライン変換は通過し、未訪問ページのオフライン案内のみ失敗。Chromiumのcontext.setOfflineではWorkerの通信停止を保証できないため、実HTTPサーバーを停止するサブディレクトリ公開テストに変更。再検証CI 49762862431で全35件成功。Pages 49760002769は成功。
-
-- 生成時の共通リビジョン付与・新旧HTML混在防止・インストール時のリビジョン照合を実装。生成の再実行一致を確認。新規CI・公開版は未確認。
+- RasterRelayのmainを `rasterrelay-2026-12-21` に保存し、元main SHA `0a5b8cf5f90048ef0590c1e79ba7e2ae621928b4` と一致することを確認。
+- Database Studioへプロダクト転換。SQLite WASM (sql.js) によるブラウザ内実行、IndexedDB保存、複数DB、SQL実行、テーブル閲覧、SQLiteファイルのインポート・エクスポートを実装。
+- CI・実機確認の結果は次の作業で追記する。
 
 ## 次
 
-最新CIの確認、PWA更新時の資産整合性、追加コーデックのオフライン範囲・容量評価、実機・性能測定、複雑なGIF合成。HEIC/JXLは未実装。Pages直接デプロイへの移行は [deployment.md](deployment.md)。検索登録・SNS表示・実機インストールは未確認。
-
-[製品仕様](product.md) / [SEO](knowledge/seo.md) / [UIナレッジ](knowledge/interaction-design.md)
+1. Playwrightで起動・SQL実行・永続化・インポート/エクスポート・DB切替・削除・エラーを検証。
+2. Android実機とPCで操作性・メモリ・DBサイズ別の保存時間を確認。
+3. SQL結果のページング、データのGUI編集、スキーマ表示を改善。
+4. SQLite公式WASM + OPFSとsql.js + IndexedDBを比較。COOP/COEPヘッダーを設定できない公開環境での制約を確認。
+5. PGlite (PostgreSQL) と DuckDB-Wasmを評価。MySQLは実際のブラウザ内実行環境とライセンス・互換性を確認してから判断。
