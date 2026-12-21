@@ -101,8 +101,14 @@ self.onmessage = async ({ data }) => {
       replaceEngine(next);
       result = engine.export();
     } else if (type === 'open') {
+      // sql.js may treat arbitrary bytes as a new empty database; validate the file header first.
+      const bytes = new Uint8Array(payload.bytes);
+      const signature = 'SQLite format 3\\0';
+      if (bytes.length < 100 || new TextDecoder().decode(bytes.subarray(0, 16)) !== signature) {
+        throw new Error('SQLite形式のファイルではありません。');
+      }
       // Construct first so a malformed import never destroys the active session.
-      const next = createSqliteAdapter(new SQL.Database(new Uint8Array(payload.bytes)));
+      const next = createSqliteAdapter(new SQL.Database(bytes));
       replaceEngine(next);
       result = true;
     } else if (type === 'capabilities') {
