@@ -300,7 +300,7 @@ test('モバイルではデスクトップ用のペイン分割操作を表示�
  await expect(page.locator('#mobile-menu .database-item').first()).toBeVisible();
 });
 
-test('左上のハンバーガーからコンパクトなナビゲーションドロワーを開く',async({page})=>{
+test('左上のハンバーガーから開き、Androidの戻る操作でドロワーを閉じられる',async({page})=>{
  await page.setViewportSize({width:393,height:852});
  await open(page);
  const drawer=page.locator('#mobile-menu');
@@ -313,7 +313,16 @@ test('左上のハンバーガーからコンパクトなナビゲーション�
  expect(rect.left).toBeGreaterThanOrEqual(-1);
  expect(rect.left).toBeLessThan(2);
  expect(rect.width).toBeLessThanOrEqual(320);
- await page.locator('#close-mobile-menu').click();
+ await page.keyboard.press('Escape');
+ await expect(drawer).toBeHidden();
+});
+test('ドロワーのスクリーン外側をタップすると閉じる',async({page})=>{
+ await page.setViewportSize({width:393,height:852});
+ await open(page);
+ const drawer=page.locator('#mobile-menu');
+ await page.locator('#mobile-menu-button').click();
+ await expect(drawer).toBeVisible();
+ await page.mouse.click(380,400);
  await expect(drawer).toBeHidden();
 });
 test('アプリ本体は初期化後に短いトランジションで表示される',async({page})=>{
