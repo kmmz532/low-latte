@@ -17,6 +17,7 @@
 - SQL停止時のスナップショット競合を修正。キャンセル側が復元用バイト列をローカル変数に保持し、実行側はキャンセル時のUI/状態を変更しない。復元失敗も画面へ表示する。
 - SQL実行前のスナップショット取得中は二重実行を防ぎ、準備エラーを画面に表示する。
 - Workerモジュールのロード/メッセージエラーを捕捉し、RPCが無期限待ちにならないようにした。
+- 初回CI失敗の原因をPlaywright traceで特定。CSPの `worker-src` がCDNからのES module importを拒否していた。許可リストに固定配布元の jsDelivr を追加して修正。13テストすべてが起動時に失敗していたため、CSP修正後のCIを再確認する。
 - SQL Workerのキャンセル、IndexedDB永続化、SQL実行、DBファイルimport/exportを引き続きChromiumで検証中。以前のCI run 50727290376 はBrowser tests段階で実行中のまま。ログ取得不可のため成功扱いしない。最新commitのCI結果を確認すること。
 - `database-worker.js` 内のSQLite処理をadapterに分離し、execute / listTables / readTable / export / importRows / capabilitiesを公開。UIからエンジン固有APIを隠す第一段階を実装。
 - DBレコードへengineId / engineVersion / storageKind / recordVersionを追加。旧レコードはSQLiteとして移行。未対応エンジンのrecordを誤ってSQLiteで開かないようガード。
