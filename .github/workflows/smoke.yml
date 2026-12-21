@@ -20,12 +20,14 @@ jobs:
           mkdir -p _site/assets
           cp index.html app.js database-worker.js _site/
           cp assets/style.css assets/favicon.svg _site/assets/
+          mkdir -p _site/experiments/pglite
+          cp experiments/pglite/* _site/experiments/pglite/
       - run: npm install --no-save --package-lock=false @playwright/test@1.58.2
       - run: npx playwright install --with-deps chromium
       - name: Browser tests
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory _site &
-          npx playwright test tests/database-studio.spec.cjs --workers=1 --reporter=list --trace retain-on-failure
+          npx playwright test tests/*.spec.cjs --workers=1 --reporter=list --trace retain-on-failure
       - name: Upload test artifacts
         if: always()
         uses: actions/upload-artifact@v4
