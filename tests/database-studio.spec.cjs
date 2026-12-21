@@ -22,3 +22,16 @@ test('スマートフォン幅で横にはみ出さない',async({page})=>{
 test('DB作成ダイアログをキャンセルしても作成されない',async({page})=>{
  await open(page);const before=await page.locator('.database-item').count();await page.locator('#new-database').click();await page.locator('[data-close]').first().click();await expect(page.locator('.database-item')).toHaveCount(before);
 });
+
+test('SQL履歴を保存して復元',async({page})=>{
+ await open(page);const sql='SELECT 42 AS answer;';await page.locator('#sql-editor').fill(sql);await page.locator('#run-query').click();await expect(page.locator('#query-status')).toContainText('完了');await page.locator('#query-history').selectOption({index:1});await expect(page.locator('#restore-history')).toBeEnabled();await page.locator('#sql-editor').fill('SELECT 0;');await page.locator('#restore-history').click();await expect(page.locator('#sql-editor')).toHaveValue(sql);
+});
+test('CSVを新しいテーブルに取り込む',async({page})=>{
+ await open(page);page.once('dialog',dialog=>dialog.accept('imported_people'));await page.locator('#import-data-button').click();await page.locator('#import-data-file').setInputFiles({name:'people.csv',mimeType:'text/csv',buffer:Buffer.from('name,age\\nAlice,31\\nBob,28','utf8')});await expect(page.locator('#table-list')).toContainText('imported_people');await page.locator('#sql-editor').fill('SELECT name, age FROM imported_people ORDER BY name;');await page.locator('#run-query').click();await expect(page.locator('#query-results')).toContainText('Alice');await expect(page.locator('#query-results')).toContainText('31');
+});
+test('JSONを新しいテーブルに取り込む',async({page})=>{
+ await open(page);page.once('dialog',dialog=>dialog.accept('json_people'));await page.locator('#import-data-button').click();await page.locator('#import-data-file').setInputFiles({name:'people.json',mimeType:'application/json',buffer:Buffer.from('[{"name":"Carol","active":true},{"name":"Dan","active":false}]','utf8')});await expect(page.locator('#table-list')).toContainText('json_people');await page.locator('#sql-editor').fill('SELECT name FROM json_people ORDER BY name;');await page.locator('#run-query').click();await expect(page.locator('#query-results')).toContainText('Carol');await expect(page.locator('#query-results')).toContainText('Dan');
+});
+test('SQL結果をCSVとJSONでエクスポート',async({page})=>{
+ await open(page);await page.locator('#sql-editor').fill("SELECT 'A, B' AS name, 7 AS score;");await page.locator('#run-query').click();const csvDownload=page.waitForEvent('download');await page.locator('#export-csv').click();expect((await csvDownload).suggestedFilename()).toBe('query-results.csv');const jsonDownload=page.waitForEvent('download');await page.locator('#export-json').click();expect((await jsonDownload).suggestedFilename()).toBe('query-results.json');
+});
