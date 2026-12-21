@@ -807,3 +807,72 @@ body.is-pane-resizing * {
     transition: none !important;
   }
 }
+
+
+/* Compact mobile navigation: the left drawer is opened by the matching top-left icon. */
+@media (max-width: 620px) {
+  .topbar {
+    min-height: 52px; display: grid; grid-template-columns: 40px minmax(0, 1fr);
+    justify-content: start; align-items: center; gap: 8px; padding: 4px 12px;
+    border-bottom: 1px solid var(--outline-variant);
+  }
+  .mobile-menu-button {
+    display: grid; width: 40px; height: 40px; place-items: center; padding: 0;
+    border: 0; border-radius: 20px; background: transparent; color: var(--on-surface);
+  }
+  .mobile-menu-button svg {
+    width: 22px; height: 22px; fill: none; stroke: currentColor;
+    stroke-width: 1.8; stroke-linecap: round;
+  }
+  .brand { font-size: 18px; line-height: 24px; font-weight: 600; }
+  .topbar > .top-actions { display: none; }
+  .mobile-menu {
+    width: min(320px, calc(100vw - 64px));
+    border-radius: 0 16px 16px 0;
+    padding-top: max(8px, env(safe-area-inset-top));
+  }
+  .mobile-menu-content {
+    height: 100%; gap: 0; padding: 8px 12px max(16px, env(safe-area-inset-bottom));
+  }
+  .drawer-section { padding: 8px 0; }
+  .drawer-section + .drawer-section { border-top: 1px solid var(--outline-variant); }
+  .drawer-section > h2 {
+    padding: 4px 12px 6px; font-size: 11px; line-height: 16px;
+    font-weight: 600; letter-spacing: .2px;
+  }
+  .drawer-section .sidebar { max-height: 32vh; overflow-y: auto; }
+  .drawer-section .database-list { gap: 2px; }
+  .drawer-section .database-item {
+    min-height: 42px; padding: 0 12px; border-radius: 10px; font-size: 14px;
+  }
+  .drawer-section .top-actions, .drawer-section .db-actions {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px;
+  }
+  .drawer-section .button {
+    width: 100%; min-height: 42px; justify-content: flex-start; gap: 12px;
+    padding: 0 12px; border-radius: 10px; background: transparent;
+    color: var(--on-surface); font-size: 14px; font-weight: 400; text-align: left;
+  }
+  .drawer-section .button:hover, .drawer-section .button:active {
+    background: var(--surface-container-high); filter: none;
+  }
+  .drawer-section .button.filled, .drawer-section .button.tonal {
+    background: transparent; color: var(--on-surface);
+  }
+  .drawer-section .button.danger { color: var(--error); }
+  main { padding: 8px 8px 20px; }
+  .db-heading { min-height: 48px; margin: 0 4px 8px; }
+  .db-heading h1 { font-size: 20px; line-height: 28px; font-weight: 500; }
+  .surface-panel { border-radius: 12px; }
+  .section-heading { min-height: 44px; padding-inline: 12px; }
+  .section-heading h2 { font-size: 14px; font-weight: 600; }
+  .editor-card .section-heading { padding-block: 8px; }
+  .editor-actions { gap: 4px; }
+  .editor-actions .button {
+    min-height: 36px; padding-inline: 10px; border-radius: 18px; font-size: 12px;
+  }
+  .query-tools { padding: 8px 10px; }
+  .query-tools select { min-height: 40px; font-size: 13px; }
+  .result-card, .schema-card, .data-card { font-size: 13px; }
+  .schema-card .table-list, .data-card .data-list { font-size: 13px; }
+}
