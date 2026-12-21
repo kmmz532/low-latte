@@ -33,7 +33,7 @@ const HISTORY_LIMIT = 30;
 
 function startWorker() {
   workerError = null;
-  worker = new Worker('./database-worker.js?v=20261221-15', { type: 'module' });
+  worker = new Worker('./database-worker.js?v=20261221-16', { type: 'module' });
   worker.addEventListener('message', event => {
     const { id, result, error } = event.data;
     const pending = workerRequests.get(id);
