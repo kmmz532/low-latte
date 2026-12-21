@@ -101,7 +101,7 @@ self.onmessage = async ({ data }) => {
     if (type === 'create') {
       const next = createSqliteAdapter(new SQL.Database());
       replaceEngine(next);
-      result = engine.export();
+      result = true;
     } else if (type === 'open') {
       // sql.js may treat arbitrary bytes as a new empty database; validate the file header first.
       const bytes = new Uint8Array(payload.bytes);
@@ -126,7 +126,13 @@ self.onmessage = async ({ data }) => {
       else throw new Error('Unsupported worker request: ' + type);
     }
 
-    self.postMessage({ id, result }, result instanceof Uint8Array ? [result.buffer] : []);
+    // sql.js 1.13 may expose export bytes backed by WASM memory. Never transfer
+    // that buffer: transfer detaches it from the Worker and can corrupt later exports.
+    const messageResult = result instanceof Uint8Array ? new Uint8Array(result) : result;
+    self.postMessage(
+      { id, result: messageResult },
+      messageResult instanceof Uint8Array ? [messageResult.buffer] : []
+    );
   } catch (error) {
     self.postMessage({ id, error: { message: error.message, name: error.name } });
   }
