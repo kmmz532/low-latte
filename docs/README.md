@@ -13,6 +13,6 @@
 | 文献と研究知見 | [研究](research/README.md) |
 | 採否・例外 | [設計判断](decisions/README.md) |
 | 検証・実測 | [実験](experiments/README.md) |
-| 素材の帰属 | [素材管理](assets.md) |
+| 素材の帰属 | [素材管理](assets.md) |\n| ブラウザ内DBエンジン | [WASM調査](research/database-wasm.md) |
 
 整理前の資料は [Git履歴](https://github.com/kmmz532/low-latte/blob/1eccf8f3276846cb2463fcc19e9254953dd4161a/docs/README.md) から参照できる。不要な文書は統合・廃止し、同じ情報を繰り返し記録しない。
