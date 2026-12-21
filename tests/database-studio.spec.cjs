@@ -191,3 +191,40 @@ test('起動エラーの詳細をスマートフォンでも表示してコピ�
  await expect(page.getByRole('button',{name:'エラー情報をコピー'})).toBeVisible();
  expect(await page.locator('.diagnostic-details').evaluate(el=>getComputedStyle(el).userSelect)).toBe('text');
 });
+
+
+test('スマホはToolbar・Editor・Actionの3領域でDB一覧をドロワーに収める',async({page})=>{
+ await page.setViewportSize({width:393,height:852});
+ await open(page);
+ await expect(page.locator('.topbar')).toBeVisible();
+ await expect(page.locator('.editor-area')).toBeVisible();
+ await expect(page.locator('.action-area')).toBeVisible();
+ await expect(page.locator('#mobile-menu-button')).toBeVisible();
+ await expect(page.locator('#app > .sidebar')).toBeHidden();
+ await page.locator('#new-database').click();
+ await page.locator('#new-name').fill('Mobile DB');
+ await page.locator('#create-database').click();
+ await page.locator('#mobile-menu-button').click();
+ await expect(page.locator('#mobile-menu')).toBeVisible();
+ await expect(page.locator('#mobile-menu .database-item')).toHaveCount(2);
+ await page.locator('#mobile-menu .database-item').first().click();
+ await expect(page.locator('#mobile-menu')).toBeHidden();
+ await expect(page.locator('#database-name')).toHaveText('My database');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
+});
+test('デスクトップはNavigation Bar・Sidebar・Main Panelの構造を維持する',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await open(page);
+ await expect(page.locator('.topbar[aria-label="ナビゲーションバー"]')).toBeVisible();
+ await expect(page.locator('#app > .sidebar')).toBeVisible();
+ await expect(page.locator('#app > .main-area[aria-label="メインパネル"]')).toBeVisible();
+ await expect(page.locator('.mobile-menu-button')).toBeHidden();
+ const layout=await page.evaluate(()=>{
+  const sidebar=document.querySelector('#app > .sidebar').getBoundingClientRect();
+  const editor=document.querySelector('.editor-area').getBoundingClientRect();
+  const actions=document.querySelector('.action-area').getBoundingClientRect();
+  return {sidebarRight:sidebar.right,editorLeft:editor.left,editorRight:editor.right,actionsLeft:actions.left};
+ });
+ expect(layout.sidebarRight).toBeLessThan(layout.editorLeft);
+ expect(layout.editorRight).toBeLessThan(layout.actionsLeft);
+});
