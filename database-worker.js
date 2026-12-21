@@ -13,10 +13,12 @@ async function ready() {
 
 function normalizeResults(items) {
   return items.map(item => ({
-    columns: item.columns,
-    values: item.values.map(row => row.map(value =>
+    columns: item.columns.map(name => ({ name })),
+    rows: item.values.map(row => row.map(value =>
       value instanceof Uint8Array ? new Uint8Array(value) : value
-    ))
+    )),
+    affectedRows: undefined,
+    command: undefined
   }));
 }
 
@@ -47,7 +49,7 @@ function createSqliteAdapter(database) {
     readTable(name) {
       const table = quote(name);
       return {
-        rows: normalizeResults(database.exec('SELECT * FROM ' + table + ' LIMIT 200'))[0] || null,
+        result: normalizeResults(database.exec('SELECT * FROM ' + table + ' LIMIT 200'))[0] || null,
         count: database.exec('SELECT COUNT(*) FROM ' + table)[0]?.values[0]?.[0] ?? 0
       };
     },
