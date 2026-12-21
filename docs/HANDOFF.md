@@ -12,6 +12,6 @@
 
 1. Playwrightで起動・SQL実行・永続化・インポート/エクスポート・DB切替・削除・エラーを検証。
 2. Android実機とPCで操作性・メモリ・DBサイズ別の保存時間を確認。
-3. SQL結果のページング、データのGUI編集、スキーマ表示を改善。
+3. Worker化と実行キャンセルを検証し、長時間SQLでUIが固まらないようにする。\n4. CSV / JSON取込の型推定、文字コード、エラー時ロールバックを追加検証。
 4. SQLite公式WASM + OPFSとsql.js + IndexedDBを比較。COOP/COEPヘッダーを設定できない公開環境での制約を確認。
 5. PGlite (PostgreSQL) と DuckDB-Wasmを評価。MySQLは実際のブラウザ内実行環境とライセンス・互換性を確認してから判断。
