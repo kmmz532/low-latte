@@ -922,11 +922,47 @@ function showStartupError(error) {
   console.error(error);
 }
 
+function showRuntimeError(error) {
+  if ($('startup') && !$('startup').hidden) return;
+  const target = $('query-error');
+  if (!target) return;
+  const heading = document.createElement('strong');
+  heading.textContent = 'アプリでエラーが発生しました';
+  const message = document.createElement('p');
+  message.textContent = error?.message || String(error);
+  const details = document.createElement('pre');
+  details.className = 'diagnostic-details';
+  details.textContent = errorText(error);
+  const copy = document.createElement('button');
+  copy.type = 'button';
+  copy.className = 'button tonal';
+  copy.textContent = 'エラー情報をコピー';
+  copy.addEventListener('click', async () => {
+    const diagnostic = await collectDiagnostics(error);
+    try {
+      await navigator.clipboard.writeText(diagnostic);
+      copy.textContent = 'コピーしました';
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(details);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      copy.textContent = '選択しました。コピーしてください';
+    }
+  });
+  target.replaceChildren(heading, message, details, copy);
+  target.hidden = false;
+}
+
 window.addEventListener('error', event => {
-  console.error('Uncaught error:', event.error || event.message);
+  const error = event.error || new Error(event.message || 'Uncaught error');
+  console.error('Uncaught error:', error);
+  showRuntimeError(error);
 });
 window.addEventListener('unhandledrejection', event => {
   console.error('Unhandled rejection:', event.reason);
+  showRuntimeError(event.reason instanceof Error ? event.reason : new Error(String(event.reason)));
 });
 
 start().catch(showStartupError);
