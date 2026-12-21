@@ -103,7 +103,7 @@ self.onmessage = async ({ data }) => {
     } else if (type === 'open') {
       // sql.js may treat arbitrary bytes as a new empty database; validate the file header first.
       const bytes = new Uint8Array(payload.bytes);
-      const signature = 'SQLite format 3\\0';
+      const signature = 'SQLite format 3\0';
       if (bytes.length < 100 || new TextDecoder().decode(bytes.subarray(0, 16)) !== signature) {
         throw new Error('SQLite形式のファイルではありません。');
       }
