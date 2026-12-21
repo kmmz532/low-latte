@@ -1,6 +1,6 @@
 # Database engine boundary
 
-Status: implementation contract; the SQLite Worker now uses the first adapter implementation. PostgreSQL and DuckDB adapters remain future work.
+Status: implementation contract; SQLite uses the first adapter and returns an engine-neutral presentation result. PGlite is currently validated in an isolated prototype; it is not yet integrated into the main app.
 
 ## Design rule
 
@@ -32,9 +32,12 @@ The presentation result is:
   columns: [{ name, type? }],
   rows: [/* row arrays in column order */],
   affectedRows?: number,
+  rowCount?: number,
   command?: string
 }
 ```
+
+The SQLite adapter currently supplies column names and row values. It may omit fields such as affectedRows and command when the engine API does not expose them reliably. PGlite can supply PostgreSQL field type IDs, affectedRows, rowCount and command tags. The UI must treat these fields as optional.
 
 Values may include null, booleans, numbers, strings, dates, decimal/bigint representations and binary data. The adapter must normalize values without silently losing precision. Large integer and decimal values should be rendered as strings when JS Number cannot represent them exactly. Binary values remain typed bytes until presentation/export.
 
@@ -114,3 +117,8 @@ Hide or disable unavailable operations with a short reason. Do not claim a commo
 - Verify export/import using the engine's real native format, not a renamed file.
 - Verify browser support, offline behavior after initial asset load, startup time, memory and large-file behavior.
 - Verify CSP, worker asset paths and hosting headers on the actual static deployment.
+
+
+## Prototype boundary
+
+The isolated PGlite prototype under `experiments/pglite/` validates the package and IndexedDB VFS only. It does not yet implement the production adapter contract, shared database record model, portable export/import, or safe cancellation. Do not add PGlite to the main engine selector until those gaps are resolved and the browser tests pass.
