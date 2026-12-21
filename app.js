@@ -22,6 +22,9 @@ let activeId = null;
 let db = null;
 let selectedTable = null;
 let busy = false;
+let lastResults = [];
+let queryHistory = [];
+const HISTORY_LIMIT = 30;
 
 function openStore() {
   return new Promise((resolve, reject) => {
@@ -68,6 +71,50 @@ async function persist() {
 
   $('save-status').textContent = '保存済み · ' + new Date(record.updatedAt).toLocaleTimeString('ja-JP');
   $('db-meta').textContent = '最終保存 ' + new Date(record.updatedAt).toLocaleString('ja-JP');
+}
+
+function historyKey() {
+  return 'database-studio:history:' + activeId;
+}
+
+function loadHistory() {
+  try {
+    queryHistory = JSON.parse(localStorage.getItem(historyKey()) || '[]');
+    if (!Array.isArray(queryHistory)) queryHistory = [];
+  } catch {
+    queryHistory = [];
+  }
+  renderHistory();
+}
+
+function saveHistory(sql, duration) {
+  const entry = { sql, duration, at: Date.now() };
+  queryHistory = [entry, ...queryHistory.filter(item => item.sql !== sql)].slice(0, HISTORY_LIMIT);
+  try {
+    localStorage.setItem(historyKey(), JSON.stringify(queryHistory));
+  } catch (error) {
+    console.warn('SQL履歴を保存できませんでした:', error);
+  }
+  renderHistory();
+}
+
+function renderHistory() {
+  const select = $('query-history');
+  if (!select) return;
+  select.replaceChildren();
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = queryHistory.length ? '履歴を選択…' : '履歴はありません';
+  select.append(placeholder);
+  queryHistory.forEach((item, index) => {
+    const option = document.createElement('option');
+    option.value = String(index);
+    const date = new Date(item.at).toLocaleString('ja-JP');
+    const summary = item.sql.replace(/\\s+/g, ' ').slice(0, 64);
+    option.textContent = date + ' — ' + summary;
+    select.append(option);
+  });
+  $('restore-history').disabled = true;
 }
 
 function setStatus(message) {
@@ -229,7 +276,14 @@ function renderSchema() {
   if (selectedTable) showTable(selectedTable);
 }
 
+function updateResultExports() {
+  const enabled = lastResults.length > 0;
+  $('export-csv').disabled = !enabled;
+  $('export-json').disabled = !enabled;
+}
+
 function renderResults(results) {
+  lastResults = results;
   const target = $('query-results');
   target.replaceChildren();
 
@@ -241,6 +295,7 @@ function renderResults(results) {
     empty.append(paragraph);
     target.append(empty);
     $('result-count').textContent = '0 rows';
+    updateResultExports();
     return;
   }
 
@@ -260,6 +315,7 @@ function renderResults(results) {
   });
 
   $('result-count').textContent = total.toLocaleString('ja-JP') + ' rows';
+  updateResultExports();
 }
 
 async function activate(id) {
@@ -273,6 +329,9 @@ async function activate(id) {
   selectedTable = null;
 
   $('database-name').textContent = record.name;
+  lastResults = [];
+  updateResultExports();
+  loadHistory();
   $('db-meta').textContent = 'ブラウザ内に保存 · SQLite';
   $('query-results').replaceChildren();
   $('result-count').textContent = '結果はここに表示されます';
@@ -337,6 +396,7 @@ async function runQuery() {
   }
 
   renderResults(results);
+  saveHistory(sql, Math.round(performance.now() - startedAt));
   renderSchema();
 
   try {
@@ -351,6 +411,121 @@ async function runQuery() {
     busy = false;
     $('run-query').disabled = false;
   }
+}
+
+function csvCell(value) {
+  if (value === null || value === undefined) return '';
+  let text;
+  if (value instanceof Uint8Array) {
+    text = 'base64:' + btoa(Array.from(value, byte => String.fromCharCode(byte)).join(''));
+  } else {
+    text = String(value);
+  }
+  return /[",\\r\\n]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text;
+}
+
+function exportResults(format) {
+  if (!lastResults.length) return;
+  const payload = lastResults.map(result => {
+    const rows = result.values.map(row => Object.fromEntries(
+      result.columns.map((column, index) => [column, row[index] instanceof Uint8Array
+        ? { type: 'base64', data: btoa(Array.from(row[index], byte => String.fromCharCode(byte)).join('')) }
+        : row[index]])
+    ));
+    if (format === 'json') return { columns: result.columns, rows };
+    return result.columns.map(csvCell).join(',') + '\\r\\n' +
+      result.values.map(row => row.map(csvCell).join(',')).join('\\r\\n');
+  });
+  const content = format === 'json'
+    ? JSON.stringify(payload, null, 2)
+    : payload.join('\\r\\n\\r\\n');
+  const type = format === 'json' ? 'application/json;charset=utf-8' : 'text/csv;charset=utf-8';
+  const extension = format === 'json' ? 'json' : 'csv';
+  downloadBlob(new Blob(['\\uFEFF', content], { type }), 'query-results.' + extension);
+}
+
+function parseCsv(source) {
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i];
+    if (quoted) {
+      if (char === '"' && source[i + 1] === '"') { cell += '"'; i++; }
+      else if (char === '"') quoted = false;
+      else cell += char;
+    } else if (char === '"' && cell.length === 0) quoted = true;
+    else if (char === ',') { row.push(cell); cell = ''; }
+    else if (char === '\\n' || char === '\\r') {
+      if (char === '\\r' && source[i + 1] === '\\n') i++;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += char;
+  }
+  if (quoted) throw new Error('CSVの引用符が閉じられていません。');
+  if (cell.length || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(values => values.some(value => value !== ''));
+}
+
+function inferSqlType(values) {
+  const present = values.filter(value => value !== null && value !== undefined && value !== '');
+  if (!present.length) return 'TEXT';
+  if (present.every(value => typeof value === 'boolean' || (typeof value === 'number' && Number.isInteger(value)))) return 'INTEGER';
+  if (present.every(value => typeof value === 'number' && Number.isFinite(value))) return 'REAL';
+  return 'TEXT';
+}
+
+async function importTabularFile(file) {
+  const source = await file.text();
+  let columns;
+  let rows;
+  if (file.name.toLowerCase().endsWith('.json')) {
+    const parsed = JSON.parse(source);
+    if (!Array.isArray(parsed) || !parsed.length || parsed.some(item => !item || typeof item !== 'object' || Array.isArray(item))) {
+      throw new Error('JSONはオブジェクトの配列にしてください。');
+    }
+    columns = [...new Set(parsed.flatMap(item => Object.keys(item)))];
+    rows = parsed.map(item => columns.map(column => {
+      const value = item[column];
+      return value && typeof value === 'object' ? JSON.stringify(value) : value ?? null;
+    }));
+  } else {
+    const parsed = parseCsv(source.replace(/^\\uFEFF/, ''));
+    if (parsed.length < 2) throw new Error('CSVにはヘッダーと1行以上のデータが必要です。');
+    columns = parsed[0].map((value, index) => value.trim() || 'column_' + (index + 1));
+    rows = parsed.slice(1).map(row => columns.map((_, index) => row[index] ?? null));
+    if (rows.some(row => row.length !== columns.length)) throw new Error('CSVの列数が一致しません。');
+  }
+  if (!columns.length || columns.length > 200) throw new Error('列数は1〜200列にしてください。');
+  if (rows.length > 100000) throw new Error('一度に取り込める行数は100,000行までです。');
+  if (new Set(columns).size !== columns.length) throw new Error('列名が重複しています。');
+
+  const tableName = prompt('取り込み先のテーブル名を入力してください', file.name.replace(/\\.[^.]+$/, '').replace(/[^\\p{L}\\p{N}_]/gu, '_'));
+  if (!tableName?.trim()) return;
+  const definitions = columns.map((column, index) => {
+    const values = rows.map(row => row[index]);
+    return quoteId(column) + ' ' + inferSqlType(values);
+  });
+  const sql = 'CREATE TABLE ' + quoteId(tableName.trim()) + ' (' + definitions.join(', ') + ')';
+  db.run(sql);
+  const placeholders = columns.map(() => '?').join(', ');
+  const statement = db.prepare('INSERT INTO ' + quoteId(tableName.trim()) + ' VALUES (' + placeholders + ')');
+  try {
+    db.run('BEGIN');
+    for (const row of rows) {
+      statement.run(row.map(value => value === '' ? null : value));
+    }
+    db.run('COMMIT');
+  } catch (error) {
+    try { db.run('ROLLBACK'); } catch {}
+    db.run('DROP TABLE IF EXISTS ' + quoteId(tableName.trim()));
+    throw error;
+  } finally {
+    statement.free();
+  }
+  await persist();
+  renderSchema();
+  $('query-status').textContent = rows.length.toLocaleString('ja-JP') + ' rows imported';
 }
 
 function downloadBlob(blob, name) {
@@ -444,6 +619,29 @@ function bind() {
   });
   $('refresh-schema').addEventListener('click', renderSchema);
   $('export-db').addEventListener('click', exportDatabase);
+  $('export-csv').addEventListener('click', () => exportResults('csv'));
+  $('export-json').addEventListener('click', () => exportResults('json'));
+  $('query-history').addEventListener('change', event => {
+    $('restore-history').disabled = event.target.value === '';
+  });
+  $('restore-history').addEventListener('click', () => {
+    const item = queryHistory[Number($('query-history').value)];
+    if (!item) return;
+    $('sql-editor').value = item.sql;
+    $('sql-editor').focus();
+  });
+  $('import-data-button').addEventListener('click', () => $('import-data-file').click());
+  $('import-data-file').addEventListener('change', async event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      await importTabularFile(file);
+    } catch (error) {
+      alert('CSV / JSONを取り込めませんでした: ' + error.message);
+    } finally {
+      event.target.value = '';
+    }
+  });
   $('delete-db').addEventListener('click', deleteDatabase);
   $('import-button').addEventListener('click', () => $('import-file').click());
 
