@@ -19,6 +19,6 @@
 | [Dexie.js](https://dexie.org/) | IndexedDBのクエリ・トランザクション | 移行、同期は別要件 | 候補 |
 | [idb](https://github.com/jakearchibald/idb) | IndexedDBのPromise化 | 高水準の検索・同期は別途 | 候補 |
 | [PouchDB](https://pouchdb.com/) | ローカル文書DB・CouchDB同期 | 競合・サーバー・認証 | 候補 |
-| [sql.js](https://sql.js.org/) | SQLiteをWASMで動かす | 永続化とメモリ制約 | 候補 |
+| [sql.js](https://sql.js.org/) | SQLiteをWASMで動かす | DB全体のexport/importによるメモリ・保存コスト | Database Studio採用 |\n| [SQLite公式WASM](https://github.com/sqlite/sqlite-wasm) | SQLite公式WASM・Worker・OPFS | COOP/COEP、ブラウザ互換性、VFS選定 | 次期評価 |\n| [PGlite](https://pglite.dev/) | PostgreSQL WASM・IndexedDB永続化 | 単一接続、初期化・メモリ・拡張 | 次期候補 |\n| [DuckDB-Wasm](https://duckdb.org/docs/clients/wasm/overview) | ブラウザ内分析SQL | OLTP用途との違い、Worker・メモリ | 分析用途候補 |
 | [Yjs](https://docs.yjs.dev/) | CRDTによる共同編集 | 通信・認証・永続化は設計が必要 | 候補 |
 | [Automerge](https://automerge.org/) | CRDTデータと変更履歴 | 履歴サイズ・同期接続 | 候補 |
