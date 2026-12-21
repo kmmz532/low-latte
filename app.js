@@ -110,7 +110,7 @@ function renderHistory() {
     const option = document.createElement('option');
     option.value = String(index);
     const date = new Date(item.at).toLocaleString('ja-JP');
-    const summary = item.sql.replace(/\\s+/g, ' ').slice(0, 64);
+    const summary = item.sql.replace(/\s+/g, ' ').slice(0, 64);
     option.textContent = date + ' — ' + summary;
     select.append(option);
   });
@@ -421,7 +421,7 @@ function csvCell(value) {
   } else {
     text = String(value);
   }
-  return /[",\\r\\n]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text;
+  return /[",\r\n]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text;
 }
 
 function exportResults(format) {
@@ -433,15 +433,15 @@ function exportResults(format) {
         : row[index]])
     ));
     if (format === 'json') return { columns: result.columns, rows };
-    return result.columns.map(csvCell).join(',') + '\\r\\n' +
-      result.values.map(row => row.map(csvCell).join(',')).join('\\r\\n');
+    return result.columns.map(csvCell).join(',') + '\r\n' +
+      result.values.map(row => row.map(csvCell).join(',')).join('\r\n');
   });
   const content = format === 'json'
     ? JSON.stringify(payload, null, 2)
-    : payload.join('\\r\\n\\r\\n');
+    : payload.join('\r\n\r\n');
   const type = format === 'json' ? 'application/json;charset=utf-8' : 'text/csv;charset=utf-8';
   const extension = format === 'json' ? 'json' : 'csv';
-  downloadBlob(new Blob(['\\uFEFF', content], { type }), 'query-results.' + extension);
+  downloadBlob(new Blob(['\uFEFF', content], { type }), 'query-results.' + extension);
 }
 
 function parseCsv(source) {
@@ -457,8 +457,8 @@ function parseCsv(source) {
       else cell += char;
     } else if (char === '"' && cell.length === 0) quoted = true;
     else if (char === ',') { row.push(cell); cell = ''; }
-    else if (char === '\\n' || char === '\\r') {
-      if (char === '\\r' && source[i + 1] === '\\n') i++;
+    else if (char === '\n' || char === '\r') {
+      if (char === '\r' && source[i + 1] === '\n') i++;
       row.push(cell); rows.push(row); row = []; cell = '';
     } else cell += char;
   }
@@ -490,17 +490,18 @@ async function importTabularFile(file) {
       return value && typeof value === 'object' ? JSON.stringify(value) : value ?? null;
     }));
   } else {
-    const parsed = parseCsv(source.replace(/^\\uFEFF/, ''));
+    const parsed = parseCsv(source.replace(/^\uFEFF/, ''));
     if (parsed.length < 2) throw new Error('CSVにはヘッダーと1行以上のデータが必要です。');
     columns = parsed[0].map((value, index) => value.trim() || 'column_' + (index + 1));
-    rows = parsed.slice(1).map(row => columns.map((_, index) => row[index] ?? null));
-    if (rows.some(row => row.length !== columns.length)) throw new Error('CSVの列数が一致しません。');
+    const dataRows = parsed.slice(1);
+    if (dataRows.some(row => row.length !== columns.length)) throw new Error('CSVの列数が一致しません。');
+    rows = dataRows.map(row => columns.map((_, index) => row[index] ?? null));
   }
   if (!columns.length || columns.length > 200) throw new Error('列数は1〜200列にしてください。');
   if (rows.length > 100000) throw new Error('一度に取り込める行数は100,000行までです。');
   if (new Set(columns).size !== columns.length) throw new Error('列名が重複しています。');
 
-  const tableName = prompt('取り込み先のテーブル名を入力してください', file.name.replace(/\\.[^.]+$/, '').replace(/[^\\p{L}\\p{N}_]/gu, '_'));
+  const tableName = prompt('取り込み先のテーブル名を入力してください', file.name.replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N}_]/gu, '_'));
   if (!tableName?.trim()) return;
   const definitions = columns.map((column, index) => {
     const values = rows.map(row => row[index]);
@@ -513,7 +514,7 @@ async function importTabularFile(file) {
   try {
     db.run('BEGIN');
     for (const row of rows) {
-      statement.run(row.map(value => value === '' ? null : value));
+      statement.run(row.map(value => value === '' ? null : typeof value === 'boolean' ? Number(value) : value));
     }
     db.run('COMMIT');
   } catch (error) {
