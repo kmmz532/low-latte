@@ -26,7 +26,7 @@
 
 - UIはSQLiteエンジンを専用Worker RPC経由で操作する。エンジン共通契約・永続化境界・結果正規化の詳細は [database-engine-boundary](decisions/database-engine-boundary.md) に定義。現時点で実装済みのエンジンはSQLiteのみ。
 - MVPの実エンジンはSQLite WASM（sql.js）。SQLiteデータベースファイルとの互換性と軽い導入を優先する。
-- sql.jsはメモリ上で動作するため、永続化はIndexedDBへエクスポート済みSQLiteバイト列を保存する。これはDB全体のシリアライズであり、大規模DBには不向き。メモリと容量の実測後にSQLite公式WASM + OPFSを比較する。
+- sql.jsはメモリ上で動作するため、永続化はIndexedDBへエクスポート済みSQLiteバイト列を保存する。これはDB全体のシリアライズであり、大規模DBには不向き。DBレコードにはengineId / engineVersion / storageKind / recordVersionを保持し、旧レコードはSQLiteとして移行する。メモリと容量の実測後にSQLite公式WASM + OPFSを比較する。
 - SQLite WASMの初期化・SQL実行・スキーマ/テーブル参照・CSV/JSON取込・DB exportは専用Web Workerへ分離。UIスレッドでDOM更新とIndexedDB連携を行う。
 - SQL停止は同期処理中のWorkerをterminateし、実行直前に取得したDBスナップショットを新しいWorkerへ復元する方式。途中までの変更を残さないが、DB全体のスナップショット取得・復元コストがある。大容量DBではOPFS方式と合わせて再設計する。
 - CSV / JSON取込は新規テーブル作成方式。CSVは1行目を列名、JSONはオブジェクト配列を想定し、列型は簡易推定する。高度な型指定や既存テーブルへのappendは未対応。
