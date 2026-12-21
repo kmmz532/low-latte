@@ -476,6 +476,7 @@ function inferSqlType(values) {
 }
 
 async function importTabularFile(file) {
+  if (file.size > 25 * 1024 * 1024) throw new Error('ファイルサイズは25MBまでです。');
   const source = await file.text();
   let columns;
   let rows;
@@ -577,6 +578,7 @@ async function deleteDatabase() {
   db.close();
   db = null;
   await removeRecord(id);
+  try { localStorage.removeItem('database-studio:history:' + id); } catch {}
   databases = databases.filter(item => item.id !== id);
 
   if (databases.length) {
