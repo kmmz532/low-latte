@@ -1,26 +1,488 @@
-const $ = id => document.getElementById(id), DB_NAME='database-studio', STORE='databases';
-const SAMPLE_SQL=['CREATE TABLE IF NOT EXISTS users (','  id INTEGER PRIMARY KEY,','  name TEXT NOT NULL,','  email TEXT UNIQUE,','  created_at TEXT DEFAULT CURRENT_TIMESTAMP',');','','INSERT OR IGNORE INTO users (name, email) VALUES',"  ('Alice', 'alice@example.com'),","  ('Bob', 'bob@example.com');",'','SELECT * FROM users;'].join('\n');
-let SQL,databases=[],activeId=null,db=null,selectedTable=null,busy=false;
-function openStore(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>req.result.createObjectStore(STORE,{keyPath:'id'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
-async function storeRequest(mode,action){const handle=await openStore();try{return await new Promise((resolve,reject)=>{const tx=handle.transaction(STORE,mode),req=action(tx.objectStore(STORE));req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);tx.onabort=()=>reject(tx.error);});}finally{handle.close();}}
-const getAll=()=>storeRequest('readonly',s=>s.getAll()),putRecord=r=>storeRequest('readwrite',s=>s.put(r)),removeRecord=id=>storeRequest('readwrite',s=>s.delete(id));
-const quoteId=name=>'"'+String(name).replaceAll('"','""')+'"';
-async function persist(){if(!db||!activeId)return;const r=databases.find(x=>x.id===activeId);if(!r)return;r.bytes=db.export();r.updatedAt=Date.now();await putRecord(r);$('save-status').textContent='保存済み · '+new Date(r.updatedAt).toLocaleTimeString('ja-JP');$('db-meta').textContent='最終保存 '+new Date(r.updatedAt).toLocaleString('ja-JP');}
-function setStatus(s){$('query-status').textContent=s;}
-function renderDatabases(){const list=$('database-list');list.replaceChildren();for(const item of databases){const li=document.createElement('li'),b=document.createElement('button'),glyph=document.createElement('span'),name=document.createElement('span');b.type='button';b.className='database-item';b.setAttribute('aria-current',String(item.id===activeId));glyph.className='db-symbol';glyph.textContent='▤';name.textContent=item.name;b.append(glyph,name);b.addEventListener('click',()=>activate(item.id));li.append(b);list.append(li);}}
-function renderTableEmpty(){ $('data-title').textContent='データ';$('data-meta').textContent='テーブルを選択してください';const target=$('table-data');target.replaceChildren();const e=document.createElement('div'),g=document.createElement('span'),p=document.createElement('p');e.className='empty-result';g.textContent='▤';p.textContent='左のテーブル名を選択するとレコードを表示します。';e.append(g,p);target.append(e);}
-function appendTable(container,columns,values){const wrap=document.createElement('div'),table=document.createElement('table'),head=document.createElement('thead'),tr=document.createElement('tr');wrap.className='table-wrap';for(const col of columns){const th=document.createElement('th');th.textContent=col;tr.append(th);}head.append(tr);table.append(head);const body=document.createElement('tbody');for(const row of values){const line=document.createElement('tr');for(const value of row){const td=document.createElement('td');if(value===null){td.textContent='NULL';td.className='null';}else if(value instanceof Uint8Array)td.textContent='BLOB ('+value.byteLength+' bytes)';else td.textContent=String(value);line.append(td);}body.append(line);}table.append(body);wrap.append(table);container.append(wrap);}
-function renderTableEmptyMessage(message){const target=$('table-data');target.replaceChildren();const p=document.createElement('p');p.className='muted';p.textContent=message;target.append(p);}
-function showTable(name){selectedTable=name;const quoted=quoteId(name),result=db.exec('SELECT * FROM '+quoted+' LIMIT 200'),count=db.exec('SELECT COUNT(*) FROM '+quoted)[0]?.values[0]?.[0]??0,container=$('table-data');container.replaceChildren();$('data-title').textContent=name;$('data-meta').textContent=Number(count).toLocaleString('ja-JP')+' rows · 最大200件表示';if(result[0])appendTable(container,result[0].columns,result[0].values);else renderTableEmptyMessage('レコードはありません。');for(const b of $('table-list').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.table===name));}
-function renderSchema(){if(!db)return;const r=db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"),tables=r[0]?.values.map(row=>row[0])||[],list=$('table-list');list.replaceChildren();if(!tables.length){const p=document.createElement('p');p.className='muted';p.textContent='テーブルはまだありません。';list.append(p);}for(const name of tables){const b=document.createElement('button'),g=document.createElement('span'),label=document.createElement('span');b.type='button';b.dataset.table=name;b.setAttribute('aria-pressed',String(name===selectedTable));g.className='table-glyph';g.textContent='▦';label.textContent=name;b.append(g,label);b.addEventListener('click',()=>showTable(name));list.append(b);}if(selectedTable&&!tables.includes(selectedTable)){selectedTable=null;renderTableEmpty();}if(selectedTable)showTable(selectedTable);}
-function renderResults(results){const target=$('query-results');target.replaceChildren();if(!results.length){const e=document.createElement('div'),p=document.createElement('p');e.className='empty-result';p.textContent='実行しました。表示する行はありません。';e.append(p);target.append(e);$('result-count').textContent='0 rows';return;}let total=0;results.forEach((r,i)=>{total+=r.values.length;const section=document.createElement('section'),label=document.createElement('div');section.className='result-set';label.className='result-set-label';label.textContent='Result '+(i+1)+' · '+r.values.length+' rows';section.append(label);appendTable(section,r.columns,r.values);target.append(section);});$('result-count').textContent=total.toLocaleString('ja-JP')+' rows';}
-async function activate(id){const record=databases.find(x=>x.id===id);if(!record)return;if(db)db.close();activeId=id;db=new SQL.Database(new Uint8Array(record.bytes));selectedTable=null;$('database-name').textContent=record.name;$('db-meta').textContent='ブラウザ内に保存 · SQLite';$('query-results').replaceChildren();$('result-count').textContent='結果はここに表示されます';renderDatabases();renderSchema();renderTableEmpty();setStatus('待機中');}
-async function createDatabase(name){const clean=name.trim();if(!clean)throw new Error('データベース名を入力してください。');const empty=new SQL.Database(),record={id:crypto.randomUUID(),name:clean,bytes:empty.export(),createdAt:Date.now(),updatedAt:Date.now()};empty.close();databases.push(record);await putRecord(record);await activate(record.id);}
-async function runQuery(){if(!db||busy)return;const sql=$('sql-editor').value.trim();if(!sql)return;busy=true;$('run-query').disabled=true;$('query-error').hidden=true;$('query-error').textContent='';setStatus('実行中…');const start=performance.now();let results;try{results=db.exec(sql);}catch(error){$('query-error').textContent=error.message;$('query-error').hidden=false;try{await persist();renderSchema();}catch(saveError){$('query-error').textContent+='\n保存エラー: '+saveError.message;}setStatus('エラー');busy=false;$('run-query').disabled=false;return;}renderResults(results);renderSchema();try{await persist();setStatus('完了 · '+Math.round(performance.now()-start)+' ms');}catch(error){$('query-error').textContent='SQLは実行されましたが、ブラウザへの保存に失敗しました: '+error.message;$('query-error').hidden=false;setStatus('保存エラー');}finally{busy=false;$('run-query').disabled=false;}}
-function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}
-function exportDatabase(){if(!db)return;const record=databases.find(x=>x.id===activeId),name=(record?.name||'database').replace(/[\\/:*?"<>|]/g,'_');downloadBlob(new Blob([db.export()],{type:'application/vnd.sqlite3'}),name+'.sqlite');}
-async function importDatabase(file){const input=new Uint8Array(await file.arrayBuffer()),imported=new SQL.Database(input),name=file.name.replace(/\.(sqlite3?|db)$/i,'')||'Imported database',record={id:crypto.randomUUID(),name,bytes:imported.export(),createdAt:Date.now(),updatedAt:Date.now()};imported.close();databases.push(record);await putRecord(record);await activate(record.id);}
-async function deleteDatabase(){const record=databases.find(x=>x.id===activeId);if(!record)return;if(!confirm('「'+record.name+'」を削除します。この操作は取り消せません。'))return;const id=activeId;db.close();db=null;await removeRecord(id);databases=databases.filter(x=>x.id!==id);if(databases.length)await activate(databases[0].id);else await createDatabase('My database');}
-function bind(){$('new-database').addEventListener('click',()=>{$('new-name').value='My database';$('new-dialog').showModal();$('new-name').focus();});$('sidebar-new').addEventListener('click',()=>$('new-database').click());$('new-form').addEventListener('submit',async e=>{e.preventDefault();try{await createDatabase($('new-name').value);$('new-dialog').close();}catch(error){alert(error.message);}});$('new-form').querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$('new-dialog').close()));$('run-query').addEventListener('click',runQuery);$('sql-editor').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();runQuery();}});$('sample-query').addEventListener('click',()=>{$('sql-editor').value=SAMPLE_SQL;$('sql-editor').focus();});$('refresh-schema').addEventListener('click',renderSchema);$('export-db').addEventListener('click',exportDatabase);$('delete-db').addEventListener('click',deleteDatabase);$('import-button').addEventListener('click',()=>$('import-file').click());$('import-file').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{await importDatabase(file);}catch(error){alert('SQLiteデータベースを開けませんでした: '+error.message);}finally{e.target.value='';}});}
-async function start(){bind();const {default:initSqlJs}=await import('https://cdn.jsdelivr.net/npm/sql.js@1.13.0/+esm');SQL=await initSqlJs({locateFile:file=>'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/'+file});databases=await getAll();if(databases.length)await activate(databases[0].id);else await createDatabase('My database');$('startup').hidden=true;$('app').hidden=false;}
-start().catch(error=>{$('startup').textContent='起動できませんでした: '+error.message;console.error(error);});
+const $ = id => document.getElementById(id);
+const DB_NAME = 'database-studio';
+const STORE = 'databases';
+const SAMPLE_SQL = [
+  'CREATE TABLE IF NOT EXISTS users (',
+  '  id INTEGER PRIMARY KEY,',
+  '  name TEXT NOT NULL,',
+  '  email TEXT UNIQUE,',
+  '  created_at TEXT DEFAULT CURRENT_TIMESTAMP',
+  ');',
+  '',
+  'INSERT OR IGNORE INTO users (name, email) VALUES',
+  "  ('Alice', 'alice@example.com'),",
+  "  ('Bob', 'bob@example.com');",
+  '',
+  'SELECT * FROM users;'
+].join('\n');
+
+let SQL;
+let databases = [];
+let activeId = null;
+let db = null;
+let selectedTable = null;
+let busy = false;
+
+function openStore() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore(STORE, { keyPath: 'id' });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function storeRequest(mode, action) {
+  const handle = await openStore();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = handle.transaction(STORE, mode);
+      const request = action(transaction.objectStore(STORE));
+      let result;
+      request.onsuccess = () => { result = request.result; };
+      request.onerror = () => reject(request.error);
+      transaction.oncomplete = () => resolve(result);
+      transaction.onabort = () => reject(transaction.error);
+      transaction.onerror = () => reject(transaction.error);
+    });
+  } finally {
+    handle.close();
+  }
+}
+
+const getAll = () => storeRequest('readonly', store => store.getAll());
+const putRecord = record => storeRequest('readwrite', store => store.put(record));
+const removeRecord = id => storeRequest('readwrite', store => store.delete(id));
+const quoteId = name => '"' + String(name).replaceAll('"', '""') + '"';
+
+async function persist() {
+  if (!db || !activeId) return;
+  const record = databases.find(item => item.id === activeId);
+  if (!record) return;
+
+  record.bytes = db.export();
+  record.updatedAt = Date.now();
+  await putRecord(record);
+
+  $('save-status').textContent = '保存済み · ' + new Date(record.updatedAt).toLocaleTimeString('ja-JP');
+  $('db-meta').textContent = '最終保存 ' + new Date(record.updatedAt).toLocaleString('ja-JP');
+}
+
+function setStatus(message) {
+  $('query-status').textContent = message;
+}
+
+function renderDatabases() {
+  const list = $('database-list');
+  list.replaceChildren();
+
+  for (const item of databases) {
+    const li = document.createElement('li');
+    const button = document.createElement('button');
+    const glyph = document.createElement('span');
+    const name = document.createElement('span');
+
+    button.type = 'button';
+    button.className = 'database-item';
+    button.setAttribute('aria-current', String(item.id === activeId));
+    glyph.className = 'db-symbol';
+    glyph.textContent = '▤';
+    name.textContent = item.name;
+
+    button.append(glyph, name);
+    button.addEventListener('click', () => activate(item.id));
+    li.append(button);
+    list.append(li);
+  }
+}
+
+function renderTableEmpty() {
+  $('data-title').textContent = 'データ';
+  $('data-meta').textContent = 'テーブルを選択してください';
+
+  const target = $('table-data');
+  const empty = document.createElement('div');
+  const glyph = document.createElement('span');
+  const message = document.createElement('p');
+
+  empty.className = 'empty-result';
+  glyph.textContent = '▤';
+  message.textContent = '左のテーブル名を選択するとレコードを表示します。';
+  empty.append(glyph, message);
+  target.replaceChildren(empty);
+}
+
+function renderTableEmptyMessage(message) {
+  const target = $('table-data');
+  const paragraph = document.createElement('p');
+  paragraph.className = 'muted';
+  paragraph.textContent = message;
+  target.replaceChildren(paragraph);
+}
+
+function appendTable(container, columns, values) {
+  const wrapper = document.createElement('div');
+  const table = document.createElement('table');
+  const head = document.createElement('thead');
+  const headerRow = document.createElement('tr');
+
+  wrapper.className = 'table-wrap';
+
+  for (const column of columns) {
+    const th = document.createElement('th');
+    th.textContent = column;
+    headerRow.append(th);
+  }
+
+  head.append(headerRow);
+  table.append(head);
+
+  const body = document.createElement('tbody');
+  for (const row of values) {
+    const tr = document.createElement('tr');
+
+    for (const value of row) {
+      const td = document.createElement('td');
+
+      if (value === null) {
+        td.textContent = 'NULL';
+        td.className = 'null';
+      } else if (value instanceof Uint8Array) {
+        td.textContent = 'BLOB (' + value.byteLength + ' bytes)';
+      } else {
+        td.textContent = String(value);
+      }
+
+      tr.append(td);
+    }
+
+    body.append(tr);
+  }
+
+  table.append(body);
+  wrapper.append(table);
+  container.append(wrapper);
+}
+
+function showTable(name) {
+  selectedTable = name;
+  const quotedName = quoteId(name);
+  const result = db.exec('SELECT * FROM ' + quotedName + ' LIMIT 200');
+  const count = db.exec('SELECT COUNT(*) FROM ' + quotedName)[0]?.values[0]?.[0] ?? 0;
+  const container = $('table-data');
+
+  $('data-title').textContent = name;
+  $('data-meta').textContent = Number(count).toLocaleString('ja-JP') + ' rows · 最大200件表示';
+  container.replaceChildren();
+
+  if (result[0]) {
+    appendTable(container, result[0].columns, result[0].values);
+  } else {
+    renderTableEmptyMessage('レコードはありません。');
+  }
+
+  for (const button of $('table-list').querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.table === name));
+  }
+}
+
+function renderSchema() {
+  if (!db) return;
+
+  const result = db.exec(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+  );
+  const tables = result[0]?.values.map(row => row[0]) || [];
+  const list = $('table-list');
+  list.replaceChildren();
+
+  if (!tables.length) {
+    const paragraph = document.createElement('p');
+    paragraph.className = 'muted';
+    paragraph.textContent = 'テーブルはまだありません。';
+    list.append(paragraph);
+  }
+
+  for (const name of tables) {
+    const button = document.createElement('button');
+    const glyph = document.createElement('span');
+    const label = document.createElement('span');
+
+    button.type = 'button';
+    button.dataset.table = name;
+    button.setAttribute('aria-pressed', String(name === selectedTable));
+    glyph.className = 'table-glyph';
+    glyph.textContent = '▦';
+    label.textContent = name;
+
+    button.append(glyph, label);
+    button.addEventListener('click', () => showTable(name));
+    list.append(button);
+  }
+
+  if (selectedTable && !tables.includes(selectedTable)) {
+    selectedTable = null;
+    renderTableEmpty();
+  }
+  if (selectedTable) showTable(selectedTable);
+}
+
+function renderResults(results) {
+  const target = $('query-results');
+  target.replaceChildren();
+
+  if (!results.length) {
+    const empty = document.createElement('div');
+    const paragraph = document.createElement('p');
+    empty.className = 'empty-result';
+    paragraph.textContent = '実行しました。表示する行はありません。';
+    empty.append(paragraph);
+    target.append(empty);
+    $('result-count').textContent = '0 rows';
+    return;
+  }
+
+  let total = 0;
+  results.forEach((result, index) => {
+    total += result.values.length;
+
+    const section = document.createElement('section');
+    const label = document.createElement('div');
+    section.className = 'result-set';
+    label.className = 'result-set-label';
+    label.textContent = 'Result ' + (index + 1) + ' · ' + result.values.length + ' rows';
+
+    section.append(label);
+    appendTable(section, result.columns, result.values);
+    target.append(section);
+  });
+
+  $('result-count').textContent = total.toLocaleString('ja-JP') + ' rows';
+}
+
+async function activate(id) {
+  const record = databases.find(item => item.id === id);
+  if (!record) return;
+
+  if (db) db.close();
+
+  activeId = id;
+  db = new SQL.Database(new Uint8Array(record.bytes));
+  selectedTable = null;
+
+  $('database-name').textContent = record.name;
+  $('db-meta').textContent = 'ブラウザ内に保存 · SQLite';
+  $('query-results').replaceChildren();
+  $('result-count').textContent = '結果はここに表示されます';
+
+  renderDatabases();
+  renderSchema();
+  renderTableEmpty();
+  setStatus('待機中');
+}
+
+async function createDatabase(name) {
+  const cleanName = name.trim();
+  if (!cleanName) throw new Error('データベース名を入力してください。');
+
+  const emptyDatabase = new SQL.Database();
+  const record = {
+    id: crypto.randomUUID(),
+    name: cleanName,
+    bytes: emptyDatabase.export(),
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+  emptyDatabase.close();
+
+  databases.push(record);
+  await putRecord(record);
+  await activate(record.id);
+}
+
+async function runQuery() {
+  if (!db || busy) return;
+
+  const sql = $('sql-editor').value.trim();
+  if (!sql) return;
+
+  busy = true;
+  $('run-query').disabled = true;
+  $('query-error').hidden = true;
+  $('query-error').textContent = '';
+  setStatus('実行中…');
+
+  const startedAt = performance.now();
+  let results;
+
+  try {
+    results = db.exec(sql);
+  } catch (error) {
+    $('query-error').textContent = error.message;
+    $('query-error').hidden = false;
+
+    try {
+      await persist();
+      renderSchema();
+    } catch (saveError) {
+      $('query-error').textContent += '\n保存エラー: ' + saveError.message;
+    }
+
+    setStatus('エラー');
+    busy = false;
+    $('run-query').disabled = false;
+    return;
+  }
+
+  renderResults(results);
+  renderSchema();
+
+  try {
+    await persist();
+    setStatus('完了 · ' + Math.round(performance.now() - startedAt) + ' ms');
+  } catch (error) {
+    $('query-error').textContent =
+      'SQLは実行されましたが、ブラウザへの保存に失敗しました: ' + error.message;
+    $('query-error').hidden = false;
+    setStatus('保存エラー');
+  } finally {
+    busy = false;
+    $('run-query').disabled = false;
+  }
+}
+
+function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+function exportDatabase() {
+  if (!db) return;
+
+  const record = databases.find(item => item.id === activeId);
+  const name = (record?.name || 'database').replace(/[\\/:*?"<>|]/g, '_');
+  downloadBlob(
+    new Blob([db.export()], { type: 'application/vnd.sqlite3' }),
+    name + '.sqlite'
+  );
+}
+
+async function importDatabase(file) {
+  const input = new Uint8Array(await file.arrayBuffer());
+  const imported = new SQL.Database(input);
+  const name = file.name.replace(/\.(sqlite3?|db)$/i, '') || 'Imported database';
+  const record = {
+    id: crypto.randomUUID(),
+    name,
+    bytes: imported.export(),
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+
+  imported.close();
+  databases.push(record);
+  await putRecord(record);
+  await activate(record.id);
+}
+
+async function deleteDatabase() {
+  const record = databases.find(item => item.id === activeId);
+  if (!record) return;
+
+  if (!confirm('「' + record.name + '」を削除します。この操作は取り消せません。')) return;
+
+  const id = activeId;
+  db.close();
+  db = null;
+  await removeRecord(id);
+  databases = databases.filter(item => item.id !== id);
+
+  if (databases.length) {
+    await activate(databases[0].id);
+  } else {
+    await createDatabase('My database');
+  }
+}
+
+function bind() {
+  $('new-database').addEventListener('click', () => {
+    $('new-name').value = 'My database';
+    $('new-dialog').showModal();
+    $('new-name').focus();
+  });
+  $('sidebar-new').addEventListener('click', () => $('new-database').click());
+
+  $('new-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    try {
+      await createDatabase($('new-name').value);
+      $('new-dialog').close();
+    } catch (error) {
+      alert(error.message);
+    }
+  });
+  $('new-form').querySelectorAll('[data-close]').forEach(button => {
+    button.addEventListener('click', () => $('new-dialog').close());
+  });
+
+  $('run-query').addEventListener('click', runQuery);
+  $('sql-editor').addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+      event.preventDefault();
+      runQuery();
+    }
+  });
+  $('sample-query').addEventListener('click', () => {
+    $('sql-editor').value = SAMPLE_SQL;
+    $('sql-editor').focus();
+  });
+  $('refresh-schema').addEventListener('click', renderSchema);
+  $('export-db').addEventListener('click', exportDatabase);
+  $('delete-db').addEventListener('click', deleteDatabase);
+  $('import-button').addEventListener('click', () => $('import-file').click());
+
+  $('import-file').addEventListener('change', async event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      await importDatabase(file);
+    } catch (error) {
+      alert('SQLiteデータベースを開けませんでした: ' + error.message);
+    } finally {
+      event.target.value = '';
+    }
+  });
+}
+
+async function start() {
+  bind();
+
+  const { default: initSqlJs } = await import(
+    'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/+esm'
+  );
+  SQL = await initSqlJs({
+    locateFile: file => 'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/' + file
+  });
+
+  databases = await getAll();
+  if (databases.length) {
+    await activate(databases[0].id);
+  } else {
+    await createDatabase('My database');
+  }
+
+  $('startup').hidden = true;
+  $('app').hidden = false;
+}
+
+start().catch(error => {
+  $('startup').textContent = '起動できませんでした: ' + error.message;
+  console.error(error);
+});
