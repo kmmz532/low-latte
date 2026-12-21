@@ -5,7 +5,6 @@
 | 候補・公式資料 | 委譲できる処理・適用条件 | 制約・比較点 | 状態 |
 | --- | --- | --- | --- |
 | [Bootstrap](https://getbootstrap.com/) | グリッド・モーダル・メニューをまとめて利用 | クラス記述量と独自テーマ | 過去採用 |
-| [Beer CSS](https://www.beercss.com/) | Material Design 3のHTML中心UI。scoped CSSで既存スタイルと共存可能 | 5.0.3を隔離ページで試作。対話部品・アクセシビリティ・既存CSSとの衝突・オフライン配布を検証してから採否判断 | 試作中 |
 | [MUI](https://mui.com/material-ui/) | ReactのMaterial Designコンポーネント | React依存、上位製品の料金・ライセンス | 候補 |
 | [Material Web](https://github.com/material-components/material-web) | Material Design 3のWeb Components | 公式にmaintenance mode。新規採用は保留 | 保守上の注意 |
 | [Web Awesome](https://github.com/shoelace-style/webawesome) | フレームワーク非依存のWeb Components | Free/Proの機能差、配布方法 | 公式確認 |
@@ -27,9 +26,20 @@
 | [Iconify](https://iconify.design/) | 多様なアイコンセット | セットごとのライセンス、外部取得 | 候補 |
 
 
-## Database Studio UI評価（2026-12-21）
 
-- Beer CSS 5.0.3はMIT、CDN配布とscoped CSSを公式READMEで確認。CSSの適用範囲を評価ページ内の `.beer` に限定できるため、既存画面と並べて比較する試作を `experiments/ui-library-evaluation.html` に用意した。
-- Beer CSSは候補であり、本体採用は未決定。キーボード・フォーカス、dialog、select、list、mobile density、dark theme、オフライン時の配布、実際のCSS削減量を確認してから決める。
-- Material Webは公式にmaintenance modeのため、新規採用候補から外す。
-- Split.js 1.6.5は幅調整の小さな機能を提供するが、現在の要件であるキーボード操作・折りたたみ・ARIA・設定保存をまとめて提供しない。公開情報の最終公開時期も古く、現状は採用しない。既存のCSS Gridとネイティブseparatorを維持し、責務を小さく保つ。
+## Database Studioの選択（2026-12-21）
+
+候補を用途別に比較した結果、現段階ではUIライブラリを導入せず、ネイティブHTML/CSSとブラウザ標準APIを継続する。
+
+| 方式 | 適合性 | 判断 |
+| --- | --- | --- |
+| ネイティブHTML + CSSカスタムプロパティ + 標準API | 現在のVanilla JS構成を維持。button/input/select/dialog、CSS Grid、レスポンシブDOM移動をそのまま使え、追加依存・ビルド・Shadow DOMの境界がない | **現行採用** |
+| Material Web | M3のWeb Componentsだが、公式リポジトリがmaintenance modeと明記 | 新規採用しない |
+| MUI | Material UIの完成度は高いがReact前提。導入にはUI層をReactへ移す判断が必要 | 現状不適合 |
+| Web Awesome | フレームワーク非依存の部品群。対話部品を委譲できるが、Material 3そのものではなくテーマ適合の作業が必要 | 不足部品が明確な場合に再評価 |
+| Tailwind / daisyUI | スタイル構築を支援するが、現行CSSの置換とビルド工程が増え、対話部品の挙動も別途検証が必要 | 現状不適合 |
+| クラスレスCSS（Pico等） | 文書・フォーム向け。SQLワークベンチの複雑な領域構成や密度は不足 | 現状不適合 |
+
+採用理由は依存数の抑制だけではない。現行画面でライブラリに委譲したい固有の部品群が特定されておらず、主要な操作は標準APIで実装できるため。Material 3は色ロール・タイポグラフィ・形状・状態の設計基準として用い、特定CSSフレームワークのDOM/クラス規約を本体へ後付けしない。
+
+参考：[Material Web公式リポジトリ](https://github.com/material-components/material-web)（maintenance mode）、[MUI](https://mui.com/material-ui/)、[Web Awesome](https://webawesome.com/)、[Tailwind CSS](https://tailwindcss.com/)、[Pico CSS](https://picocss.com/)。候補は将来の要件変更時に再評価する。
