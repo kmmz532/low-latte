@@ -353,9 +353,18 @@ async function activate(id) {
   const record = databases.find(item => item.id === id);
   if (!record) return;
 
-  activeId = id;
+  if (record.engineId && record.engineId !== 'sqlite') {
+    throw new Error('未対応のデータベースエンジンです: ' + record.engineId);
+  }
+  const needsMetadata = !record.engineId || !record.engineVersion || !record.storageKind;
+  record.engineId = 'sqlite';
+  record.engineVersion = 'sql.js@1.13.0';
+  record.storageKind = 'indexeddb-snapshot';
+  record.recordVersion = 1;
   await callWorker('open', { bytes: record.bytes });
+  activeId = id;
   dbReady = true;
+  if (needsMetadata) await putRecord(record);
   selectedTable = null;
 
   $('database-name').textContent = record.name;
@@ -381,6 +390,10 @@ async function createDatabase(name) {
   const record = {
     id: crypto.randomUUID(),
     name: cleanName,
+    engineId: 'sqlite',
+    engineVersion: 'sql.js@1.13.0',
+    storageKind: 'indexeddb-snapshot',
+    recordVersion: 1,
     bytes: emptyBytes,
     createdAt: Date.now(),
     updatedAt: Date.now()
@@ -621,6 +634,10 @@ async function importDatabase(file) {
   const record = {
     id: crypto.randomUUID(),
     name,
+    engineId: 'sqlite',
+    engineVersion: 'sql.js@1.13.0',
+    storageKind: 'indexeddb-snapshot',
+    recordVersion: 1,
     bytes: importedBytes,
     createdAt: Date.now(),
     updatedAt: Date.now()
