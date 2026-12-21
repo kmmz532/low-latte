@@ -102,7 +102,7 @@ function validateSnapshot(bytes) {
     : ArrayBuffer.isView(bytes)
       ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
       : null;
-  const signature = 'SQLite format 3\\0';
+  const signature = 'SQLite format 3\0';
   if (!view || view.byteLength < 100 || new TextDecoder().decode(view.subarray(0, 16)) !== signature) {
     throw new Error('SQLiteスナップショットが不正です（' + (view?.byteLength ?? 'unknown') + ' bytes）。保存データは更新していません。');
   }
