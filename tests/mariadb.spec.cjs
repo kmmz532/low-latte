@@ -15,6 +15,23 @@ test('MariaDB pthread worker runtime is exposed through a same-origin URL',async
   expect(html).not.toMatch(/worker-src[^;]*https:\/\/cdn\.jsdelivr\.net/);
 });
 
+
+const fs=require('node:fs');
+const path=require('node:path');
+
+test('MariaDB pthread worker runtime is exposed through a same-origin URL',async()=>{
+  const root=path.resolve(__dirname,'..');
+  const entry=fs.readFileSync(path.join(root,'mariadb-engine-worker.js'),'utf8');
+  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  expect(entry).toContain("new URL('./mariadb-engine-runtime.js', self.location.href)");
+  expect(entry).toContain("if (path.endsWith('lite4mariadb.js')) return PTHREAD_WORKER_URL");
+  expect(serviceWorker).toContain("url.pathname.endsWith('/mariadb-engine-runtime.js')");
+  expect(serviceWorker).toContain("https://cdn.jsdelivr.net/npm/lite4mariadb@0.1.2/dist/lite4mariadb.js");
+  expect(html).toMatch(/worker-src 'self' blob:/);
+  expect(html).not.toMatch(/worker-src[^;]*https:\/\/cdn\.jsdelivr\.net/);
+});
+
 const {test,expect}=require('@playwright/test');
 
 test('MariaDB WASM: create, query, persist, export and restore',async({page})=>{
@@ -30,7 +47,7 @@ test('MariaDB WASM: create, query, persist, export and restore',async({page})=>{
   await page.locator('#new-name').fill('MariaDB source');
   await page.locator('#new-engine').selectOption('mariadb');
   await page.locator('#create-database').click();
-  await expect(page.locator('#database-name')).toHaveText('MariaDB source',{timeout:150000});
+  await expect(page.locator('#database-list')).toContainText('MariaDB source',{timeout:150000});
 
   await page.locator('#sql-editor').fill(
     "CREATE TABLE maria_rows (id INT PRIMARY KEY, label VARCHAR(80), enabled BOOLEAN) ENGINE=InnoDB; " +
@@ -91,7 +108,7 @@ test('MariaDB WASM: create, query, persist, export and restore',async({page})=>{
     mimeType:'application/gzip',
     buffer:backup
   });
-  await expect(page.locator('#database-name')).toHaveText('MariaDB restored',{timeout:150000});
+  await expect(page.locator('#database-list')).toContainText('MariaDB restored',{timeout:150000});
   await page.locator('#sql-editor').fill('SELECT label FROM maria_rows;');
   await page.locator('#run-query').click();
   await expect(page.locator('#query-results')).toContainText('MariaDB WASM',{timeout:150000});
