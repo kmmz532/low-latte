@@ -129,6 +129,7 @@ test('Font Awesome Freeのアイコンフォントを読み込む',async({page})
  });
  expect(loaded).toBeTruthy();
  await expect(page.locator('button svg')).toHaveCount(0);
+ await expect(page.locator('.button .fa-solid')).toHaveCount(0);
  await expect(page.locator('#mobile-menu-button .fa-bars')).toHaveCount(1);
 });
 
@@ -225,7 +226,7 @@ test('スマホはToolbar・Editor・Actionの3領域でDB一覧をドロワー�
  expect(menuStyle).toMatchObject({display:'grid',visibility:'visible'});
  expect(menuStyle.width).toBeGreaterThanOrEqual(40);
  expect(menuStyle.height).toBeGreaterThanOrEqual(40);
- await expect(page.locator('#mobile-menu-button .fa-solid.fa-bars')).toHaveAttribute('d','M4 6.5h16M4 12h16M4 17.5h16');
+ await expect(page.locator('#mobile-menu-button .fa-solid.fa-bars')).toBeVisible();
  await expect(page.locator('.topbar .brand')).toHaveText('Database Studio');
  await expect(page.locator('#app > .sidebar')).toBeHidden();
  await page.locator('#new-database').click();
