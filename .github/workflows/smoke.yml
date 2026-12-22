@@ -21,7 +21,7 @@ jobs:
       - name: Prepare static site
         run: |
           mkdir -p _site/assets
-          cp index.html app.js database-worker.js _site/
+          cp index.html app.js database-worker.js mariadb-engine-worker.js _site/
           cp assets/style.css assets/favicon.svg assets/icon-192.png assets/icon-512.png _site/assets/
           cp manifest.webmanifest sw.js _site/
           mkdir -p _site/experiments/pglite
@@ -31,7 +31,7 @@ jobs:
       - name: Browser tests
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory _site &
-          npx playwright test tests/database-studio.spec.cjs tests/pglite.spec.cjs --workers=1 --reporter=list --trace retain-on-failure
+          npx playwright test tests/database-studio.spec.cjs tests/pglite.spec.cjs tests/mariadb.spec.cjs --workers=1 --reporter=list --trace retain-on-failure
       - name: Upload test artifacts
         if: always()
         uses: actions/upload-artifact@v4
