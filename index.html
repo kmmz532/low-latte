@@ -92,10 +92,14 @@
           <div class="section-heading">
             <h2>SQL</h2>
             <div class="editor-actions">
-              <button id="sample-query" class="button tonal" type="button" title="SQLの例を挿入">サンプル</button>
-              <button id="import-data-button" class="button tonal" type="button" title="CSVまたはJSONからテーブルを作成">データ取込</button>
-              <button id="cancel-query" class="button tonal" type="button" disabled title="実行中のSQLを停止して実行前の状態に戻します">停止</button>
-              <button id="run-query" class="button filled run-button" type="button">実行 <kbd>Ctrl ↵</kbd></button>
+              <details class="editor-tools-menu">
+                <summary class="icon-button" aria-label="SQLの補助操作" title="SQLの補助操作"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></summary>
+                <div class="editor-tools-popover" role="group" aria-label="SQLの補助操作">
+                  <button id="sample-query" type="button"><i class="fa-solid fa-code" aria-hidden="true"></i>サンプルを挿入</button>
+                  <button id="import-data-button" type="button"><i class="fa-solid fa-file-import" aria-hidden="true"></i>CSV／JSONを取り込む</button>
+                </div>
+              </details>
+              <button id="run-query" class="button filled run-button" type="button" aria-label="SQLを実行"><span id="run-query-label">実行</span> <kbd>Ctrl ↵</kbd></button>
             </div>
           </div>
           <label class="sr-only" for="sql-editor">SQLクエリ</label>
