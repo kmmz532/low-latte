@@ -1283,10 +1283,6 @@ async function start() {
 
   for (const record of storedDatabases) {
     const engineId = record.engineId || 'sqlite';
-    if (record.invalidReason && engineId !== 'sqlite') {
-      // A previous generic error must not quarantine data stored by another engine.
-      delete record.invalidReason;
-    }
 
     try {
       await activate(record.id);
