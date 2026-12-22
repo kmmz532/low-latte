@@ -13,7 +13,7 @@
 - SQLiteファイルのヘッダーを検証し、不正ファイルで現在のDBを置き換えない。importエラーは画面内に表示する。
 - UIはネイティブHTML/CSSとMaterial Design 3の色・形状・タイポグラフィトークンで構成。UIアイコンはFont Awesome Free 7.3.1 Solid Web Fontsを使用し、CSSとフォントはバージョン固定のjsDelivr URLから読み込んでService Workerでキャッシュ。自作インラインSVGアイコンは使用しない。外部UIコンポーネントライブラリは未採用。幅900px以下はToolbar / Editor Area / Action Area、幅901px以上はNavigation Bar / Sidebar / Main Panel。DB一覧はコンパクト幅ではネイティブdialogのドロワー、広い画面ではサイドバー。デスクトップのペイン幅・折りたたみ状態は `database-studio:workbench-layout:v1` に保存し、SQL/DB状態とは分離。設計詳細は `docs/ui-layout.md`。
 - PWA対応を追加。manifest、192/512px icon、standalone display、Service Worker app shell/runtime cache、オフライン起動、更新通知、インストールボタン（対応ブラウザのみ）。SQLiteデータはIndexedDBに保持し、オフラインでも利用する。
-- PGlite 0.6.3をメインWorkerへ統合。新規DB作成時にSQLite/PostgreSQLを選択でき、PostgreSQLはIndexedDB VFSで永続化、SQL実行、publicスキーマのテーブル一覧・プレビュー、CSV/JSON取込、tar.gzバックアップ出力に対応。PGliteの安全なSQLキャンセルとtar.gzバックアップ再インポートは未対応。隔離プロトタイプは回帰検証用に残す。
+- PGlite 0.6.3をメインWorkerへ統合。新規DB作成時にSQLite/PostgreSQLを選択でき、PostgreSQLはIndexedDB VFSで永続化、SQL実行、publicスキーマのテーブル一覧・プレビュー、CSV/JSON取込、tar.gzバックアップ出力に対応。PGliteの安全なSQLキャンセルは未対応。tar.gzバックアップの再インポートと同一DBの複数タブ排他は実装。隔離プロトタイプは回帰検証用に残す。
 - `docs/research/pglite-prototype.md` と `docs/research/database-wasm.md` に実装上の制約とOPFSの選択肢を記録。
 - Browser CIはPGliteプロトタイプと自動テーブル名・インラインエラーを含めて実行中。最新run: 50729962242（commit `211d7c8d`）。成功未確認。古いrunはキャンセル済みか確認し、最新runのBrowser testsの結果を確認する。
 - SQLite公式WASM + OPFS、DuckDB-Wasmは未完了。エンジン選択UIには実装済みのSQLite/PostgreSQLのみ表示する。

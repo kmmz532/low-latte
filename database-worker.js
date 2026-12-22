@@ -1,6 +1,15 @@
 let SQL;
 let engine;
 
+function deleteIndexedDb(name) {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = () => resolve(true);
+    request.onerror = () => reject(request.error || new Error('IndexedDBデータを削除できませんでした。'));
+    request.onblocked = () => reject(new Error('別のタブがPostgreSQLデータを使用中のため削除できません。'));
+  });
+}
+
 async function readySqlite() {
   if (!SQL) {
     const { default: initSqlJs } = await import('https://cdn.jsdelivr.net/npm/sql.js@1.13.0/+esm');
@@ -88,14 +97,37 @@ function createSqliteAdapter(database) {
   };
 }
 
-async function createPostgresAdapter(databaseId) {
+async function createPostgresAdapter(databaseId, loadDataDir) {
   const { PGlite } = await import('https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.3/dist/index.js');
   const key = String(databaseId).replace(/[^a-zA-Z0-9_-]/g, '_');
-  const database = await PGlite.create('idb://low-latte-pglite-' + key);
+  if (!navigator.locks) throw new Error('PostgreSQLの複数タブ競合を防ぐWeb Locks APIが利用できません。');
+  let releaseLock;
+  let resolveAcquired;
+  const releasePromise = new Promise(resolve => { releaseLock = resolve; });
+  const acquiredPromise = new Promise(resolve => { resolveAcquired = resolve; });
+  const lockRequest = navigator.locks.request('low-latte:pglite:' + key, { ifAvailable: true }, async lock => {
+    resolveAcquired(Boolean(lock));
+    if (lock) await releasePromise;
+  });
+  if (!await acquiredPromise) {
+    await lockRequest;
+    const error = new Error('このPostgreSQLデータベースは別のタブで使用中です。使用中のタブを閉じてから再試行してください。');
+    error.code = 'PGLITE_LOCKED';
+    throw error;
+  }
+  let database;
+  try {
+    database = await PGlite.create('idb://low-latte-pglite-' + key, loadDataDir ? { loadDataDir } : {});
+  } catch (error) {
+    releaseLock();
+    await lockRequest;
+    throw error;
+  }
   return {
     id: 'postgresql',
+    storageKey: key,
     capabilities: { supportsCancel: false, supportsNativeExport: true, supportsCsvImport: true },
-    async close() { await database.close(); },
+    async close() { try { await database.close(); } finally { releaseLock(); await lockRequest; } },
     async execute(sql) {
       const results = await database.exec(sql);
       return results.map(normalizePgResult);
@@ -167,12 +199,21 @@ self.onmessage = async ({ data }) => {
           next = createSqliteAdapter(database);
         }
       } else if (engineId === 'postgresql') {
-        next = await createPostgresAdapter(payload.databaseId);
+        next = await createPostgresAdapter(payload.databaseId, payload.loadDataDir);
       } else {
         throw new Error('未対応のデータベースエンジンです: ' + engineId);
       }
+      const previous = engine;
       engine = next;
+      if (previous) await previous.close();
       result = true;
+    } else if (type === 'deleteStorage') {
+      const key = String(payload.databaseId).replace(/[^a-zA-Z0-9_-]/g, '_');
+      if (engine?.id === 'postgresql' && engine.storageKey === key) {
+        await engine.close();
+        engine = null;
+      }
+      result = await deleteIndexedDb('/pglite/low-latte-pglite-' + key);
     } else {
       if (!engine) throw new Error('Database is not open');
       if (type === 'capabilities') result = engine.capabilities;

@@ -37,7 +37,7 @@
 ## エンジン選択の方針
 
 - UIとエンジン処理はWorker RPCを境界に分離し、将来は `create/open/exec/schema/table/export/import` の共通契約を定義する。各エンジンのSQL方言・永続化・結果型はアダプター内で扱い、共通機能が存在するように偽装しない。
-- PostgreSQLはPGlite 0.6.3を利用し、ブラウザIndexedDB VFSをWorker内で実行する。SQLiteファイルとは別形式として管理し、PostgreSQLデータディレクトリのgzipバックアップ（.tar.gz）を出力する。PGliteは単一接続であり、SQLキャンセルは提供しない。
+- PostgreSQLはPGlite 0.6.3を利用し、ブラウザIndexedDB VFSをWorker内で実行する。SQLiteファイルとは別形式として管理し、PostgreSQLデータディレクトリのgzipバックアップ（.tar.gz）を出力する。PGliteは単一接続であり、Web Locksで同一DBの複数タブ同時利用を拒否する。SQLキャンセルは提供しない。tar.gzバックアップはPGliteのloadDataDirで復元できる。
 - DuckDB-Wasmは分析用エンジンとして追加し、CSV/Parquet読み込みや列指向結果を扱う。OLTP用途のSQLite/PostgreSQLと同列の用途表示にしない。
 - エンジンごとに保存形式・import/export・型変換・中断動作が異なる。DB一覧にはエンジン識別子とバージョンを持たせ、異なるエンジン間でファイル互換を約束しない。
 - UIはAndroidアプリ風のMaterial Design 3を基準にする。Simple is bestを優先し、装飾的な見出し・不要なアイコン・重複する状態表示・余計な説明文を避ける。補足は必要な場合だけツールチップとアクセシブルな説明へ移す。
@@ -46,7 +46,7 @@
 
 ## 制約・対象外
 
-- 現在の実装エンジンはSQLiteとPostgreSQL（PGlite）。PostgreSQLはWorker内実行とIndexedDB VFS永続化を行い、PostgreSQL形式のtar.gzバックアップを出力する。現時点ではPGliteバックアップの再インポートと安全なSQLキャンセルは未対応。MySQL・DuckDB-Wasm、サーバー接続、共同編集、同期、ユーザー認証は未実装。
+- 現在の実装エンジンはSQLiteとPostgreSQL（PGlite）。PostgreSQLはWorker内実行とIndexedDB VFS永続化を行い、PostgreSQL形式のtar.gzバックアップを出力する。現時点ではPGliteバックアップの再インポートは対応済み。安全なSQLキャンセルは未対応。MySQL・DuckDB-Wasm、サーバー接続、共同編集、同期、ユーザー認証は未実装。
 - データ編集GUI、スキーマ変更GUI、複数タブ競合、巨大DBの性能保証は未実装。
 - IndexedDB保存はSQL実行ごとにDB全体を書き出す。大容量DBでは遅くなり、メモリを消費する。
 - SQLiteの拡張・仮想テーブル・カスタム関数など、sql.jsビルドに含まれない機能は使えない。

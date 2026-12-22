@@ -358,10 +358,11 @@ function renderResults(results) {
   updateResultExports();
 }
 
-async function activate(id) {
+async function activate(id, alreadyOpen = false) {
   if (busy) return;
   const record = databases.find(item => item.id === id);
   if (!record) return;
+  if (activeId === id && dbReady && !alreadyOpen) return;
 
   const engineId = record.engineId || 'sqlite';
   if (!['sqlite', 'postgresql'].includes(engineId)) {
@@ -373,11 +374,13 @@ async function activate(id) {
   record.storageKind = engineId === 'sqlite' ? 'indexeddb-snapshot' : 'pglite-indexeddb';
   record.storageKey = record.storageKey || record.id;
   record.recordVersion = 2;
-  await callWorker('open', {
-    engineId,
-    databaseId: record.storageKey,
-    bytes: record.bytes
-  });
+  if (!alreadyOpen) {
+    await callWorker('open', {
+      engineId,
+      databaseId: record.storageKey,
+      bytes: record.bytes
+    });
+  }
   activeCapabilities = await callWorker('capabilities');
   $('cancel-query').disabled = !activeCapabilities.supportsCancel;
   activeId = id;
@@ -645,13 +648,33 @@ async function exportDatabase() {
 
 async function importDatabase(file) {
   if (busy) throw new Error('SQL実行中はデータベースを開けません。');
+  const id = crypto.randomUUID();
+  const isPostgresDump = /\\.(?:tar\\.gz|tgz)$/i.test(file.name);
+  let record;
+  if (isPostgresDump) {
+    await callWorker('open', { engineId: 'postgresql', databaseId: id, loadDataDir: file });
+    record = {
+      id,
+      name: file.name.replace(/\\.(?:tar\\.gz|tgz)$/i, '') || 'Imported PostgreSQL database',
+      engineId: 'postgresql',
+      engineVersion: 'PGlite@0.6.3',
+      storageKind: 'pglite-indexeddb',
+      storageKey: id,
+      recordVersion: 2,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    databases.push(record);
+    await putRecord(record);
+    await activate(record.id, true);
+    return;
+  }
   const input = new Uint8Array(await file.arrayBuffer());
   await callWorker('open', { engineId: 'sqlite', bytes: input });
   const importedBytes = validateSnapshot(await callWorker('export'));
-  const name = file.name.replace(/\.(sqlite3?|db)$/i, '') || 'Imported database';
-  const record = {
-    id: crypto.randomUUID(),
-    name,
+  record = {
+    id,
+    name: file.name.replace(/\\.(sqlite3?|db)$/i, '') || 'Imported database',
     engineId: 'sqlite',
     engineVersion: 'sql.js@1.13.0',
     storageKind: 'indexeddb-snapshot',
@@ -660,12 +683,10 @@ async function importDatabase(file) {
     createdAt: Date.now(),
     updatedAt: Date.now()
   };
-
   databases.push(record);
   await putRecord(record);
-  await activate(record.id);
+  await activate(record.id, true);
 }
-
 async function deleteDatabase() {
   if (busy) return;
   const record = databases.find(item => item.id === activeId);
@@ -675,7 +696,11 @@ async function deleteDatabase() {
 
   const id = activeId;
   dbReady = false;
-  await callWorker('create');
+  if (record.engineId === 'postgresql') {
+    await callWorker('deleteStorage', { databaseId: record.storageKey || record.id });
+  } else {
+    await callWorker('create');
+  }
   await removeRecord(id);
   try { localStorage.removeItem('database-studio:history:' + id); } catch {}
   databases = databases.filter(item => item.id !== id);
@@ -1099,7 +1124,11 @@ async function start() {
       await activate(record.id);
       break;
     } catch (error) {
-      record.invalidReason = error.message || 'SQLiteデータを開けませんでした';
+      if (error.code === 'PGLITE_LOCKED') {
+        showError(error.message);
+        continue;
+      }
+      record.invalidReason = error.message || 'データベースを開けませんでした';
       await putRecord(record);
       rejectedDatabases.push(record);
       databases = databases.filter(item => item.id !== record.id);
