@@ -50,7 +50,7 @@ These are design references, not pixel-copy targets. Material 3 tokens and the p
 - Splitters use the ARIA separator pattern and support pointer dragging plus ArrowLeft / ArrowRight / Home / End keyboard commands.
 - Workbench layout preferences are stored separately under `database-studio:workbench-layout:v1`.
 - At widths up to 900 CSS pixels, the database sidebar moves into the navigation drawer and the editor/action flow stacks vertically.
-- From 901 through 1279 CSS pixels, the database sidebar remains visible at a compact 220px width; the editor and action area stack, with results above side-by-side schema/data panels. Splitters are hidden to prevent narrow work areas and accidental horizontal overflow.
+- From 901 through 1279 CSS pixels, the database sidebar remains visible at 220px and the main panel uses a compact editor-over-actions flow. Results, schema, and table data have bounded internal scroll regions so the main workspace can stay within the viewport where content permits. Splitters are hidden; no empty splitter track is reserved.
 - At 1280 CSS pixels and above, the full workbench enables independently resizable sidebar and editor/action panes. Saved widths are restored at this breakpoint.
 
 
@@ -75,3 +75,11 @@ These are design references, not pixel-copy targets. Material 3 tokens and the p
 - Tablet result, schema, and table-data panels scroll within bounded regions so long datasets do not make the editor unreachable.
 - Phone action buttons wrap without horizontal page overflow; the primary SQL execution action remains full-width on very narrow screens.
 - Short desktop viewports reduce editor/result heights rather than forcing the entire workbench below the fold.
+
+
+## Viewport-first layout principle
+
+- Keep the three regions visually distinct through consistent alignment, spacing, and restrained surface contrast rather than decorative borders or oversized cards.
+- Prefer fitting the primary workspace into the available viewport. Long query results and table contents scroll inside their own regions; the whole page should not grow merely because a result set is long.
+- Never promise zero scrolling for arbitrary SQL text, result sets, or very short screens. Preserve access to all content with local scrolling and natural page scrolling on compact phones.
+- Use one clear primary action and avoid duplicating controls across responsive compositions.

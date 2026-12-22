@@ -898,25 +898,28 @@ body.is-pane-resizing * {
 .topbar { padding-inline: clamp(16px, 3vw, 32px); }
 .db-heading h1 { font-size: 24px; }
 @media (min-width: 901px) and (max-width: 1279px) {
-  main { padding: 12px 20px 28px; }
-  #app { grid-template-columns: 220px 12px minmax(0, 1fr); }
-  .main-area { gap: 0; }
-  .db-heading { min-height: 56px; margin-bottom: 12px; }
-  .db-heading h1 { font-size: 24px; }
+  main { padding: 12px 20px 20px; }
+  #app { grid-template-columns: 220px minmax(0, 1fr); gap: 20px; }
+  #app > .sidebar { position: sticky; top: 12px; max-height: calc(100dvh - 24px); overflow: auto; }
+  .main-area { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .db-heading { min-height: 48px; margin: 0; }
+  .db-heading h1 { font-size: 22px; }
   .action-area {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: 10px;
     align-content: start;
-    margin-top: 12px;
+    margin-top: 0;
   }
   .action-area > .result-card { grid-column: 1 / -1; }
-  .action-area > .schema-card,
-  .action-area > .data-card { min-width: 0; }
-  .editor-card .section-heading { padding-inline: 14px; }
+  .action-area > .schema-card, .action-area > .data-card { min-width: 0; }
+  .editor-card .section-heading { min-height: 44px; padding-inline: 12px; }
   .editor-actions { gap: 4px; }
   .editor-actions .button { min-height: 36px; }
-  #sql-editor { min-height: 280px; }
+  #sql-editor { min-height: 180px; height: clamp(180px, 30vh, 300px); }
+  .query-results { max-height: min(26vh, 240px); overflow: auto; }
+  .table-list, .table-data { max-height: min(22vh, 200px); overflow: auto; }
+  .sidebar-splitter, .action-splitter { display: none; }
 }
 @media (min-width: 1280px) {
   .action-area { gap: 12px; }
