@@ -45,6 +45,8 @@ function startWorker() {
       failure.name = error.name || 'Error';
       failure.code = error.code;
       failure.position = error.position;
+      failure.errno = error.errno;
+      failure.sqlstate = error.sqlstate;
       pending.reject(failure);
     } else pending.resolve(result);
   });
@@ -125,6 +127,8 @@ async function persist() {
 
   if (record.engineId === 'sqlite') {
     record.bytes = validateSnapshot(await callWorker('export'));
+  } else if (record.engineId === 'mariadb') {
+    await callWorker('persist');
   }
   record.updatedAt = Date.now();
   await putRecord(record);
@@ -201,7 +205,7 @@ function renderDatabases() {
     name.textContent = item.name;
     const engineLabel = document.createElement('small');
     engineLabel.className = 'database-engine';
-    engineLabel.textContent = item.engineId === 'postgresql' ? 'PostgreSQL' : 'SQLite';
+    engineLabel.textContent = item.engineId === 'postgresql' ? 'PostgreSQL' : item.engineId === 'mariadb' ? 'MariaDB' : 'SQLite';
 
     button.append(name, engineLabel);
     button.addEventListener('click', () => activate(item.id));
@@ -370,15 +374,18 @@ async function activate(id, alreadyOpen = false) {
   if (activeId === id && dbReady && !alreadyOpen) return;
 
   const engineId = record.engineId || 'sqlite';
-  if (!['sqlite', 'postgresql'].includes(engineId)) {
+  if (!['sqlite', 'postgresql', 'mariadb'].includes(engineId)) {
     throw new Error('未対応のデータベースエンジンです: ' + engineId);
+  }
+  if (engineId === 'mariadb' && !crossOriginIsolated) {
+    throw new Error('MariaDBにはSharedArrayBufferが必要です。Service Workerの制御後にページを再読み込みしてください。');
   }
   const needsMetadata = !record.engineId || !record.engineVersion || !record.storageKind;
   record.engineId = engineId;
-  record.engineVersion = engineId === 'sqlite' ? 'sql.js@1.13.0' : 'PGlite@0.6.3';
-  record.storageKind = engineId === 'sqlite' ? 'indexeddb-snapshot' : 'pglite-indexeddb';
+  record.engineVersion = engineId === 'sqlite' ? 'sql.js@1.13.0' : engineId === 'postgresql' ? 'PGlite@0.6.3' : 'lite4mariadb@0.1.2 (MariaDB 13.1)';
+  record.storageKind = engineId === 'sqlite' ? 'indexeddb-snapshot' : engineId === 'postgresql' ? 'pglite-indexeddb' : 'mariadb-idbfs';
   record.storageKey = record.storageKey || record.id;
-  record.recordVersion = 2;
+  record.recordVersion = 3;
   if (!alreadyOpen) {
     await callWorker('open', {
       engineId,
@@ -409,7 +416,8 @@ async function createDatabase(name, engineId = 'sqlite') {
   if (busy) throw new Error('SQL実行中はデータベースを作成できません。');
   const cleanName = name.trim();
   if (!cleanName) throw new Error('データベース名を入力してください。');
-  if (!['sqlite', 'postgresql'].includes(engineId)) throw new Error('未対応のデータベースエンジンです。');
+  if (!['sqlite', 'postgresql', 'mariadb'].includes(engineId)) throw new Error('未対応のデータベースエンジンです。');
+  if (engineId === 'mariadb' && !crossOriginIsolated) throw new Error('MariaDBにはSharedArrayBufferが必要です。ページを再読み込みしてください。');
 
   const id = crypto.randomUUID();
   if (engineId === 'sqlite') {
@@ -421,17 +429,17 @@ async function createDatabase(name, engineId = 'sqlite') {
     id,
     name: cleanName,
     engineId,
-    engineVersion: engineId === 'sqlite' ? 'sql.js@1.13.0' : 'PGlite@0.6.3',
-    storageKind: engineId === 'sqlite' ? 'indexeddb-snapshot' : 'pglite-indexeddb',
+    engineVersion: engineId === 'sqlite' ? 'sql.js@1.13.0' : engineId === 'postgresql' ? 'PGlite@0.6.3' : 'lite4mariadb@0.1.2 (MariaDB 13.1)',
+    storageKind: engineId === 'sqlite' ? 'indexeddb-snapshot' : engineId === 'postgresql' ? 'pglite-indexeddb' : 'mariadb-idbfs',
     storageKey: id,
-    recordVersion: 2,
+    recordVersion: 3,
     ...(engineId === 'sqlite' ? { bytes: validateSnapshot(await callWorker('export')) } : {}),
     createdAt: Date.now(),
     updatedAt: Date.now()
   };
   databases.push(record);
   await putRecord(record);
-  await activate(record.id, engineId === 'postgresql');
+  await activate(record.id, engineId !== 'sqlite');
 }
 
 async function runQuery() {
@@ -651,6 +659,8 @@ async function exportDatabase() {
   const bytes = await callWorker('export');
   if (record.engineId === 'postgresql') {
     downloadBlob(new Blob([bytes], { type: 'application/gzip' }), name + '.tar.gz');
+  } else if (record.engineId === 'mariadb') {
+    downloadBlob(new Blob([bytes], { type: 'application/gzip' }), name + '.mariadb.tar.gz');
   } else {
     downloadBlob(new Blob([bytes], { type: 'application/vnd.sqlite3' }), name + '.sqlite');
   }
@@ -659,8 +669,28 @@ async function exportDatabase() {
 async function importDatabase(file) {
   if (busy) throw new Error('SQL実行中はデータベースを開けません。');
   const id = crypto.randomUUID();
-  const isPostgresDump = /\.(?:tar\.gz|tgz)$/i.test(file.name);
+  const isMariaDump = /\.mariadb\.tar\.gz$/i.test(file.name);
+  const isPostgresDump = !isMariaDump && /\.(?:tar\.gz|tgz)$/i.test(file.name);
   let record;
+  if (isMariaDump) {
+    if (!crossOriginIsolated) throw new Error('MariaDBのバックアップ復元にはCross-Origin Isolationが必要です。');
+    await callWorker('open', { engineId: 'mariadb', databaseId: id, loadDataDir: file });
+    record = {
+      id,
+      name: file.name.replace(/\.mariadb\.tar\.gz$/i, '') || 'Imported MariaDB database',
+      engineId: 'mariadb',
+      engineVersion: 'lite4mariadb@0.1.2 (MariaDB 13.1)',
+      storageKind: 'mariadb-idbfs',
+      storageKey: id,
+      recordVersion: 3,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    databases.push(record);
+    await putRecord(record);
+    await activate(record.id, true);
+    return;
+  }
   if (isPostgresDump) {
     await callWorker('open', { engineId: 'postgresql', databaseId: id, loadDataDir: file });
     record = {
@@ -707,7 +737,7 @@ async function deleteDatabase() {
 
   const id = activeId;
   dbReady = false;
-  if (record.engineId === 'postgresql') {
+  if (record.engineId === 'postgresql' || record.engineId === 'mariadb') {
     await callWorker('deleteStorage', { databaseId: record.storageKey || record.id });
   } else {
     await callWorker('create');
@@ -963,6 +993,12 @@ function setupPaneLayout() {
 function bind() {
   setupResponsiveMenu();
   setupPaneLayout();
+  const mariaOption = $('new-engine').querySelector('option[value="mariadb"]');
+  if (!crossOriginIsolated) {
+    mariaOption.disabled = true;
+    mariaOption.textContent = 'MariaDB（再読み込み後に利用可能）';
+    $('engine-note').hidden = false;
+  }
   $('new-database').addEventListener('click', () => {
     $('new-name').value = 'My database';
     $('new-engine').value = 'sqlite';
@@ -1077,10 +1113,22 @@ function setupPwa() {
   });
 
   let hadController = Boolean(navigator.serviceWorker.controller);
+  const reloadForIsolation = () => {
+    if (crossOriginIsolated || !navigator.serviceWorker.controller) return;
+    try {
+      if (sessionStorage.getItem('database-studio:isolation-reload') === '1') return;
+      sessionStorage.setItem('database-studio:isolation-reload', '1');
+      location.reload();
+    } catch { /* MariaDB stays unavailable if a one-time reload cannot be recorded. */ }
+  };
+  if (crossOriginIsolated) {
+    try { sessionStorage.removeItem('database-studio:isolation-reload'); } catch {}
+  }
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (hadController) location.reload();
-    hadController = true;
+    else { hadController = true; reloadForIsolation(); }
   });
+  navigator.serviceWorker.ready.then(reloadForIsolation).catch(() => {});
 
   navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
     .then(registration => {
@@ -1135,7 +1183,7 @@ async function start() {
       await activate(record.id);
       break;
     } catch (error) {
-      if (error.code === 'PGLITE_LOCKED') {
+      if (error.code === 'PGLITE_LOCKED' || error.code === 'MARIADB_LOCKED') {
         showError(error.message);
         continue;
       }
