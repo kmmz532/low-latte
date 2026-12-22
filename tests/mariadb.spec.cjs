@@ -27,7 +27,7 @@ test('MariaDB WASM: create, query, persist, export and restore',async({page})=>{
   await page.locator('#import-data-file').setInputFiles({
     name:'maria-import.csv',
     mimeType:'text/csv',
-    buffer:Buffer.from('id,label\\n1,from csv')
+    buffer:Buffer.from('id,label\n1,from csv')
   });
   await expect(page.locator('#query-status')).toContainText('取り込みました',{timeout:120000});
   await expect(page.locator('#table-list')).toContainText('maria_import');
