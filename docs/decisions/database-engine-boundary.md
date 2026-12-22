@@ -1,6 +1,6 @@
 # Database engine boundary
 
-Status: implementation contract. SQLite/sql.js and PostgreSQL/PGlite adapters are integrated into the main Worker and return an engine-neutral presentation result.
+Status: implementation contract. SQLite/sql.js, PostgreSQL/PGlite and MariaDB/lite4mariadb adapters are integrated into the main Worker and return an engine-neutral presentation result.
 
 ## Design rule
 
@@ -68,7 +68,7 @@ Never pass DOM objects, functions, Error instances, engine connections or arbitr
 Cancellation is engine-specific and exposed as a capability, not assumed from SQL syntax.
 
 - sql.js executes synchronously. Current strategy: terminate the Worker and restore a snapshot taken before execution. The snapshot can be expensive and blocks cancellation until it is ready.
-- PGlite runs WASM work in a Worker. The integrated adapter does not expose cancellation; the UI keeps Stop disabled rather than terminating a worker during a write.
+- PGlite and lite4mariadb run WASM work in nested Workers. Neither integrated adapter exposes safe cancellation; the UI keeps Stop disabled rather than terminating a worker during a write.
 - DuckDB-Wasm has an asynchronous Worker-backed API. Prefer its documented interrupt/cancel mechanism if available in the selected version; otherwise use worker termination only with a tested recovery strategy.
 
 The UI must distinguish preparing, running, cancelling, restoring and failed-to-restore states. Never report cancellation as successful until the session is usable again.
@@ -80,6 +80,7 @@ Persistence is independent of the engine:
 - SQLite/sql.js today: export a complete SQLite byte snapshot and store it in IndexedDB. Simple but O(database size) per save and extra memory.
 - SQLite official WASM: prototype OPFS VFS in a Worker. Evaluate VFS trade-offs, cross-tab locking, browser support and hosting headers before migration.
 - PGlite: use IndexedDB VFS as the compatibility-first path; evaluate OPFS AHP only where browser support is acceptable. Its IndexedDB FS loads files into memory and flushes modified files after queries, so this is not equivalent to page-level incremental persistence.
+- MariaDB/lite4mariadb: use its IDBFS-backed `idb://` directory and explicit `persist()`; isolate each database with Web Locks. The pthread build requires SharedArrayBuffer and cross-origin isolation. GitHub Pages does not configure response headers, so the app Service Worker adds COOP and COEP: credentialless to controlled navigations.
 - DuckDB-Wasm: evaluate OPFS-backed database files and explicit `CHECKPOINT` semantics; treat external CSV/Parquet files as registered data assets, not automatically as tables inside the database.
 
 Database metadata should eventually include `engineId`, `engineVersion`, `storageKind`, `storageKey` and a schema version. Legacy records without engine metadata are SQLite. A file extension is not a reliable engine identifier.
@@ -105,6 +106,7 @@ Hide or disable unavailable operations with a short reason. Do not claim a commo
 | --- | --- | --- | --- |
 | SQLite WASM | General embedded relational DB | OPFS | SQLite file compatibility matters. |
 | PGlite | PostgreSQL-compatible local development and testing | IndexedDB FS first; OPFS AHP experimental | PostgreSQL dialect and catalog behavior, not SQLite compatibility. |
+| lite4mariadb | MariaDB 13.1 / MySQL-compatible local development and testing | IndexedDB IDBFS | Real MariaDB/InnoDB, not a MySQL server connection; GPL-2.0-only. |
 | DuckDB-Wasm | Analytical queries and files | OPFS | Columnar/Arrow results and Parquet/CSV workflows; not the default OLTP engine. |
 
 ## Acceptance tests before adding an engine to the UI
@@ -116,6 +118,7 @@ Hide or disable unavailable operations with a short reason. Do not claim a commo
 - Verify cancellation where the adapter advertises it; PGlite currently advertises no cancellation and keeps Stop disabled.
 - Verify export/import using the engine's real native format, not a renamed file.
 - Verify browser support, offline behavior after initial asset load, startup time, memory and large-file behavior.
+- MariaDB: verify COOP/COEP isolation, pthread startup, IndexedDB persistence/deletion, worker lifecycle, and MariaDB-specific SQL semantics on Android Chrome. Treat the ~17 MB WASM module and GPL-2.0-only license as explicit trade-offs.
 - Verify CSP, worker asset paths and hosting headers on the actual static deployment.
 
 
