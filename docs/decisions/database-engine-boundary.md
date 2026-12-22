@@ -115,7 +115,7 @@ Hide or disable unavailable operations with a short reason. Do not claim a commo
 - Verify persistence after reload and browser restart.
 - Verify engine-specific data types, nulls, binary values and large integers.
 - Verify multiple statements, transaction errors and rollback semantics.
-- Verify cancellation where the adapter advertises it; PGlite currently advertises no cancellation and keeps Stop disabled.
+- Verify cancellation where the adapter advertises it; PGlite and lite4mariadb currently advertise no cancellation and keep Stop disabled.
 - Verify export/import using the engine's real native format, not a renamed file.
 - Verify browser support, offline behavior after initial asset load, startup time, memory and large-file behavior.
 - MariaDB: verify COOP/COEP isolation, pthread startup, IndexedDB persistence/deletion, worker lifecycle, and MariaDB-specific SQL semantics on Android Chrome. Treat the ~17 MB WASM module and GPL-2.0-only license as explicit trade-offs.
