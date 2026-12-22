@@ -208,6 +208,7 @@ main {
   line-height: 24px;
   font-weight: 500;
 }
+.data-heading-actions { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .editor-actions { flex-wrap: wrap; justify-content: flex-end; }
 #sql-editor {
   display: block;
@@ -950,7 +951,6 @@ body.is-pane-resizing * {
   .action-area .section-heading { min-height: 48px; padding-inline: 14px; }
   #sql-editor { min-height: 340px; height: min(48vh, 560px); }
   .action-area { gap: 12px; align-content: start; }
-  .data-heading-actions { display: flex; align-items: center; gap: 8px; }
   .action-area > .surface-panel { border-radius: 12px; }
   .action-area .result-card { min-height: 180px; }
   .query-results { max-height: min(34vh, 360px); }
