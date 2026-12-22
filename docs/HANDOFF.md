@@ -19,7 +19,7 @@
 - Browser CIは `tests/database-studio.spec.cjs`、`tests/pglite.spec.cjs`、`tests/mariadb.spec.cjs` を実行する。旧RasterRelayのテストは現行製品のCI対象から除外。
 - SQLite公式WASM + OPFS、DuckDB-Wasmは未完了。エンジン選択UIにはSQLite/PostgreSQL/MariaDBを表示する。MariaDBはCross-Origin Isolationが有効なブラウザでのみ選択可能。
 
-## UI実装方針
+- WorkerスクリプトにはService WorkerがCOEP: credentiallessを付与する。Worker/エンジン依存資産の読み込み失敗はインフラ障害として扱い、DBレコードを破損扱いにしない。以前誤って付与された既知のWorker起動エラーは解除して元データを再オープンする。\n\n## UI実装方針
 
 - Beer CSSの評価試作は取り消し、本体・テスト・引き継ぎから削除。UIライブラリは採用していない。
 - 現状はネイティブHTML、CSSカスタムプロパティ、標準dialog、CSS Gridを優先。React移行や包括的なCSSフレームワーク導入は行わない。

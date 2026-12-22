@@ -1,6 +1,22 @@
 let SQL;
 let engine;
 
+function engineDependencyError(label, cause) {
+  const error = new Error(label + ' の読み込みに失敗しました: ' + (cause?.message || cause));
+  error.name = 'EngineDependencyLoadError';
+  error.code = 'ENGINE_MODULE_LOAD_FAILED';
+  error.cause = cause;
+  return error;
+}
+
+async function importEngineModule(url, label) {
+  try {
+    return await import(url);
+  } catch (error) {
+    throw engineDependencyError(label, error);
+  }
+}
+
 function deleteIndexedDb(name) {
   return new Promise((resolve, reject) => {
     const request = indexedDB.deleteDatabase(name);
@@ -12,10 +28,17 @@ function deleteIndexedDb(name) {
 
 async function readySqlite() {
   if (!SQL) {
-    const { default: initSqlJs } = await import('https://cdn.jsdelivr.net/npm/sql.js@1.13.0/+esm');
-    SQL = await initSqlJs({
-      locateFile: file => 'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/' + file
-    });
+    const { default: initSqlJs } = await importEngineModule(
+      'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/+esm',
+      'sql.js'
+    );
+    try {
+      SQL = await initSqlJs({
+        locateFile: file => 'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/' + file
+      });
+    } catch (error) {
+      throw engineDependencyError('sql.js WASM runtime', error);
+    }
   }
 }
 
@@ -98,7 +121,10 @@ function createSqliteAdapter(database) {
 }
 
 async function createPostgresAdapter(databaseId, loadDataDir) {
-  const { PGlite } = await import('https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.3/dist/index.js');
+  const { PGlite } = await importEngineModule(
+    'https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.3/dist/index.js',
+    'PGlite'
+  );
   const key = String(databaseId).replace(/[^a-zA-Z0-9_-]/g, '_');
   if (!navigator.locks) throw new Error('PostgreSQLの複数タブ競合を防ぐWeb Locks APIが利用できません。');
   let releaseLock;
@@ -214,7 +240,10 @@ async function deleteMariaDbStorage(key) {
 }
 
 async function createMariaDBAdapter(databaseId, loadDataDir) {
-  const { Lite4MariaDBWorker } = await import('https://cdn.jsdelivr.net/npm/lite4mariadb@0.1.2/dist/worker.mjs');
+  const { Lite4MariaDBWorker } = await importEngineModule(
+    'https://cdn.jsdelivr.net/npm/lite4mariadb@0.1.2/dist/worker.mjs',
+    'lite4mariadb'
+  );
   const key = String(databaseId).replace(/[^a-zA-Z0-9_-]/g, '_');
   if (!navigator.locks) throw new Error('MariaDBの複数タブ競合を防ぐWeb Locks APIが利用できません。');
   let releaseLock, resolveAcquired;
@@ -224,7 +253,9 @@ async function createMariaDBAdapter(databaseId, loadDataDir) {
   if (!await acquiredPromise) { await lockRequest; const error = new Error('このMariaDBデータベースは別のタブで使用中です。使用中のタブを閉じてから再試行してください。'); error.code = 'MARIADB_LOCKED'; throw error; }
   let database, databaseWorker;
   try {
-    databaseWorker = new Worker(new URL('./mariadb-engine-worker.js', self.location.href), { type: 'module' });
+    const databaseWorkerUrl = new URL('./mariadb-engine-worker.js', self.location.href);
+    databaseWorkerUrl.search = new URL(self.location.href).search;
+    databaseWorker = new Worker(databaseWorkerUrl, { type: 'module' });
     database = await Lite4MariaDBWorker.create({ dataDir: 'idb://low-latte-mariadb-' + key, ...(loadDataDir ? { loadDataDir } : {}) }, databaseWorker);
     if (loadDataDir) await database.persist();
   } catch (error) { try { await databaseWorker?.terminate(); } catch {} releaseLock(); await lockRequest; throw error; }

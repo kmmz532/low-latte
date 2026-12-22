@@ -1,5 +1,9 @@
 const {test,expect}=require('@playwright/test');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
 const base='http://127.0.0.1:8765/';
+const repoRoot=path.resolve(__dirname,'..');
 async function open(page){await page.goto(base);await expect(page.locator('#app')).toBeVisible({timeout:30000});}
 test('SQLiteを起動して複数SQLと結果表示',async({page})=>{
  await open(page);await page.locator('#run-query').click();await expect(page.locator('#query-status')).toContainText('完了');await expect(page.locator('#table-list')).toContainText('users');await expect(page.locator('#query-results')).toContainText('Alice');await expect(page.locator('#query-results')).toContainText('Bob');
@@ -519,4 +523,112 @@ test('スマートフォンの通常表示でSQL・結果・テーブル・デ�
   expect(layout.data.height).toBeGreaterThanOrEqual(100);
   expect(layout.editorHeight).toBeGreaterThanOrEqual(96);
  }
+});
+
+
+test('アプリ・Service Worker・WorkerのリリースIDを揃える',async()=>{
+ const html=fs.readFileSync(path.join(repoRoot,'index.html'),'utf8');
+ const app=fs.readFileSync(path.join(repoRoot,'app.js'),'utf8');
+ const worker=fs.readFileSync(path.join(repoRoot,'database-worker.js'),'utf8');
+ const sw=fs.readFileSync(path.join(repoRoot,'sw.js'),'utf8');
+ const appVersion=html.match(/<script type="module" src="\\.\\/app\\.js\\?v=([^"]+)"/)?.[1];
+ const styleVersion=html.match(/<link rel="stylesheet" href="\\.\\/assets\\/style\\.css\\?v=([^"]+)"/)?.[1];
+ expect(appVersion).toBeTruthy();
+ expect(styleVersion).toBe(appVersion);
+ expect(sw).toContain("const BUILD_VERSION = '"+appVersion+"';");
+ expect(sw).toContain('./app.js?v=\u0024{BUILD_VERSION}');
+ expect(sw).toContain('./database-worker.js?v=\u0024{BUILD_VERSION}');
+ expect(sw).toContain('./assets/style.css?v=\u0024{BUILD_VERSION}');
+ expect(app).toContain('DATABASE_WORKER_URL.search = APP_MODULE_URL.search;');
+ expect(worker).toContain('databaseWorkerUrl.search = new URL(self.location.href).search;');
+});
+
+test('Service Workerはキャッシュから返すWorkerスクリプトにもCOEPを付ける',async()=>{
+ const handlers=new Map();
+ const cachedSource='self.onmessage = () => {};';
+ const cache={match:async()=>new Response(cachedSource),put:async()=>{}};
+ const context=vm.createContext({
+  URL,Headers,Response,
+  self:{location:{origin:'https://example.test'},addEventListener:(name,handler)=>handlers.set(name,handler)},
+  caches:{open:async()=>cache},
+  fetch:async()=>new Response('network source')
+ });
+ vm.runInContext(fs.readFileSync(path.join(repoRoot,'sw.js'),'utf8'),context);
+ let responsePromise;
+ handlers.get('fetch')({
+  request:{method:'GET',url:'https://example.test/low-latte/database-worker.js?v=20261222-12',mode:'same-origin',destination:'worker'},
+  respondWith:value=>{responsePromise=value;}
+ });
+ const response=await responsePromise;
+ expect(response.headers.get('Cross-Origin-Embedder-Policy')).toBe('credentialless');
+ expect(await response.text()).toBe(cachedSource);
+});
+
+test('Service Worker更新時に旧キャッシュだけを削除する',async()=>{
+ const handlers=new Map(),deleted=[];
+ const currentVersion='20261222-12';
+ const cacheNames=[
+  'database-studio-shell-v41','database-studio-runtime-v41',
+  'database-studio-shell-'+currentVersion,'database-studio-runtime-'+currentVersion,
+  'unrelated-app-cache'
+ ];
+ const context=vm.createContext({
+  self:{
+   location:{origin:'https://example.test'},
+   clients:{claim:async()=>{}},
+   addEventListener:(name,handler)=>handlers.set(name,handler)
+  },
+  caches:{
+   keys:async()=>cacheNames,
+   delete:async name=>{deleted.push(name);return true;}
+  }
+ });
+ vm.runInContext(fs.readFileSync(path.join(repoRoot,'sw.js'),'utf8'),context);
+ let activation;
+ handlers.get('activate')({waitUntil:value=>{activation=value;}});
+ await activation;
+ expect(deleted).toEqual(['database-studio-shell-v41','database-studio-runtime-v41']);
+});
+
+test('Worker起動失敗では保存DBを破損扱いにせず元データを保持する',async({page})=>{
+ await open(page);
+ await page.locator('#sql-editor').fill("CREATE TABLE worker_recovery (value TEXT); INSERT INTO worker_recovery VALUES ('preserved');");
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-status')).toContainText('完了');
+ await page.addInitScript(()=>{
+  window.Worker=class extends EventTarget{
+   constructor(url){super();this.url=String(url);}
+   postMessage(){
+    queueMicrotask(()=>{
+     const event=new Event('error');
+     Object.defineProperties(event,{
+      message:{value:'simulated worker response block'},
+      filename:{value:this.url},
+      lineno:{value:17},
+      colno:{value:4}
+     });
+     this.dispatchEvent(event);
+    });
+   }
+   terminate(){}
+  };
+ });
+ await page.reload();
+ await expect(page.locator('#startup')).toContainText('起動できませんでした');
+ await expect(page.locator('.startup-message')).toContainText('simulated worker response block');
+ await expect(page.locator('.diagnostic-details')).toContainText('database-worker.js?v=20261222-12');
+ await expect(page.locator('.diagnostic-details')).toContainText('Worker position: 17:4');
+ const record=await page.evaluate(async()=>new Promise((resolve,reject)=>{
+  const request=indexedDB.open('database-studio');
+  request.onsuccess=()=>{
+   const db=request.result,tx=db.transaction('databases','readonly');
+   const get=tx.objectStore('databases').getAll();
+   get.onsuccess=()=>{resolve(get.result[0]);db.close();};
+   get.onerror=()=>reject(get.error);
+  };
+  request.onerror=()=>reject(request.error);
+ }));
+ expect(record.invalidReason).toBeUndefined();
+ expect(new TextDecoder().decode(new Uint8Array(record.bytes).subarray(0,16))).toBe('SQLite format 3\\u0000');
+ expect(record.bytes.byteLength).toBeGreaterThan(100);
 });

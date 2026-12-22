@@ -1,5 +1,6 @@
-const CACHE_NAME = 'database-studio-shell-v41';
-const RUNTIME_CACHE = 'database-studio-runtime-v41';
+const BUILD_VERSION = '20261222-12';
+const CACHE_NAME = `database-studio-shell-${BUILD_VERSION}`;
+const RUNTIME_CACHE = `database-studio-runtime-${BUILD_VERSION}`;
 const CDN_ASSETS = [
   'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/+esm',
   'https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.3/dist/index.js',
@@ -15,10 +16,10 @@ const CDN_ASSETS = [
 const SHELL = [
   './',
   './index.html',
-  './app.js?v=20261222-10',
-  './database-worker.js?v=20261222-04',
-  './mariadb-engine-worker.js',
-  './assets/style.css?v=20261222-09',
+  `./app.js?v=${BUILD_VERSION}`,
+  `./database-worker.js?v=${BUILD_VERSION}`,
+  `./mariadb-engine-worker.js?v=${BUILD_VERSION}`,
+  '`./assets/style.css?v=${BUILD_VERSION}`',
   './assets/favicon.svg',
   './manifest.webmanifest',
   './assets/icon-192.png',
@@ -65,6 +66,13 @@ function withIsolationHeaders(response) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+function withWorkerIsolationHeaders(response) {
+  if (!response || response.type === 'opaque') return response;
+  const headers = new Headers(response.headers);
+  headers.set('Cross-Origin-Embedder-Policy', 'credentialless');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
@@ -90,18 +98,17 @@ self.addEventListener('fetch', event => {
 
   event.respondWith((async () => {
     const cache = await caches.open(isCdn ? RUNTIME_CACHE : CACHE_NAME);
+    const isSameOriginWorker = request.destination === 'worker' && url.origin === self.location.origin;
+    const decorate = response => isSameOriginWorker
+      ? withWorkerIsolationHeaders(response)
+      : response;
     const cached = await cache.match(request);
-    if (cached) return cached;
-    try {
-      const response = await fetch(request);
-      if (response.ok && response.type !== 'opaque') {
-        try { await cache.put(request, response.clone()); }
-        catch { /* Large WASM assets must still load when Cache Storage is full. */ }
-      }
-      return response;
-    } catch (error) {
-      if (cached) return needsIsolation ? withIsolationHeaders(cached) : cached;
-      throw error;
+    if (cached) return decorate(cached);
+    const response = await fetch(request);
+    if (response.ok && response.type !== 'opaque') {
+      try { await cache.put(request, response.clone()); }
+      catch { /* Large WASM assets must still load when Cache Storage is full. */ }
     }
+    return decorate(response);
   })());
 });

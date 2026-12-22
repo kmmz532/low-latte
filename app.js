@@ -1,4 +1,7 @@
 const $ = id => document.getElementById(id);
+const APP_MODULE_URL = new URL(import.meta.url);
+const DATABASE_WORKER_URL = new URL('./database-worker.js', APP_MODULE_URL);
+DATABASE_WORKER_URL.search = APP_MODULE_URL.search;
 const DB_NAME = 'database-studio';
 const STORE = 'databases';
 const SAMPLE_SQL_MARIADB = [
@@ -47,10 +50,36 @@ let lastResults = [];
 let queryHistory = [];
 const HISTORY_LIMIT = 30;
 
+function createWorkerInfrastructureError(code, message, details = {}) {
+  const error = new Error(message);
+  error.name = 'WorkerInfrastructureError';
+  error.code = code;
+  error.workerUrl = DATABASE_WORKER_URL.href;
+  Object.assign(error, details);
+  return error;
+}
+
+function failWorker(error) {
+  workerError = error;
+  for (const pending of workerRequests.values()) pending.reject(error);
+  workerRequests.clear();
+}
+
 function startWorker() {
   workerError = null;
-  worker = new Worker('./database-worker.js?v=20261222-04', { type: 'module' });
+  let receivedResponse = false;
+  try {
+    worker = new Worker(DATABASE_WORKER_URL, { type: 'module' });
+  } catch (error) {
+    const failure = createWorkerInfrastructureError(
+      'WORKER_CREATE_FAILED',
+      'Database Workerを作成できませんでした: ' + (error?.message || error)
+    );
+    workerError = failure;
+    throw failure;
+  }
   worker.addEventListener('message', event => {
+    receivedResponse = true;
     const { id, result, error } = event.data;
     const pending = workerRequests.get(id);
     if (!pending) return;
@@ -66,23 +95,58 @@ function startWorker() {
     } else pending.resolve(result);
   });
   worker.addEventListener('error', event => {
-    workerError = new Error(event.message || 'Database Worker failed to load');
-    for (const pending of workerRequests.values()) pending.reject(workerError);
-    workerRequests.clear();
+    event.preventDefault();
+    const source = event.filename || DATABASE_WORKER_URL.href;
+    const position = event.lineno ? ':' + event.lineno + ':' + (event.colno || 0) : '';
+    const detail = event.message && event.message !== 'Script error.'
+      ? event.message
+      : 'スクリプトの取得または実行に失敗しました。';
+    const failure = createWorkerInfrastructureError(
+      receivedResponse ? 'WORKER_RUNTIME_ERROR' : 'WORKER_LOAD_FAILED',
+      'Database Worker ' + (receivedResponse ? 'runtime error' : 'failed to load') +
+        ': ' + detail + '\nSource: ' + source + position,
+      { filename: source, lineNumber: event.lineno || null, columnNumber: event.colno || null }
+    );
+    failWorker(failure);
   });
   worker.addEventListener('messageerror', () => {
-    workerError = new Error('Database Worker message could not be decoded');
-    for (const pending of workerRequests.values()) pending.reject(workerError);
-    workerRequests.clear();
+    failWorker(createWorkerInfrastructureError(
+      'WORKER_MESSAGE_ERROR',
+      'Database Worker message could not be decoded. URL: ' + DATABASE_WORKER_URL.href
+    ));
   });
 }
 function callWorker(type, payload = {}) {
   return new Promise((resolve, reject) => {
     if (workerError) { reject(workerError); return; }
+    if (!worker) {
+      reject(createWorkerInfrastructureError(
+        'WORKER_NOT_STARTED',
+        'Database Workerが起動していません。URL: ' + DATABASE_WORKER_URL.href
+      ));
+      return;
+    }
     const id = ++workerRequestId;
     workerRequests.set(id, { resolve, reject });
-    worker.postMessage({ id, type, payload });
+    try {
+      worker.postMessage({ id, type, payload });
+    } catch (error) {
+      failWorker(createWorkerInfrastructureError(
+        'WORKER_POST_MESSAGE_FAILED',
+        'Database Workerへのメッセージ送信に失敗しました: ' + (error?.message || error)
+      ));
+    }
   });
+}
+
+function isWorkerInfrastructureError(error) {
+  return typeof error?.code === 'string' &&
+    (error.code.startsWith('WORKER_') || error.code.startsWith('ENGINE_'));
+}
+
+function isLegacyWorkerInvalidReason(reason) {
+  return reason === 'Database Worker failed to load' ||
+    reason === 'Database Worker message could not be decoded';
 }
 
 function openStore() {
@@ -1180,6 +1244,14 @@ async function start() {
   dbReady = false;
   const rejectedDatabases = [];
 
+  // Earlier releases could mistake a Worker startup failure for database corruption.
+  // Clear only those known transient reasons, then retry opening the original stored data.
+  for (const record of storedDatabases) {
+    if (!isLegacyWorkerInvalidReason(record.invalidReason)) continue;
+    delete record.invalidReason;
+    await putRecord(record);
+  }
+
   // Older builds incorrectly marked pristine zero-byte SQLite snapshots as
   // corrupt. Revalidate those records using SQLite's actual empty-DB semantics.
   for (const record of storedDatabases) {
@@ -1203,6 +1275,7 @@ async function start() {
       await activate(record.id);
       break;
     } catch (error) {
+      if (isWorkerInfrastructureError(error)) throw error;
       if (error.code === 'PGLITE_LOCKED' || error.code === 'MARIADB_LOCKED' || error.code === 'MARIADB_ISOLATION_REQUIRED') {
         showError(error.message);
         continue;
@@ -1249,7 +1322,10 @@ async function collectDiagnostics(error) {
     '環境:',
     'User-Agent: ' + navigator.userAgent,
     'Online: ' + navigator.onLine,
-    'Service Worker: ' + (navigator.serviceWorker?.controller?.scriptURL || 'controllerなし')
+    'Service Worker: ' + (navigator.serviceWorker?.controller?.scriptURL || 'controllerなし'),
+    'Worker URL: ' + (error?.workerUrl || DATABASE_WORKER_URL.href),
+    'Worker source: ' + (error?.filename || 'unknown'),
+    'Worker position: ' + (error?.lineNumber || 'unknown') + ':' + (error?.columnNumber || 0)
   ];
   try {
     const records = await getAll();
