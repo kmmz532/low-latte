@@ -6,7 +6,7 @@ function deleteIndexedDb(name) {
     const request = indexedDB.deleteDatabase(name);
     request.onsuccess = () => resolve(true);
     request.onerror = () => reject(request.error || new Error('IndexedDBデータを削除できませんでした。'));
-    request.onblocked = () => reject(new Error('別のタブがPostgreSQLデータを使用中のため削除できません。'));
+    request.onblocked = () => reject(new Error('別のタブがデータベースを使用中のため削除できません。'));
   });
 }
 
@@ -188,6 +188,64 @@ async function createPostgresAdapter(databaseId, loadDataDir) {
   };
 }
 
+function normalizeMariaResult(result) {
+  const names = result.fields || Object.keys(result.rows?.[0] || {});
+  const columns = names.map(name => ({ name }));
+  return { columns, rows: (result.rows || []).map(row => columns.map(column => row[column.name])), affectedRows: result.affected, rowCount: result.rows?.length ?? 0 };
+}
+
+async function deleteMariaDbStorage(key) {
+  if (!navigator.locks) throw new Error('MariaDBの複数タブ競合を防ぐWeb Locks APIが利用できません。');
+  let acquired = false;
+  await navigator.locks.request('low-latte:mariadb:' + key, { ifAvailable: true }, async lock => {
+    if (!lock) return;
+    acquired = true;
+    await deleteIndexedDb('EM_FS_/mariadb/idb/low-latte-mariadb-' + key);
+  });
+  if (!acquired) { const error = new Error('このMariaDBデータベースは別のタブで使用中です。使用中のタブを閉じてから再試行してください。'); error.code = 'MARIADB_LOCKED'; throw error; }
+}
+
+async function createMariaDBAdapter(databaseId, loadDataDir) {
+  const { Lite4MariaDBWorker } = await import('https://cdn.jsdelivr.net/npm/lite4mariadb@0.1.2/dist/worker.mjs');
+  const key = String(databaseId).replace(/[^a-zA-Z0-9_-]/g, '_');
+  if (!navigator.locks) throw new Error('MariaDBの複数タブ競合を防ぐWeb Locks APIが利用できません。');
+  let releaseLock, resolveAcquired;
+  const releasePromise = new Promise(resolve => { releaseLock = resolve; });
+  const acquiredPromise = new Promise(resolve => { resolveAcquired = resolve; });
+  const lockRequest = navigator.locks.request('low-latte:mariadb:' + key, { ifAvailable: true }, async lock => { resolveAcquired(Boolean(lock)); if (lock) await releasePromise; }).catch(error => { resolveAcquired(false); throw error; });
+  if (!await acquiredPromise) { await lockRequest; const error = new Error('このMariaDBデータベースは別のタブで使用中です。使用中のタブを閉じてから再試行してください。'); error.code = 'MARIADB_LOCKED'; throw error; }
+  let database, databaseWorker;
+  try {
+    databaseWorker = new Worker(new URL('./mariadb-engine-worker.js', self.location.href), { type: 'module' });
+    database = await Lite4MariaDBWorker.create({ dataDir: 'idb://low-latte-mariadb-' + key, ...(loadDataDir ? { loadDataDir } : {}) }, databaseWorker);
+  } catch (error) { try { await databaseWorker?.terminate(); } catch {} releaseLock(); await lockRequest; throw error; }
+  const quote = value => String.fromCharCode(96) + String(value).replaceAll(String.fromCharCode(96), String.fromCharCode(96, 96)) + String.fromCharCode(96);
+  return {
+    id: 'mariadb', storageKey: key,
+    capabilities: { supportsCancel: false, supportsNativeExport: true, supportsCsvImport: true },
+    async close() { try { await database.close(); } finally { releaseLock(); await lockRequest; } },
+    async deleteStorage() { try { await database.close(); return await deleteIndexedDb('EM_FS_/mariadb/idb/low-latte-mariadb-' + key); } finally { releaseLock(); await lockRequest; } },
+    async persist() { await database.persist(); return true; },
+    async execute(sql) { return (await database.execMulti(sql)).map(normalizeMariaResult); },
+    async listTables() { const rows = await database.query("SELECT TABLE_NAME AS table_name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME"); return rows.map(row => row.table_name); },
+    async readTable(name) { const table = quote(name); const [rows, count] = await Promise.all([database.exec('SELECT * FROM ' + table + ' LIMIT 200'), database.query('SELECT COUNT(*) AS count FROM ' + table)]); return { result: normalizeMariaResult(rows), count: count[0]?.count ?? 0 }; },
+    async export() { return await database.dumpDataDir(); },
+    async importRows(payload) {
+      const allowed = new Set(['INTEGER', 'REAL', 'TEXT', 'BOOLEAN']);
+      const types = payload.types.map(type => type === 'INTEGER' ? 'BIGINT' : type === 'REAL' ? 'DOUBLE' : allowed.has(type) ? type : 'TEXT');
+      const table = quote(payload.tableName);
+      const statement = 'INSERT INTO ' + table + ' VALUES (' + payload.columns.map(() => '?').join(', ') + ')';
+      await database.exec('START TRANSACTION');
+      try {
+        await database.exec('CREATE TABLE ' + table + ' (' + payload.columns.map((column, index) => quote(column) + ' ' + types[index]).join(', ') + ') ENGINE=InnoDB');
+        for (const row of payload.rows) await database.exec(statement, row.map(value => value === '' ? null : value));
+        await database.exec('COMMIT');
+      } catch (error) { try { await database.exec('ROLLBACK'); } catch {} throw error; }
+      return true;
+    }
+  };
+}
+
 self.onmessage = async ({ data }) => {
   const { id, type, payload = {} } = data;
   try {
@@ -211,6 +269,8 @@ self.onmessage = async ({ data }) => {
         }
       } else if (engineId === 'postgresql') {
         next = await createPostgresAdapter(payload.databaseId, payload.loadDataDir);
+      } else if (engineId === 'mariadb') {
+        next = await createMariaDBAdapter(payload.databaseId, payload.loadDataDir);
       } else {
         throw new Error('未対応のデータベースエンジンです: ' + engineId);
       }
@@ -223,8 +283,11 @@ self.onmessage = async ({ data }) => {
       if (engine?.id === 'postgresql' && engine.storageKey === key) {
         result = await engine.deleteStorage();
         engine = null;
+      } else if (engine?.id === 'mariadb' && engine.storageKey === key) {
+        result = await engine.deleteStorage();
+        engine = null;
       } else {
-        result = await deleteIndexedDb('/pglite/low-latte-pglite-' + key);
+        result = await deleteMariaDbStorage(key);
       }
     } else {
       if (!engine) throw new Error('Database is not open');
@@ -233,6 +296,7 @@ self.onmessage = async ({ data }) => {
       else if (type === 'schema') result = await engine.listTables();
       else if (type === 'table') result = await engine.readTable(payload.name);
       else if (type === 'export') result = await engine.export();
+      else if (type === 'persist') result = engine.persist ? await engine.persist() : true;
       else if (type === 'importRows') result = await engine.importRows(payload);
       else if (type === 'close') { await engine.close(); engine = null; result = true; }
       else throw new Error('Unsupported worker request: ' + type);
@@ -246,7 +310,7 @@ self.onmessage = async ({ data }) => {
   } catch (error) {
     self.postMessage({
       id,
-      error: { message: error.message, name: error.name, code: error.code, position: error.position }
+      error: { message: error.message, name: error.name, code: error.code, position: error.position, errno: error.errno, sqlstate: error.sqlstate }
     });
   }
 };
