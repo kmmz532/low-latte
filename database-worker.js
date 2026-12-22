@@ -144,18 +144,13 @@ async function createPostgresAdapter(databaseId) {
   };
 }
 
-async function replaceEngine(next) {
-  const previous = engine;
-  engine = next;
-  if (previous) await previous.close();
-}
-
 self.onmessage = async ({ data }) => {
   const { id, type, payload = {} } = data;
   try {
     let result;
     if (type === 'create' || type === 'open') {
       const engineId = payload.engineId || 'sqlite';
+      if (engine) { await engine.close(); engine = null; }
       let next;
       if (engineId === 'sqlite') {
         await readySqlite();
@@ -163,7 +158,7 @@ self.onmessage = async ({ data }) => {
           next = createSqliteAdapter(new SQL.Database());
         } else {
           const bytes = new Uint8Array(payload.bytes);
-          const signature = 'SQLite format 3\\0';
+          const signature = 'SQLite format 3\0';
           if (bytes.length > 0 &&
               (bytes.length < 100 || new TextDecoder().decode(bytes.subarray(0, 16)) !== signature)) {
             throw new Error('SQLite形式のファイルではありません。');
@@ -176,7 +171,7 @@ self.onmessage = async ({ data }) => {
       } else {
         throw new Error('未対応のデータベースエンジンです: ' + engineId);
       }
-      await replaceEngine(next);
+      engine = next;
       result = true;
     } else {
       if (!engine) throw new Error('Database is not open');

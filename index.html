@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/fontawesome.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/solid.min.css">
 <link rel="stylesheet" href="./assets/style.css?v=20261222-06">
-<script type="module" src="./app.js?v=20261222-03"></script>
+<script type="module" src="./app.js?v=20261222-04"></script>
 <title>Database Studio</title>
 </head>
 <body>
@@ -107,9 +107,9 @@ CREATE TABLE users (
   created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
-INSERT OR IGNORE INTO users (name, email) VALUES
-  ('Alice', 'alice@example.com'),
-  ('Bob', 'bob@example.com');
+INSERT INTO users (id, name, email) VALUES
+  (1, 'Alice', 'alice@example.com'),
+  (2, 'Bob', 'bob@example.com') ON CONFLICT (email) DO NOTHING;
 
 SELECT * FROM users;</textarea>
           <div class="query-tools">

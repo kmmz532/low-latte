@@ -9,9 +9,9 @@ const SAMPLE_SQL = [
   '  created_at TEXT DEFAULT CURRENT_TIMESTAMP',
   ');',
   '',
-  'INSERT OR IGNORE INTO users (name, email) VALUES',
-  "  ('Alice', 'alice@example.com'),",
-  "  ('Bob', 'bob@example.com');",
+  'INSERT INTO users (id, name, email) VALUES',
+  "  (1, 'Alice', 'alice@example.com'),",
+  "  (2, 'Bob', 'bob@example.com') ON CONFLICT (email) DO NOTHING;",
   '',
   'SELECT * FROM users;'
 ].join('\n');
@@ -194,8 +194,11 @@ function renderDatabases() {
     button.className = 'database-item';
     button.setAttribute('aria-current', String(item.id === activeId));
     name.textContent = item.name;
+    const engineLabel = document.createElement('small');
+    engineLabel.className = 'database-engine';
+    engineLabel.textContent = item.engineId === 'postgresql' ? 'PostgreSQL' : 'SQLite';
 
-    button.append(name);
+    button.append(name, engineLabel);
     button.addEventListener('click', () => activate(item.id));
     li.append(button);
     list.append(li);
@@ -401,7 +404,7 @@ async function createDatabase(name, engineId = 'sqlite') {
   if (!['sqlite', 'postgresql'].includes(engineId)) throw new Error('未対応のデータベースエンジンです。');
 
   const id = crypto.randomUUID();
-  await callWorker('create', { engineId, databaseId: id });
+  if (engineId === 'sqlite') await callWorker('create', { engineId, databaseId: id });
   const record = {
     id,
     name: cleanName,

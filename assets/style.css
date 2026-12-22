@@ -156,6 +156,7 @@ main {
   font-size: 14px;
 }
 .database-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.database-item .database-engine { margin-left: auto; padding-left: 8px; color: var(--on-surface-variant); font-size: 11px; font-weight: 400; }
 .database-item:hover { background: var(--surface-container-high); }
 .database-item[aria-current=true] {
   background: var(--primary-container);
