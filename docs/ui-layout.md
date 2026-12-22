@@ -7,7 +7,7 @@ Database Studio uses a device-specific composition with three top-level regions.
 ### Mobile
 
 1. **Toolbar** — application identity and overflow menu. Database navigation and management commands are in the drawer, so the page does not require horizontal scrolling to reach them.
-2. **Editor Area** — current database identity and SQL editing controls.
+2. **Editor Area** — SQL editing controls for the database selected in the sidebar or navigation drawer.
 3. **Action Area** — query results, schema/table navigation, and selected table data.
 
 The mobile document order follows the user's primary workflow: identify the database, edit SQL, then inspect results. The toolbar remains reachable while scrolling. The drawer owns database navigation and database-level commands.
@@ -49,8 +49,7 @@ These are design references, not pixel-copy targets. Material 3 tokens and the p
 - The editor region, action splitter, and action region must remain direct sibling grid items inside `.main-area`; the SQL editor must not wrap the action region.
 - Sidebar width defaults to 248px and can be resized within a bounded range.
 - Empty result, schema, and table-data cards stay hidden until they contain useful content. Selecting a table opens its data panel; selecting it again or using the clear action closes that panel. Pane widths are adjusted with the splitters rather than permanent toggle icons. The action/results pane defaults to 42% of the main panel and can be resized independently on wide desktop screens. The full workbench starts at 1120 CSS pixels; the compact stacked layout is reserved for widths from 901 through 1119 CSS pixels.
-- Each pane can be collapsed and restored from the database heading controls. The last width is retained while collapsed.
-- Splitters use the ARIA separator pattern and support pointer dragging plus ArrowLeft / ArrowRight / Home / End keyboard commands.
+- - Splitters use the ARIA separator pattern and support pointer dragging plus ArrowLeft / ArrowRight / Home / End keyboard commands.
 - Workbench layout preferences are stored separately under `database-studio:workbench-layout:v1`.
 - At widths up to 900 CSS pixels, the database sidebar moves into the navigation drawer and the editor/action flow stacks vertically.
 - From 901 through 1119 CSS pixels, the database sidebar remains visible at 220px and the main panel uses a compact editor-over-actions flow. Results, schema, and table data have bounded internal scroll regions so the main workspace can stay within the viewport where content permits. Splitters are hidden; no empty splitter track is reserved.

@@ -515,7 +515,6 @@ async function activate(id, alreadyOpen = false) {
   if (needsMetadata) await putRecord(record);
   selectedTable = null;
 
-  $('database-name').textContent = record.name;
   lastResults = [];
   updateResultExports();
   $('result-card').hidden = true;

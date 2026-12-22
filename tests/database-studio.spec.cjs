@@ -47,10 +47,10 @@ test('SQLエラーを表示し入力を保持',async({page})=>{
  await open(page);const sql='SELECT * FROM missing_table;';await page.locator('#sql-editor').fill(sql);await page.locator('#run-query').click();await expect(page.locator('#query-error')).toBeVisible();await expect(page.locator('#sql-editor')).toHaveValue(sql);
 });
 test('データベースを作成して切り替え',async({page})=>{
- await open(page);await page.locator('#new-database').click();await page.locator('#new-name').fill('Second DB');await page.locator('#create-database').click();await expect(page.locator('#database-name')).toHaveText('Second DB');await page.locator('.database-item').first().click();await expect(page.locator('#database-name')).toHaveText('My database');
+ await open(page);await page.locator('#new-database').click();await page.locator('#new-name').fill('Second DB');await page.locator('#create-database').click();await expect(page.locator('.database-item[aria-current="true"] span')).toHaveText('Second DB');await page.locator('.database-item').first().click();await expect(page.locator('.database-item[aria-current="true"] span')).toHaveText('My database');
 });
 test('SQLiteファイルをエクスポートし再インポート',async({page})=>{
- await open(page);await page.locator('#sql-editor').fill("CREATE TABLE export_test (value TEXT); INSERT INTO export_test VALUES ('portable');");await page.locator('#run-query').click();const download=page.waitForEvent('download');await page.locator('#export-db').click();const file=await download;const path=await file.path();expect(file.suggestedFilename()).toContain('.sqlite');const buffer=await require('node:fs/promises').readFile(path);await page.locator('#import-button').click();await page.locator('#import-file').setInputFiles({name:file.suggestedFilename(),mimeType:'application/vnd.sqlite3',buffer});await expect(page.locator('#database-name')).toContainText('My database');await page.locator('#sql-editor').fill('SELECT value FROM export_test;');await page.locator('#run-query').click();await expect(page.locator('#query-results')).toContainText('portable');
+ await open(page);await page.locator('#sql-editor').fill("CREATE TABLE export_test (value TEXT); INSERT INTO export_test VALUES ('portable');");await page.locator('#run-query').click();const download=page.waitForEvent('download');await page.locator('#export-db').click();const file=await download;const path=await file.path();expect(file.suggestedFilename()).toContain('.sqlite');const buffer=await require('node:fs/promises').readFile(path);await page.locator('#import-button').click();await page.locator('#import-file').setInputFiles({name:file.suggestedFilename(),mimeType:'application/vnd.sqlite3',buffer});await expect(page.locator('.database-item[aria-current="true"] span')).toContainText('My database');await page.locator('#sql-editor').fill('SELECT value FROM export_test;');await page.locator('#run-query').click();await expect(page.locator('#query-results')).toContainText('portable');
 });
 test('スマートフォン幅で横にはみ出さない',async({page})=>{
  for(const width of [320,360,393,430]){await page.setViewportSize({width,height:800});await open(page);expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);}
@@ -87,7 +87,7 @@ test('SQL Workerで実行し、キャンセル時は実行前の状態へ戻す'
  await page.locator('#run-query').click();
  await expect(page.locator('#query-status')).toHaveText('実行中…');
  await page.locator('.database-item').nth(1).click();
- await expect(page.locator('#database-name')).toHaveText('My database');
+ await expect(page.locator('.database-item[aria-current="true"] span')).toHaveText('My database');
  await page.locator('#run-query').click();
  await expect(page.locator('#query-status')).toHaveText('キャンセル済み');
  await editor.fill("SELECT name FROM sqlite_master WHERE type='table' AND name='cancelled_change';");
@@ -106,7 +106,7 @@ test('不正なSQLiteファイルを開いても現在のDBを維持する',asyn
  await page.locator('#import-file').setInputFiles({name:'broken.sqlite',mimeType:'application/vnd.sqlite3',buffer:Buffer.from('not a sqlite database')});
  await expect(page.locator('#query-error')).toContainText('SQLiteデータベースを開けませんでした');
  await expect(page.locator('.database-item')).toHaveCount(1);
- await expect(page.locator('#database-name')).toHaveText('My database');
+ await expect(page.locator('.database-item[aria-current="true"] span')).toHaveText('My database');
  await page.locator('#sql-editor').fill('SELECT value FROM keep_me;');
  await page.locator('#run-query').click();
  await expect(page.locator('#query-results')).toContainText('still here');
@@ -154,7 +154,7 @@ test('Service Workerでアプリシェルをキャッシュしオフライン起
  await context.setOffline(true);
  await page.reload();
  await expect(page.locator('#app')).toBeVisible({timeout:30000});
- await expect(page.locator('#database-name')).toHaveText('My database');
+ await expect(page.locator('.database-item[aria-current="true"] span')).toHaveText('My database');
  const iconFontOffline=await page.evaluate(async()=>{
   const faces=await document.fonts.load('900 16px "Font Awesome 7 Free"');
   return faces.some(face=>face.status==='loaded');
@@ -186,7 +186,7 @@ test('壊れた保存済みDBがあっても新しいDBで起動でき、元デ�
  });
  await page.reload();
  await expect(page.locator('#app')).toBeVisible({timeout:30000});
- await expect(page.locator('#database-name')).toHaveText('My database');
+ await expect(page.locator('.database-item[aria-current="true"] span')).toHaveText('My database');
  await expect(page.locator('#query-error')).toContainText('壊れたDB');
  const stored=await page.evaluate(async()=>new Promise((resolve,reject)=>{
   const request=indexedDB.open('database-studio');
@@ -242,13 +242,15 @@ test('スマホはToolbar・Editor・Actionの3領域でDB一覧をドロワー�
  await expect(page.locator('#mobile-menu .database-item')).toHaveCount(2);
  await page.locator('#mobile-menu .database-item').first().click();
  await expect(page.locator('#mobile-menu')).toBeHidden();
- await expect(page.locator('#database-name')).toHaveText('My database');
+ await expect(page.locator('.database-item[aria-current="true"] span')).toHaveText('My database');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
 });
 test('デスクトップはNavigation Bar・Sidebar・Main Panelの構造を維持する',async({page})=>{
  await page.setViewportSize({width:1440,height:900});
  await open(page);
  await expect(page.locator('.topbar[aria-label="ナビゲーションバー"]')).toBeVisible();
+ await expect(page.locator('#database-name')).toHaveCount(0);
+ await expect(page.locator('.db-heading')).toContainText('エクスポート');
  await expect(page.locator('#app > .sidebar')).toBeVisible();
  await expect(page.locator('#app > .main-area[aria-label="メインパネル"]')).toBeVisible();
  await expect(page.locator('.mobile-menu-button')).toBeHidden();
