@@ -1,4 +1,4 @@
-const BUILD_VERSION = '20261222-19';
+const BUILD_VERSION = '20261223-01';
 const CACHE_NAME = `database-studio-shell-${BUILD_VERSION}`;
 const RUNTIME_CACHE = `database-studio-runtime-${BUILD_VERSION}`;
 const CDN_ASSETS = [
@@ -8,6 +8,7 @@ const CDN_ASSETS = [
   'https://cdn.jsdelivr.net/npm/lite4mariadb@0.1.2/dist/worker-entry.mjs',
   'https://cdn.jsdelivr.net/npm/lite4mariadb@0.1.2/dist/index.mjs',
   'https://cdn.jsdelivr.net/npm/lite4mariadb@0.1.2/dist/lite4mariadb.js',
+  'https://cdn.jsdelivr.net/npm/lite4mariadb@0.1.2/dist/lite4mariadb.wasm',
   'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/sql-wasm.wasm',
   'https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/fontawesome.min.css',
   'https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/solid.min.css',
@@ -79,6 +80,23 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(request.url);
   const isCdn = url.origin === 'https://cdn.jsdelivr.net';
+  const isMariaRuntimeWorker = url.origin === self.location.origin &&
+    url.pathname.endsWith('/mariadb-engine-runtime.js');
+  if (isMariaRuntimeWorker) {
+    event.respondWith((async () => {
+      const cache = await caches.open(RUNTIME_CACHE);
+      const upstreamUrl = 'https://cdn.jsdelivr.net/npm/lite4mariadb@0.1.2/dist/lite4mariadb.js';
+      const cached = await cache.match(upstreamUrl);
+      if (cached) return withWorkerIsolationHeaders(cached);
+      const response = await fetch(upstreamUrl, { mode: 'cors' });
+      if (response.ok && response.type !== 'opaque') {
+        try { await cache.put(upstreamUrl, response.clone()); }
+        catch { /* The runtime worker can still load without a persistent cache. */ }
+      }
+      return withWorkerIsolationHeaders(response);
+    })());
+    return;
+  }
   if (url.origin !== self.location.origin && !isCdn) return;
 
   if (request.mode === 'navigate') {
