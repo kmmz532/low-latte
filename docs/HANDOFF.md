@@ -16,7 +16,7 @@
 - PGlite 0.6.3をメインWorkerへ統合。PostgreSQLはIndexedDB VFSで永続化し、SQL実行、publicスキーマのテーブル一覧・プレビュー、CSV/JSON取込、tar.gzバックアップ出力と復元、同一DBの複数タブ排他に対応。安全なSQLキャンセルは未対応。隔離プロトタイプは回帰検証用に残す。
 - lite4mariadb 0.1.2（MariaDB 13.1 / InnoDB）をメインWorkerへ統合。MariaDBはIDBFS/IndexedDBで永続化し、SQL実行、テーブル一覧・プレビュー、CSV/JSON取込、`.mariadb.tar.gz`バックアップ出力と復元、Web Locks排他に対応。pthread buildのためCOOP/COEPによるCross-Origin IsolationとSharedArrayBufferが必要。GitHub PagesではService Workerがcontrolled navigationへCOOP/COEP: credentiallessを付与する。SQLキャンセルは未対応。WASMは約17MB、ライセンスはGPL-2.0-only。
 - `docs/research/pglite-prototype.md` と `docs/research/database-wasm.md` に実装上の制約とOPFSの選択肢を記録。MariaDBの制約と運用条件は `docs/research/mariadb-wasm.md` に記録。
-- Browser CIは `tests/database-studio.spec.cjs` と `tests/pglite.spec.cjs` を実行する。旧RasterRelayのテストは現行製品のCI対象から除外。最新run: 50984408707（commit `39c42b0f`）は結果確認待ち。
+- Browser CIは `tests/database-studio.spec.cjs`、`tests/pglite.spec.cjs`、`tests/mariadb.spec.cjs` を実行する。旧RasterRelayのテストは現行製品のCI対象から除外。
 - SQLite公式WASM + OPFS、DuckDB-Wasmは未完了。エンジン選択UIにはSQLite/PostgreSQL/MariaDBを表示する。MariaDBはCross-Origin Isolationが有効なブラウザでのみ選択可能。
 
 ## UI実装方針
