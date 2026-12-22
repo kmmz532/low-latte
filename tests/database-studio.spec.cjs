@@ -375,7 +375,7 @@ test('モバイルではデスクトップ用のペイン分割操作を表示�
  await open(page);
  await expect(page.locator('#sidebar-splitter')).toBeHidden();
  await expect(page.locator('#action-splitter')).toBeHidden();
- await expect(page.locator('#toggle-sidebar')).toBeHidden();
+ await expect(page.locator('#toggle-sidebar')).toHaveCount(0);
  await page.locator('#mobile-menu-button').click();
  await expect(page.locator('#mobile-menu .database-item').first()).toBeVisible();
 });
