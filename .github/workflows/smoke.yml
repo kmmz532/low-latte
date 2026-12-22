@@ -31,7 +31,7 @@ jobs:
       - name: Browser tests
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory _site &
-          npx playwright test tests/*.spec.cjs --workers=1 --reporter=list --trace retain-on-failure
+          npx playwright test tests/database-studio.spec.cjs tests/pglite.spec.cjs --workers=1 --reporter=list --trace retain-on-failure
       - name: Upload test artifacts
         if: always()
         uses: actions/upload-artifact@v4

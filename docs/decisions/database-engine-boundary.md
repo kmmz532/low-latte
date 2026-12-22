@@ -113,7 +113,7 @@ Hide or disable unavailable operations with a short reason. Do not claim a commo
 - Verify persistence after reload and browser restart.
 - Verify engine-specific data types, nulls, binary values and large integers.
 - Verify multiple statements, transaction errors and rollback semantics.
-- Verify cancellation and that the session can execute a new query afterwards.
+- Verify cancellation where the adapter advertises it; PGlite currently advertises no cancellation and keeps Stop disabled.
 - Verify export/import using the engine's real native format, not a renamed file.
 - Verify browser support, offline behavior after initial asset load, startup time, memory and large-file behavior.
 - Verify CSP, worker asset paths and hosting headers on the actual static deployment.

@@ -48,5 +48,5 @@
 
 - 現在の実装エンジンはSQLiteとPostgreSQL（PGlite）。PostgreSQLはWorker内実行とIndexedDB VFS永続化を行い、PostgreSQL形式のtar.gzバックアップを出力する。現時点ではPGliteバックアップの再インポートは対応済み。安全なSQLキャンセルは未対応。MySQL・DuckDB-Wasm、サーバー接続、共同編集、同期、ユーザー認証は未実装。
 - データ編集GUI、スキーマ変更GUI、複数タブ競合、巨大DBの性能保証は未実装。
-- IndexedDB保存はSQL実行ごとにDB全体を書き出す。大容量DBでは遅くなり、メモリを消費する。
+- SQLite/sql.jsのIndexedDB保存はSQL実行ごとにDB全体を書き出す。大容量DBでは遅くなり、メモリを消費する。PGliteはIndexedDB VFSが変更ファイルをflushするが、起動時にDBファイル群をメモリへ読み込む。
 - SQLiteの拡張・仮想テーブル・カスタム関数など、sql.jsビルドに含まれない機能は使えない。
