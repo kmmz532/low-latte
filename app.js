@@ -411,7 +411,7 @@ async function activate(id, alreadyOpen = false) {
     });
   }
   activeCapabilities = await callWorker('capabilities');
-  $('cancel-query').disabled = !activeCapabilities.supportsCancel;
+  updateRunButton();
   activeId = id;
   dbReady = true;
   if (needsMetadata) await putRecord(record);
@@ -459,6 +459,19 @@ async function createDatabase(name, engineId = 'sqlite') {
   await activate(record.id, engineId !== 'sqlite');
 }
 
+function updateRunButton() {
+  const button = $('run-query');
+  const label = $('run-query-label');
+  const canCancel = Boolean(activeCapabilities.supportsCancel && querySnapshot);
+  label.textContent = busy ? (canCancel ? '停止' : '実行中') : '実行';
+  button.disabled = busy ? !canCancel : !dbReady;
+  button.classList.toggle('is-running', busy && canCancel);
+  button.setAttribute('aria-label', busy ? (canCancel ? 'SQLの実行を停止' : 'SQLを実行中') : 'SQLを実行');
+  button.title = busy ? (canCancel ? '実行を停止して実行前の状態に戻す' : 'SQLを実行しています') : 'SQLを実行';
+  const shortcut = button.querySelector('kbd');
+  if (shortcut) shortcut.hidden = busy;
+}
+
 async function runQuery() {
   if (!dbReady || busy) return;
 
@@ -469,8 +482,8 @@ async function runQuery() {
 
   cancelRequested = false;
   busy = true;
-  $('run-query').disabled = true;
-  $('cancel-query').disabled = true;
+  querySnapshot = null;
+  updateRunButton();
   $('query-error').hidden = true;
   $('query-error').textContent = '';
   setStatus('準備中…');
@@ -478,13 +491,14 @@ async function runQuery() {
     querySnapshot = activeCapabilities.supportsCancel ? await callWorker('export') : null;
   } catch (error) {
     busy = false;
-    $('run-query').disabled = false;
+    querySnapshot = null;
+    updateRunButton();
     setStatus('準備エラー');
     $('query-error').textContent = error.message;
     $('query-error').hidden = false;
     return;
   }
-  $('cancel-query').disabled = !activeCapabilities.supportsCancel;
+  updateRunButton();
   setStatus('実行中…');
 
   const startedAt = performance.now();
@@ -509,9 +523,8 @@ async function runQuery() {
 
     setStatus('エラー');
     busy = false;
-    $('run-query').disabled = false;
-    $('cancel-query').disabled = !activeCapabilities.supportsCancel;
     querySnapshot = null;
+    updateRunButton();
     return;
   }
 
@@ -529,9 +542,8 @@ async function runQuery() {
     setStatus('保存エラー');
   } finally {
     busy = false;
-    $('run-query').disabled = false;
-    $('cancel-query').disabled = !activeCapabilities.supportsCancel;
     querySnapshot = null;
+    updateRunButton();
   }
 }
 
@@ -555,9 +567,8 @@ async function cancelQuery() {
     setStatus('復元エラー');
   } finally {
     busy = false;
-    $('run-query').disabled = false;
-    $('cancel-query').disabled = true;
     querySnapshot = null;
+    updateRunButton();
   }
 }
 
@@ -1039,8 +1050,7 @@ function bind() {
     button.addEventListener('click', () => $('new-dialog').close());
   });
 
-  $('run-query').addEventListener('click', runQuery);
-  $('cancel-query').addEventListener('click', cancelQuery);
+  $('run-query').addEventListener('click', () => busy ? cancelQuery() : runQuery());
   $('sql-editor').addEventListener('keydown', event => {
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
       event.preventDefault();
@@ -1051,6 +1061,7 @@ function bind() {
     const record = databases.find(item => item.id === activeId);
     $('sql-editor').value = record?.engineId === 'mariadb' ? SAMPLE_SQL_MARIADB : SAMPLE_SQL;
     $('sql-editor').focus();
+    document.querySelector('.editor-tools-menu').open = false;
   });
   $('refresh-schema').addEventListener('click', renderSchema);
   $('export-db').addEventListener('click', exportDatabase);
@@ -1065,7 +1076,10 @@ function bind() {
     $('sql-editor').value = item.sql;
     $('sql-editor').focus();
   });
-  $('import-data-button').addEventListener('click', () => $('import-data-file').click());
+  $('import-data-button').addEventListener('click', () => {
+    document.querySelector('.editor-tools-menu').open = false;
+    $('import-data-file').click();
+  });
   $('import-data-file').addEventListener('change', async event => {
     const file = event.target.files?.[0];
     if (!file) return;
