@@ -252,6 +252,9 @@ test('デスクトップはNavigation Bar・Sidebar・Main Panelの構造を維�
  await expect(page.locator('#app > .sidebar')).toBeVisible();
  await expect(page.locator('#app > .main-area[aria-label="メインパネル"]')).toBeVisible();
  await expect(page.locator('.mobile-menu-button')).toBeHidden();
+ await expect(page.locator('.main-area > .editor-area')).toHaveCount(1);
+ await expect(page.locator('.main-area > #action-splitter')).toHaveCount(1);
+ await expect(page.locator('.main-area > #action-area')).toHaveCount(1);
  const layout=await page.evaluate(()=>{
   const sidebar=document.querySelector('#app > .sidebar').getBoundingClientRect();
   const editor=document.querySelector('.editor-area').getBoundingClientRect();
@@ -655,6 +658,10 @@ test('ノートPCからワイド画面までワークスペースが幅を使い
     workspaceWidth:workspace.width,
     workspaceDisplay:grid.display,
     workspaceColumns:grid.gridTemplateColumns,
+    editorParent:editor.parentElement?.className,
+    actionsParent:actions.parentElement?.className,
+    actionColumn:getComputedStyle(actions).gridColumnStart,
+    splitterColumn:getComputedStyle(document.querySelector('#action-splitter')).gridColumnStart,
     wideBreakpoint:matchMedia('(min-width: 1120px)').matches,
     editorRight:editor.right,
     actionsLeft:actions.left,
@@ -665,6 +672,10 @@ test('ノートPCからワイド画面までワークスペースが幅を使い
   expect(layout.wideBreakpoint).toBe(true);
   expect(layout.workspaceDisplay).toBe('grid');
   expect(layout.workspaceColumns.split(' ').length).toBe(3);
+  expect(layout.editorParent).toBe('main-area');
+  expect(layout.actionsParent).toBe('main-area');
+  expect(layout.actionColumn).toBe('3');
+  expect(layout.splitterColumn).toBe('2');
   expect(layout.appWidth).toBeGreaterThan(Math.min(width*.9,1800));
   expect(layout.mainRight-layout.appRight).toBeLessThanOrEqual(40);
   expect(layout.workspaceWidth).toBeGreaterThan(width*.5);

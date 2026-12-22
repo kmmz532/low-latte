@@ -46,6 +46,7 @@ These are design references, not pixel-copy targets. Material 3 tokens and the p
 
 - The main workbench is fluid within a centered 1920px maximum canvas. At common desktop widths it fills the available content width; wider displays keep a balanced centered workspace instead of stretching indefinitely.
 - Explicitly size the application grid and main panel to the available content width so desktop grid items cannot shrink-wrap around their contents.
+- The editor region, action splitter, and action region must remain direct sibling grid items inside `.main-area`; the SQL editor must not wrap the action region.
 - Sidebar width defaults to 248px and can be resized within a bounded range.
 - The action/results pane defaults to 42% of the main panel and can be resized independently on wide desktop screens. The full workbench starts at 1120 CSS pixels; the compact stacked layout is reserved for widths from 901 through 1119 CSS pixels.
 - Each pane can be collapsed and restored from the database heading controls. The last width is retained while collapsed.
