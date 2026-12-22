@@ -1,8 +1,12 @@
-const CACHE_NAME = 'database-studio-shell-v33';
-const RUNTIME_CACHE = 'database-studio-runtime-v33';
+const CACHE_NAME = 'database-studio-shell-v34';
+const RUNTIME_CACHE = 'database-studio-runtime-v34';
 const CDN_ASSETS = [
   'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/+esm',
   'https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.3/dist/index.js',
+  'https://cdn.jsdelivr.net/npm/lite4mariadb@0.1.2/dist/worker.mjs',
+  'https://cdn.jsdelivr.net/npm/lite4mariadb@0.1.2/dist/worker-entry.mjs',
+  'https://cdn.jsdelivr.net/npm/lite4mariadb@0.1.2/dist/index.mjs',
+  'https://cdn.jsdelivr.net/npm/lite4mariadb@0.1.2/dist/lite4mariadb.js',
   'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/sql-wasm.wasm',
   'https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/fontawesome.min.css',
   'https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/solid.min.css',
@@ -12,7 +16,8 @@ const SHELL = [
   './',
   './index.html',
   './app.js?v=20261222-07',
-  './database-worker.js?v=20261222-02',
+  './database-worker.js?v=20261222-03',
+  './mariadb-engine-worker.js',
   './assets/style.css?v=20261222-06',
   './assets/favicon.svg',
   './manifest.webmanifest',
@@ -52,6 +57,14 @@ self.addEventListener('message', event => {
   if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
+function withIsolationHeaders(response) {
+  if (!response || response.type === 'opaque') return response;
+  const headers = new Headers(response.headers);
+  headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+  headers.set('Cross-Origin-Embedder-Policy', 'credentialless');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
@@ -66,9 +79,10 @@ self.addEventListener('fetch', event => {
       try {
         const response = await fetch(request);
         if (response.ok) await cache.put('./index.html', response.clone());
-        return response;
+        return withIsolationHeaders(response);
       } catch {
-        return (await cache.match(request)) || (await cache.match('./index.html'));
+        const cached = (await cache.match(request)) || (await cache.match('./index.html'));
+        return cached ? withIsolationHeaders(cached) : cached;
       }
     })());
     return;
