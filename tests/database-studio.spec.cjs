@@ -84,7 +84,7 @@ test('SQL Workerで実行し、キャンセル時は実行前の状態へ戻す'
  await expect(page.locator('#query-status')).toHaveText('実行中…');
  await page.locator('.database-item').nth(1).click();
  await expect(page.locator('#database-name')).toHaveText('My database');
- await page.locator('#cancel-query').click();
+ await page.locator('#run-query').click();
  await expect(page.locator('#query-status')).toHaveText('キャンセル済み');
  await editor.fill("SELECT name FROM sqlite_master WHERE type='table' AND name='cancelled_change';");
  await page.locator('#run-query').click();
@@ -467,6 +467,32 @@ test('930px幅では結果を優先し、テーブルとデータを並べて表
  expect(layout.buttonRadius).toBe('8px');
 });
 
+
+
+test('SQLの主要操作は実行ボタン1つに集約し、補助操作はメニューに収納する',async({page})=>{
+ await page.setViewportSize({width:393,height:852});
+ await open(page);
+ await expect(page.locator('#run-query')).toBeVisible();
+ await expect(page.locator('#cancel-query')).toHaveCount(0);
+ await expect(page.locator('#sample-query')).toBeHidden();
+ await expect(page.locator('#import-data-button')).toBeHidden();
+ const menu=page.locator('.editor-tools-menu');
+ await menu.locator('summary').click();
+ await expect(page.locator('#sample-query')).toBeVisible();
+ await expect(page.locator('#import-data-button')).toBeVisible();
+ await page.locator('#sample-query').click();
+ await expect(menu).not.toHaveAttribute('open','');
+ await expect(page.locator('#sql-editor')).toContainText('CREATE TABLE');
+});
+test('実行と停止は同じボタンで切り替わる',async({page})=>{
+ await open(page);
+ await page.locator('#sql-editor').fill('WITH RECURSIVE cnt(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM cnt WHERE x<100000000) SELECT sum(x) FROM cnt;');
+ await page.locator('#run-query').click();
+ await expect(page.locator('#run-query-label')).toHaveText('停止');
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-status')).toContainText('キャンセル済み');
+ await expect(page.locator('#run-query-label')).toHaveText('実行');
+});
 
 test('スマートフォンの通常表示でSQL・結果・テーブル・データを1画面に収める',async({page})=>{
  for(const viewport of [{width:393,height:852},{width:360,height:800}]){
