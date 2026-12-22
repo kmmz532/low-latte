@@ -40,8 +40,13 @@ function startWorker() {
     const pending = workerRequests.get(id);
     if (!pending) return;
     workerRequests.delete(id);
-    if (error) pending.reject(new Error(error.message));
-    else pending.resolve(result);
+    if (error) {
+      const failure = new Error(error.message);
+      failure.name = error.name || 'Error';
+      failure.code = error.code;
+      failure.position = error.position;
+      pending.reject(failure);
+    } else pending.resolve(result);
   });
   worker.addEventListener('error', event => {
     workerError = new Error(event.message || 'Database Worker failed to load');

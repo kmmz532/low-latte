@@ -194,7 +194,6 @@ self.onmessage = async ({ data }) => {
     let result;
     if (type === 'create' || type === 'open') {
       const engineId = payload.engineId || 'sqlite';
-      if (engine) { await engine.close(); engine = null; }
       let next;
       if (engineId === 'sqlite') {
         await readySqlite();

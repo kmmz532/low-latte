@@ -36,6 +36,12 @@ test('PostgreSQLのtar.gzバックアップを別DBとして復元できる',asy
  await page.locator('#new-engine').selectOption('postgresql');
  await page.locator('#create-database').click();
  await expect(page.locator('#database-name')).toHaveText('Backup source',{timeout:60000});
+ const secondPage=await page.context().newPage();
+ await secondPage.goto('http://127.0.0.1:8765/');
+ await expect(secondPage.locator('#startup')).toBeHidden({timeout:60000});
+ await secondPage.locator('#database-list').getByRole('button').filter({hasText:'Backup source'}).click();
+ await expect(secondPage.locator('#query-error')).toContainText('別のタブ',{timeout:30000});
+ await secondPage.close();
  await page.locator('#sql-editor').fill("CREATE TABLE backup_rows (id INTEGER PRIMARY KEY, value TEXT); INSERT INTO backup_rows VALUES (1, 'restored from dump');");
  await page.locator('#run-query').click();
  await expect(page.locator('#query-status')).toContainText('完了',{timeout:60000});
