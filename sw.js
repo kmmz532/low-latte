@@ -1,5 +1,5 @@
-const CACHE_NAME = 'database-studio-shell-v32';
-const RUNTIME_CACHE = 'database-studio-runtime-v32';
+const CACHE_NAME = 'database-studio-shell-v33';
+const RUNTIME_CACHE = 'database-studio-runtime-v33';
 const CDN_ASSETS = [
   'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/+esm',
   'https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.3/dist/index.js',
@@ -11,8 +11,8 @@ const CDN_ASSETS = [
 const SHELL = [
   './',
   './index.html',
-  './app.js?v=20261222-06',
-  './database-worker.js?v=20261222-01',
+  './app.js?v=20261222-07',
+  './database-worker.js?v=20261222-02',
   './assets/style.css?v=20261222-06',
   './assets/favicon.svg',
   './manifest.webmanifest',
