@@ -738,7 +738,7 @@ async function deleteDatabase() {
   const id = activeId;
   dbReady = false;
   if (record.engineId === 'postgresql' || record.engineId === 'mariadb') {
-    await callWorker('deleteStorage', { databaseId: record.storageKey || record.id });
+    await callWorker('deleteStorage', { databaseId: record.storageKey || record.id, engineId: record.engineId });
   } else {
     await callWorker('create');
   }
