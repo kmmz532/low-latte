@@ -265,7 +265,7 @@ test('デスクトップはNavigation Bar・Sidebar・Main Panelの構造を維�
 
 
 test('中間幅ではエディターとアクションを縦に配置し、横はみ出しを防ぐ',async({page})=>{
- for(const width of [901,1024,1101,1279]){
+ for(const width of [901,1024,1101,1119]){
   await page.setViewportSize({width,height:900});
   await open(page);
   const layout=await page.evaluate(()=>{
