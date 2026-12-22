@@ -412,7 +412,11 @@ async function createDatabase(name, engineId = 'sqlite') {
   if (!['sqlite', 'postgresql'].includes(engineId)) throw new Error('未対応のデータベースエンジンです。');
 
   const id = crypto.randomUUID();
-  if (engineId === 'sqlite') await callWorker('create', { engineId, databaseId: id });
+  if (engineId === 'sqlite') {
+    await callWorker('create', { engineId, databaseId: id });
+  } else {
+    await callWorker('open', { engineId, databaseId: id });
+  }
   const record = {
     id,
     name: cleanName,
@@ -427,7 +431,7 @@ async function createDatabase(name, engineId = 'sqlite') {
   };
   databases.push(record);
   await putRecord(record);
-  await activate(record.id);
+  await activate(record.id, engineId === 'postgresql');
 }
 
 async function runQuery() {
@@ -683,7 +687,8 @@ async function importDatabase(file) {
     engineId: 'sqlite',
     engineVersion: 'sql.js@1.13.0',
     storageKind: 'indexeddb-snapshot',
-    recordVersion: 1,
+    recordVersion: 2,
+    storageKey: id,
     bytes: importedBytes,
     createdAt: Date.now(),
     updatedAt: Date.now()
