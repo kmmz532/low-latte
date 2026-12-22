@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/fontawesome.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/solid.min.css">
 <link rel="stylesheet" href="./assets/style.css?v=20261222-06">
-<script type="module" src="./app.js?v=20261222-07"></script>
+<script type="module" src="./app.js?v=20261222-08"></script>
 <title>Database Studio</title>
 </head>
 <body>
@@ -29,7 +29,7 @@
   <a class="brand" href="./">Database Studio</a>
   <div class="top-actions">
     <button id="import-button" class="button tonal" type="button">DBを開く</button>
-    <input id="import-file" type="file" accept=".db,.sqlite,.sqlite3,.tar.gz,.tgz" hidden>
+    <input id="import-file" type="file" accept=".db,.sqlite,.sqlite3,.tar.gz,.tgz,.mariadb.tar.gz" hidden>
     <input id="import-data-file" type="file" accept=".csv,.json,text/csv,application/json" hidden>
     <button id="pwa-install" class="button tonal" type="button" hidden>インストール</button>
     <button id="new-database" class="button filled" type="button">新しいDB</button>
@@ -166,7 +166,9 @@ SELECT * FROM users;</textarea>
     <select id="new-engine">
       <option value="sqlite">SQLite</option>
       <option value="postgresql">PostgreSQL</option>
+      <option value="mariadb">MariaDB（MySQL互換）</option>
     </select>
+    <p id="engine-note" class="muted" hidden>MariaDBはCross-Origin IsolationとSharedArrayBufferが必要です。</p>
     <p id="new-error" class="form-error" role="alert" hidden></p>
     <div class="modal-actions">
       <button class="button text-button" type="button" data-close>キャンセル</button>
