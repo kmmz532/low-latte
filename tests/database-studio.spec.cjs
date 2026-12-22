@@ -715,3 +715,20 @@ test('SELECT結果があるときだけ結果パネルを表示する',async({pa
  await page.locator('#run-query').click();
  await expect(page.locator('#result-card')).toBeHidden();
 });
+
+
+test('SQL実行後も選択中のテーブルデータを表示し続ける',async({page})=>{
+ await open(page);
+ await page.locator('#sql-editor').fill('CREATE TABLE keep_selection (value TEXT); INSERT INTO keep_selection VALUES (\'before\');');
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-status')).toContainText('完了');
+ await page.locator('#table-list button[data-table="keep_selection"]').click();
+ await expect(page.locator('#data-card')).toBeVisible();
+ await expect(page.locator('#table-data')).toContainText('before');
+ await page.locator('#sql-editor').fill("INSERT INTO keep_selection VALUES ('after');");
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-status')).toContainText('完了');
+ await expect(page.locator('#data-card')).toBeVisible();
+ await expect(page.locator('#data-title')).toHaveText('keep_selection');
+ await expect(page.locator('#table-data')).toContainText('after');
+});

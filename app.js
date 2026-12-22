@@ -365,12 +365,7 @@ function appendTable(container, columns, rows) {
   container.append(wrapper);
 }
 
-async function showTable(name) {
-  if (selectedTable === name) {
-    clearTableSelection();
-    return;
-  }
-
+async function loadTable(name) {
   selectedTable = name;
   const requestId = ++tableViewRequestId;
   $('data-card').hidden = false;
@@ -400,6 +395,14 @@ async function showTable(name) {
     $('data-meta').textContent = '';
     renderTableEmptyMessage('テーブルを読み込めませんでした: ' + error.message);
   }
+}
+
+async function showTable(name) {
+  if (selectedTable === name) {
+    clearTableSelection();
+    return;
+  }
+  await loadTable(name);
 }
 
 $('clear-table-selection').addEventListener('click', clearTableSelection);
@@ -437,7 +440,7 @@ async function renderSchema() {
     selectedTable = null;
     renderTableEmpty();
   }
-  if (selectedTable) showTable(selectedTable);
+  if (selectedTable) loadTable(selectedTable);
 }
 
 function updateResultExports() {
