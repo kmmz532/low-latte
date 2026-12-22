@@ -286,8 +286,10 @@ self.onmessage = async ({ data }) => {
       } else if (engine?.id === 'mariadb' && engine.storageKey === key) {
         result = await engine.deleteStorage();
         engine = null;
-      } else {
+      } else if (payload.engineId === 'mariadb') {
         result = await deleteMariaDbStorage(key);
+      } else {
+        result = await deleteIndexedDb('/pglite/low-latte-pglite-' + key);
       }
     } else {
       if (!engine) throw new Error('Database is not open');
