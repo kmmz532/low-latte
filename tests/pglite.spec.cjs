@@ -39,6 +39,13 @@ test('PostgreSQLのtar.gzバックアップを別DBとして復元できる',asy
  await page.locator('#sql-editor').fill("CREATE TABLE backup_rows (id INTEGER PRIMARY KEY, value TEXT); INSERT INTO backup_rows VALUES (1, 'restored from dump');");
  await page.locator('#run-query').click();
  await expect(page.locator('#query-status')).toContainText('完了',{timeout:60000});
+ await page.reload();
+ await expect(page.locator('#startup')).toBeHidden({timeout:60000});
+ await expect(page.locator('#database-name')).toHaveText('Backup source',{timeout:60000});
+ await expect(page.locator('#table-list')).toContainText('backup_rows',{timeout:60000});
+ await page.locator('#import-data-file').setInputFiles({name:'from-csv.csv',mimeType:'text/csv',buffer:Buffer.from('id,label\\n1,csv imported')});
+ await expect(page.locator('#query-status')).toContainText('取り込みました',{timeout:60000});
+ await expect(page.locator('#table-list')).toContainText('from_csv',{timeout:60000});
  const downloadPromise=page.waitForEvent('download');
  await page.locator('#export-db').click();
  const download=await downloadPromise;
