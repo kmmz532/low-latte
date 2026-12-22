@@ -92,6 +92,6 @@ SQLite公式WASMの現行資料では、OPFSの選択は「性能優先か、複
 ### MariaDB / lite4mariadb
 - lite4mariadb 0.1.2（MariaDB 13.1 / InnoDB）を本体Worker経由で統合。
 - IDBFS-backed `idb://` directoryをIndexedDBへ同期し、Web LocksでDB単位に排他する。
-- pthread buildのためSharedArrayBufferとCross-Origin Isolationが必要。GitHub PagesではService Workerがcontrolled navigationにCOOP same-origin / COEP credentiallessを付与する。
+- pthread buildのためSharedArrayBufferとCross-Origin Isolationが必要。GitHub PagesではService Workerがcontrolled navigationにCOOP same-origin / COEP credentiallessを付与する。初回はService Workerの有効化後にページを一度手動で再読み込みする。
 - `.mariadb.tar.gz` はlite4mariadb固有のデータディレクトリ形式。通常のMariaDBサーバー用バックアップとは互換ではない。
 - 約17MBのWASM資産、GPL-2.0-only、Android Chromeでのメモリと起動時間を評価する。

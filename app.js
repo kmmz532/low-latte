@@ -1131,22 +1131,10 @@ function setupPwa() {
   });
 
   let hadController = Boolean(navigator.serviceWorker.controller);
-  const reloadForIsolation = () => {
-    if (crossOriginIsolated || !navigator.serviceWorker.controller) return;
-    try {
-      if (sessionStorage.getItem('database-studio:isolation-reload') === '1') return;
-      sessionStorage.setItem('database-studio:isolation-reload', '1');
-      location.reload();
-    } catch { /* MariaDB stays unavailable if a one-time reload cannot be recorded. */ }
-  };
-  if (crossOriginIsolated) {
-    try { sessionStorage.removeItem('database-studio:isolation-reload'); } catch {}
-  }
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (hadController) location.reload();
-    else { hadController = true; reloadForIsolation(); }
+    hadController = true;
   });
-  navigator.serviceWorker.ready.then(reloadForIsolation).catch(() => {});
 
   navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
     .then(registration => {

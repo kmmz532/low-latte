@@ -17,7 +17,7 @@ The upstream pthread build requires `SharedArrayBuffer` and cross-origin isolati
 - `Cross-Origin-Opener-Policy: same-origin`
 - `Cross-Origin-Embedder-Policy: credentialless`
 
-to controlled navigation responses. The first visit may need one automatic reload after the Service Worker takes control. MariaDB is disabled when `crossOriginIsolated` is false; SQLite and PostgreSQL remain available. The COEP mode and all third-party resources must be retested when CDN assets change.
+to controlled navigation responses. On the first visit, wait for the Service Worker to become active and reload the page once; subsequent navigations receive the isolation headers automatically. MariaDB is disabled when `crossOriginIsolated` is false; SQLite and PostgreSQL remain available. The COEP mode and all third-party resources must be retested when CDN assets change.
 
 ## Known trade-offs
 

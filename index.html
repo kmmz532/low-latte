@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/fontawesome.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/solid.min.css">
 <link rel="stylesheet" href="./assets/style.css?v=20261222-06">
-<script type="module" src="./app.js?v=20261222-09"></script>
+<script type="module" src="./app.js?v=20261222-10"></script>
 <title>Database Studio</title>
 </head>
 <body>
@@ -168,7 +168,7 @@ SELECT * FROM users;</textarea>
       <option value="postgresql">PostgreSQL</option>
       <option value="mariadb">MariaDB（MySQL互換）</option>
     </select>
-    <p id="engine-note" class="muted" hidden>MariaDBはCross-Origin IsolationとSharedArrayBufferが必要です。</p>
+    <p id="engine-note" class="muted" hidden>MariaDBにはCross-Origin Isolationが必要です。Service Workerの有効化後にページを再読み込みしてください。</p>
     <p id="new-error" class="form-error" role="alert" hidden></p>
     <div class="modal-actions">
       <button class="button text-button" type="button" data-close>キャンセル</button>

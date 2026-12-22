@@ -4,6 +4,9 @@ test('MariaDB WASM: create, query, persist, export and restore',async({page})=>{
   test.setTimeout(300000);
   await page.goto('http://127.0.0.1:8765/');
   await expect(page.locator('#startup')).toBeHidden({timeout:90000});
+  await page.evaluate(async()=>{ await navigator.serviceWorker.ready; });
+  await page.reload();
+  await expect(page.locator('#startup')).toBeHidden({timeout:90000});
   await expect.poll(()=>page.evaluate(()=>crossOriginIsolated),{timeout:90000}).toBe(true);
 
   await page.locator('#new-database').click();
