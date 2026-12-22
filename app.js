@@ -1,6 +1,21 @@
 const $ = id => document.getElementById(id);
 const DB_NAME = 'database-studio';
 const STORE = 'databases';
+const SAMPLE_SQL_MARIADB = [
+  'CREATE TABLE IF NOT EXISTS users (',
+  '  id INT PRIMARY KEY,',
+  '  name VARCHAR(255) NOT NULL,',
+  '  email VARCHAR(255) UNIQUE,',
+  '  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP',
+  ') ENGINE=InnoDB;',
+  '',
+  'INSERT INTO users (id, name, email) VALUES',
+  "  (1, 'Alice', 'alice@example.com'),",
+  "  (2, 'Bob', 'bob@example.com') ON DUPLICATE KEY UPDATE email=VALUES(email);",
+  '',
+  'SELECT * FROM users;'
+].join('\\n');
+
 const SAMPLE_SQL = [
   'CREATE TABLE IF NOT EXISTS users (',
   '  id INTEGER PRIMARY KEY,',
@@ -34,7 +49,7 @@ const HISTORY_LIMIT = 30;
 
 function startWorker() {
   workerError = null;
-  worker = new Worker('./database-worker.js?v=20261222-02', { type: 'module' });
+  worker = new Worker('./database-worker.js?v=20261222-03', { type: 'module' });
   worker.addEventListener('message', event => {
     const { id, result, error } = event.data;
     const pending = workerRequests.get(id);
@@ -1031,7 +1046,8 @@ function bind() {
     }
   });
   $('sample-query').addEventListener('click', () => {
-    $('sql-editor').value = SAMPLE_SQL;
+    const record = databases.find(item => item.id === activeId);
+    $('sql-editor').value = record?.engineId === 'mariadb' ? SAMPLE_SQL_MARIADB : SAMPLE_SQL;
     $('sql-editor').focus();
   });
   $('refresh-schema').addEventListener('click', renderSchema);
