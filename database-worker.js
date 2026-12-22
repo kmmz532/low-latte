@@ -108,6 +108,9 @@ async function createPostgresAdapter(databaseId, loadDataDir) {
   const lockRequest = navigator.locks.request('low-latte:pglite:' + key, { ifAvailable: true }, async lock => {
     resolveAcquired(Boolean(lock));
     if (lock) await releasePromise;
+  }).catch(error => {
+    resolveAcquired(false);
+    throw error;
   });
   if (!await acquiredPromise) {
     await lockRequest;
@@ -128,6 +131,15 @@ async function createPostgresAdapter(databaseId, loadDataDir) {
     storageKey: key,
     capabilities: { supportsCancel: false, supportsNativeExport: true, supportsCsvImport: true },
     async close() { try { await database.close(); } finally { releaseLock(); await lockRequest; } },
+    async deleteStorage() {
+      try {
+        await database.close();
+        return await deleteIndexedDb('/pglite/low-latte-pglite-' + key);
+      } finally {
+        releaseLock();
+        await lockRequest;
+      }
+    },
     async execute(sql) {
       const results = await database.exec(sql);
       return results.map(normalizePgResult);
@@ -210,10 +222,11 @@ self.onmessage = async ({ data }) => {
     } else if (type === 'deleteStorage') {
       const key = String(payload.databaseId).replace(/[^a-zA-Z0-9_-]/g, '_');
       if (engine?.id === 'postgresql' && engine.storageKey === key) {
-        await engine.close();
+        result = await engine.deleteStorage();
         engine = null;
+      } else {
+        result = await deleteIndexedDb('/pglite/low-latte-pglite-' + key);
       }
-      result = await deleteIndexedDb('/pglite/low-latte-pglite-' + key);
     } else {
       if (!engine) throw new Error('Database is not open');
       if (type === 'capabilities') result = engine.capabilities;

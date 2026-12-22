@@ -1,6 +1,6 @@
 # Database engine boundary
 
-Status: implementation contract; SQLite uses the first adapter and returns an engine-neutral presentation result. PGlite is currently validated in an isolated prototype; it is not yet integrated into the main app.
+Status: implementation contract. SQLite/sql.js and PostgreSQL/PGlite adapters are integrated into the main Worker and return an engine-neutral presentation result.
 
 ## Design rule
 
@@ -68,7 +68,7 @@ Never pass DOM objects, functions, Error instances, engine connections or arbitr
 Cancellation is engine-specific and exposed as a capability, not assumed from SQL syntax.
 
 - sql.js executes synchronously. Current strategy: terminate the Worker and restore a snapshot taken before execution. The snapshot can be expensive and blocks cancellation until it is ready.
-- PGlite also runs WASM work in a Worker; validate its supported cancellation/termination semantics. If interruption requires terminating the Worker, use durable IndexedDB state or a checkpoint strategy rather than copying an entire database before every query.
+- PGlite runs WASM work in a Worker. The integrated adapter does not expose cancellation; the UI keeps Stop disabled rather than terminating a worker during a write.
 - DuckDB-Wasm has an asynchronous Worker-backed API. Prefer its documented interrupt/cancel mechanism if available in the selected version; otherwise use worker termination only with a tested recovery strategy.
 
 The UI must distinguish preparing, running, cancelling, restoring and failed-to-restore states. Never report cancellation as successful until the session is usable again.
@@ -121,4 +121,4 @@ Hide or disable unavailable operations with a short reason. Do not claim a commo
 
 ## Prototype boundary
 
-The isolated PGlite prototype under `experiments/pglite/` validates the package and IndexedDB VFS only. It does not yet implement the production adapter contract, shared database record model, portable export/import, or safe cancellation. Do not add PGlite to the main engine selector until those gaps are resolved and the browser tests pass.
+The isolated PGlite prototype under `experiments/pglite/` remains for independent package and IndexedDB VFS regression checks. The main app now supports engine selection, query execution, schema/table browsing, tabular import, native tar.gz backup/restore and exclusive per-database Web Locks ownership. SQL cancellation remains intentionally unavailable.

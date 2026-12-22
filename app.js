@@ -1022,7 +1022,7 @@ function bind() {
     try {
       await importDatabase(file);
     } catch (error) {
-      $('query-error').textContent = 'SQLiteデータベースを開けませんでした: ' + error.message;
+      $('query-error').textContent = 'データベースを開けませんでした: ' + error.message;
       $('query-error').hidden = false;
       setStatus('エラー');
     } finally {

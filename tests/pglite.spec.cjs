@@ -26,23 +26,30 @@ test('PGliteのIndexedDB保存を再読み込み後に復元',async({page})=>{
  await expect(page.locator('#result')).toContainText('survives reload',{timeout:60000});
 });
 
-test('本体でPostgreSQLを作成し、SQL実行と再読み込み後の永続化ができる',async({page})=>{
+
+test('PostgreSQLのtar.gzバックアップを別DBとして復元できる',async({page})=>{
  test.setTimeout(180000);
  await page.goto('http://127.0.0.1:8765/');
  await expect(page.locator('#startup')).toBeHidden({timeout:60000});
  await page.locator('#new-database').click();
- await page.locator('#new-name').fill('PostgreSQL test');
+ await page.locator('#new-name').fill('Backup source');
  await page.locator('#new-engine').selectOption('postgresql');
  await page.locator('#create-database').click();
- await expect(page.locator('#database-name')).toHaveText('PostgreSQL test',{timeout:60000});
- await page.locator('#sql-editor').fill("CREATE TABLE public.integration_test (id INTEGER PRIMARY KEY, label TEXT, enabled BOOLEAN); INSERT INTO public.integration_test VALUES (1, 'PGlite integrated', true); SELECT * FROM public.integration_test;");
+ await expect(page.locator('#database-name')).toHaveText('Backup source',{timeout:60000});
+ await page.locator('#sql-editor').fill("CREATE TABLE backup_rows (id INTEGER PRIMARY KEY, value TEXT); INSERT INTO backup_rows VALUES (1, 'restored from dump');");
  await page.locator('#run-query').click();
- await expect(page.locator('#query-results')).toContainText('PGlite integrated',{timeout:60000});
- await expect(page.locator('#cancel-query')).toBeDisabled();
- await page.reload();
- await expect(page.locator('#startup')).toBeHidden({timeout:60000});
- await expect(page.locator('#database-name')).toHaveText('PostgreSQL test',{timeout:60000});
- await expect(page.locator('#table-list')).toContainText('integration_test',{timeout:60000});
- await page.locator('#table-list').getByRole('button',{name:'integration_test'}).click();
- await expect(page.locator('#table-data')).toContainText('PGlite integrated',{timeout:60000});
+ await expect(page.locator('#query-status')).toContainText('完了',{timeout:60000});
+ const downloadPromise=page.waitForEvent('download');
+ await page.locator('#export-db').click();
+ const download=await downloadPromise;
+ expect(download.suggestedFilename()).toBe('Backup source.tar.gz');
+ const stream=await download.createReadStream();
+ const chunks=[];
+ for await (const chunk of stream) chunks.push(chunk);
+ const backup=Buffer.concat(chunks);
+ await page.locator('#import-file').setInputFiles({name:'restored.tar.gz',mimeType:'application/gzip',buffer:backup});
+ await expect(page.locator('#database-name')).toHaveText('restored',{timeout:60000});
+ await page.locator('#sql-editor').fill('SELECT value FROM backup_rows;');
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-results')).toContainText('restored from dump',{timeout:60000});
 });

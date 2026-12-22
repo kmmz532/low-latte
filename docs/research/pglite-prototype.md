@@ -1,6 +1,6 @@
 # PGlite prototype
 
-Status: isolated browser prototype; not part of the main Database Studio engine selector.
+Status: historical isolated prototype retained for regression testing; PGlite is now integrated into the main Database Studio engine selector.
 
 ## Purpose
 
@@ -17,7 +17,11 @@ The prototype lives at `/experiments/pglite/` and deliberately does not modify t
 - Database directory export through `dumpDataDir('gzip')`.
 - Browser tests cover multi-statement execution and reload persistence.
 
-## Integration blockers
+## Integration status
+
+PGlite 0.6.3 is integrated into the main Database Studio Worker. The main app supports IndexedDB persistence, PostgreSQL SQL execution, public-schema table browsing, CSV/JSON row import, native tar.gz backup and restore via `dumpDataDir` / `loadDataDir`, and per-database Web Locks ownership. Safe SQL cancellation remains unavailable and is disabled in the UI. The main integration is covered by `tests/pglite.spec.cjs`.
+
+## Remaining validation
 
 - PGlite is a single-connection database. A single Worker must own each session; sharing across tabs requires the PGlite multi-tab Worker model or an explicit single-owner policy.
 - IndexedDB FS loads the database files into memory on startup and flushes changed files after queries. It is not equivalent to sql.js exporting one SQLite file.
