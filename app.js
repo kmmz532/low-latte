@@ -509,20 +509,24 @@ async function activate(id, alreadyOpen = false) {
     error.code = 'MARIADB_ISOLATION_REQUIRED';
     throw error;
   }
-  const needsMetadata = !record.engineId || !record.engineVersion || !record.storageKind || Boolean(record.invalidReason);
-  record.engineId = engineId;
-  record.engineVersion = engineId === 'sqlite' ? 'sql.js@1.13.0' : engineId === 'postgresql' ? 'PGlite@0.6.3' : 'lite4mariadb@0.1.2 (MariaDB 13.1)';
-  record.storageKind = engineId === 'sqlite' ? 'indexeddb-snapshot' : engineId === 'postgresql' ? 'pglite-indexeddb' : 'mariadb-idbfs';
-  record.storageKey = record.storageKey || record.id;
-  record.recordVersion = 3;
+  const needsMetadata = !record.engineId || !record.engineVersion || !record.storageKind ||
+    !record.storageKey || record.recordVersion !== 3 || Boolean(record.invalidReason);
+  const storageKey = record.storageKey || record.id;
   if (!alreadyOpen) {
     await callWorker('open', {
       engineId,
-      databaseId: record.storageKey,
+      databaseId: storageKey,
       bytes: record.bytes
     });
   }
   activeCapabilities = await callWorker('capabilities');
+
+  // Commit the format migration only after the engine has opened successfully.
+  record.engineId = engineId;
+  record.engineVersion = engineId === 'sqlite' ? 'sql.js@1.13.0' : engineId === 'postgresql' ? 'PGlite@0.6.3' : 'lite4mariadb@0.1.2 (MariaDB 13.1)';
+  record.storageKind = engineId === 'sqlite' ? 'indexeddb-snapshot' : engineId === 'postgresql' ? 'pglite-indexeddb' : 'mariadb-idbfs';
+  record.storageKey = storageKey;
+  record.recordVersion = 3;
   let metadataSaveError = null;
   if (needsMetadata) {
     delete record.invalidReason;
