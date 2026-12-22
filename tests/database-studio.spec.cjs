@@ -349,4 +349,23 @@ test('アプリ本体は初期化後に短いトランジションで表示さ�
  expect(animation).toContain('workspace-enter');
 });
 
-
+test('930px幅では結果を優先し、テーブルとデータを並べて表示する',async({page})=>{
+ await page.setViewportSize({width:930,height:941});
+ await open(page);
+ const layout=await page.evaluate(()=>{
+  const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+  const result=rect('.result-card'),schema=rect('.schema-card'),data=rect('.data-card');
+  return {
+   resultWidth:result.width,
+   schemaTop:schema.top,
+   dataTop:data.top,
+   schemaLeft:schema.left,
+   dataLeft:data.left,
+   buttonRadius:getComputedStyle(document.querySelector('#run-query')).borderRadius
+  };
+ });
+ expect(layout.resultWidth).toBeGreaterThan(400);
+ expect(Math.abs(layout.schemaTop-layout.dataTop)).toBeLessThan(8);
+ expect(layout.dataLeft).toBeGreaterThan(layout.schemaLeft);
+ expect(layout.buttonRadius).toBe('8px');
+});
