@@ -19,7 +19,7 @@ const SHELL = [
   `./app.js?v=${BUILD_VERSION}`,
   `./database-worker.js?v=${BUILD_VERSION}`,
   `./mariadb-engine-worker.js?v=${BUILD_VERSION}`,
-  '`./assets/style.css?v=${BUILD_VERSION}`',
+  `./assets/style.css?v=${BUILD_VERSION}`,
   './assets/favicon.svg',
   './manifest.webmanifest',
   './assets/icon-192.png',

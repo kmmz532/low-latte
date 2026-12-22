@@ -531,8 +531,8 @@ test('アプリ・Service Worker・WorkerのリリースIDを揃える',async()=
  const app=fs.readFileSync(path.join(repoRoot,'app.js'),'utf8');
  const worker=fs.readFileSync(path.join(repoRoot,'database-worker.js'),'utf8');
  const sw=fs.readFileSync(path.join(repoRoot,'sw.js'),'utf8');
- const appVersion=html.match(/<script type="module" src="\\.\\/app\\.js\\?v=([^"]+)"/)?.[1];
- const styleVersion=html.match(/<link rel="stylesheet" href="\\.\\/assets\\/style\\.css\\?v=([^"]+)"/)?.[1];
+ const appVersion=html.match(/src="\.\/app\.js\?v=([^"]+)"/)?.[1];
+ const styleVersion=html.match(/href="\.\/assets\/style\.css\?v=([^"]+)"/)?.[1];
  expect(appVersion).toBeTruthy();
  expect(styleVersion).toBe(appVersion);
  expect(sw).toContain("const BUILD_VERSION = '"+appVersion+"';");
@@ -629,6 +629,6 @@ test('Worker起動失敗では保存DBを破損扱いにせず元データを保
   request.onerror=()=>reject(request.error);
  }));
  expect(record.invalidReason).toBeUndefined();
- expect(new TextDecoder().decode(new Uint8Array(record.bytes).subarray(0,16))).toBe('SQLite format 3\\u0000');
+ expect(new TextDecoder().decode(new Uint8Array(record.bytes).subarray(0,16))).toBe('SQLite format 3\u0000');
  expect(record.bytes.byteLength).toBeGreaterThan(100);
 });
