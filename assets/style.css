@@ -1056,3 +1056,10 @@ body.is-pane-resizing * {
   #sql-editor { min-height: 140px; max-height: 42dvh; }
   .action-area { display: flex; flex-direction: column; }
 }
+
+@media (max-width: 900px) and (min-height: 700px) {
+  .main-area { grid-template-rows: minmax(0, .95fr) minmax(0, 1.05fr); }
+  .editor-area { display: flex; flex-direction: column; }
+  .workspace-grid { flex: 1 1 auto; min-height: 0; }
+  .editor-card { height: 100%; }
+}
