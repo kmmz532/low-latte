@@ -651,10 +651,13 @@ test('ノートPCからワイド画面までワークスペースが幅を使い
   await page.setViewportSize({width,height:936});
   await open(page);
   const layout=await page.evaluate(()=>{
-   const box=selector=>document.querySelector(selector).getBoundingClientRect();
+   const element=selector=>document.querySelector(selector);
+   const box=selector=>element(selector).getBoundingClientRect();
    const main=box('main'),app=box('#app'),workspace=box('.main-area');
-   const editor=box('.editor-area'),actions=box('#action-area');
-   const grid=getComputedStyle(document.querySelector('.main-area'));
+   const editorElement=element('.editor-area'),actionsElement=element('#action-area');
+   const splitterElement=element('#action-splitter');
+   const editor=editorElement.getBoundingClientRect(),actions=actionsElement.getBoundingClientRect();
+   const grid=getComputedStyle(element('.main-area'));
    return {
     viewportWidth:innerWidth,
     appWidth:app.width,
@@ -663,10 +666,10 @@ test('ノートPCからワイド画面までワークスペースが幅を使い
     workspaceWidth:workspace.width,
     workspaceDisplay:grid.display,
     workspaceColumns:grid.gridTemplateColumns,
-    editorParent:editor.parentElement?.className,
-    actionsParent:actions.parentElement?.className,
-    actionColumn:getComputedStyle(actions).gridColumnStart,
-    splitterColumn:getComputedStyle(document.querySelector('#action-splitter')).gridColumnStart,
+    editorParent:editorElement.parentElement?.className,
+    actionsParent:actionsElement.parentElement?.className,
+    actionColumn:getComputedStyle(actionsElement).gridColumnStart,
+    splitterColumn:getComputedStyle(splitterElement).gridColumnStart,
     wideBreakpoint:matchMedia('(min-width: 1120px)').matches,
     editorRight:editor.right,
     actionsLeft:actions.left,
