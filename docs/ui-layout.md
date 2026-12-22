@@ -57,3 +57,11 @@ These are design references, not pixel-copy targets. Material 3 tokens and the p
 - The mobile top app bar places a hamburger navigation button at the left, immediately beside the app title; it opens the left-edge modal drawer.
 - The drawer omits a duplicate app-brand header. Database entries and file/database actions use compact list rows, not large pill buttons.
 - Mobile typography and control heights are deliberately denser than desktop while retaining comfortable touch targets.
+
+
+## Desktop visual hierarchy refinement
+
+- Wide desktop keeps the SQL editor as the primary work surface and gives the action pane a bounded, independently resizable width.
+- The database navigation fills the available viewport height and scrolls independently instead of growing as a floating card.
+- Query results, schema navigation, and selected table data remain distinct sections in one action pane. Long result/table content scrolls within its own region to keep the editor and section headings reachable.
+- The drawer uses explicit enter/exit keyframe animations and a coordinated backdrop fade. Escape/back navigation, outside tap, close button, and reduced-motion preferences remain supported.

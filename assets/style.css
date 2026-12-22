@@ -578,20 +578,38 @@ td.null { color: var(--on-surface-variant); font-style: italic; }
   box-shadow: 8px 0 28px #0002;
   overflow: hidden;
   transform: translateX(-102%);
-  transition: transform 240ms cubic-bezier(.2, 0, 0, 1), display 240ms allow-discrete;
-  transition-behavior: allow-discrete;
 }
-.mobile-menu[open] { transform: translateX(0); }
-@starting-style {
-  .mobile-menu[open] { transform: translateX(-102%); }
-  .mobile-menu[open]::backdrop { background: rgb(0 0 0 / 0%); }
+.mobile-menu[open] {
+  transform: translateX(0);
+  animation: drawer-enter 240ms cubic-bezier(.2, 0, 0, 1) both;
 }
-.mobile-menu.is-closing { transform: translateX(-102%); }
-.mobile-menu::backdrop {
-  background: rgb(0 0 0 / 0%);
-  transition: background-color 190ms ease;
+.mobile-menu[open].is-closing {
+  animation: drawer-exit 190ms cubic-bezier(.4, 0, 1, 1) both;
 }
-.mobile-menu[open]::backdrop { background: rgb(0 0 0 / 42%); }
+.mobile-menu::backdrop { background: rgb(0 0 0 / 0%); }
+.mobile-menu[open]::backdrop {
+  background: rgb(0 0 0 / 42%);
+  animation: drawer-backdrop-enter 190ms ease-out both;
+}
+.mobile-menu[open].is-closing::backdrop {
+  animation: drawer-backdrop-exit 160ms ease-in both;
+}
+@keyframes drawer-enter {
+  from { transform: translateX(-102%); }
+  to { transform: translateX(0); }
+}
+@keyframes drawer-exit {
+  from { transform: translateX(0); }
+  to { transform: translateX(-102%); }
+}
+@keyframes drawer-backdrop-enter {
+  from { background: rgb(0 0 0 / 0%); }
+  to { background: rgb(0 0 0 / 42%); }
+}
+@keyframes drawer-backdrop-exit {
+  from { background: rgb(0 0 0 / 42%); }
+  to { background: rgb(0 0 0 / 0%); }
+}
 .drawer-toolbar {
   min-height: 52px; display: flex; align-items: center; justify-content: space-between;
   padding: 4px 12px 4px 16px; border-bottom: 1px solid var(--outline-variant);
@@ -662,7 +680,7 @@ td.null { color: var(--on-surface-variant); font-style: italic; }
 }
 @media (prefers-reduced-motion: reduce) {
   .startup-progress, .startup-preview span, #app:not([hidden]) { animation: none !important; }
-  .mobile-menu, .mobile-menu::backdrop { transition: none !important; }
+  .mobile-menu, .mobile-menu::backdrop { animation: none !important; }
 }
 
 
@@ -910,4 +928,37 @@ body.is-pane-resizing * {
   .db-heading h1 { font-size: 20px; }
   #sql-editor { min-height: min(38vh, 320px); }
   .surface-panel { border-radius: 12px; }
+}
+
+/* Desktop workbench refinement: prioritize the SQL editor and keep action data scannable. */
+@media (min-width: 1101px) {
+  main { padding: 16px clamp(20px, 2.4vw, 36px) 28px; }
+  #app { min-height: calc(100dvh - 108px); }
+  #app > .sidebar {
+    height: calc(100dvh - 124px);
+    display: flex;
+    flex-direction: column;
+    padding: 8px;
+    border: 1px solid var(--outline-variant);
+    border-radius: 12px;
+    background: var(--surface-container-low);
+  }
+  #app > .sidebar .side-heading { min-height: 44px; padding: 8px 12px; }
+  #app > .sidebar .database-list { flex: 1; min-height: 0; overflow: auto; }
+  .main-area {
+    grid-template-columns: minmax(420px, 1fr) 12px minmax(340px, var(--action-track, 40%));
+    align-content: start;
+    min-height: calc(100dvh - 124px);
+  }
+  .db-heading { min-height: 52px; margin-bottom: 12px; }
+  .db-heading h1 { font-size: 24px; font-weight: 500; }
+  .editor-card .section-heading,
+  .action-area .section-heading { min-height: 48px; padding-inline: 14px; }
+  #sql-editor { min-height: 340px; height: min(48vh, 560px); }
+  .action-area { gap: 12px; align-content: start; }
+  .action-area > .surface-panel { border-radius: 12px; }
+  .action-area .result-card { min-height: 180px; }
+  .query-results { max-height: min(34vh, 360px); }
+  .table-list { max-height: 22vh; overflow: auto; }
+  .table-data { max-height: 30vh; }
 }

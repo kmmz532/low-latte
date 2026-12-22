@@ -702,19 +702,44 @@ function setupResponsiveMenu() {
   media.addEventListener('change', sync);
   sync();
 
+  const closeMenu = () => {
+    if (!menu.open || menu.classList.contains('is-closing')) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      menu.close();
+      return;
+    }
+    menu.classList.add('is-closing');
+  };
+
   menuButton.addEventListener('click', () => {
-    if (menu.open) menu.close();
-    else menu.showModal();
+    if (menu.open) {
+      closeMenu();
+      return;
+    }
+    menu.classList.remove('is-closing');
+    menu.showModal();
+    menuButton.setAttribute('aria-expanded', 'true');
   });
-  closeButton.addEventListener('click', () => menu.close());
-  menu.addEventListener('close', () => menuButton.setAttribute('aria-expanded', 'false'));
+  closeButton.addEventListener('click', closeMenu);
+  menu.addEventListener('cancel', event => {
+    event.preventDefault();
+    closeMenu();
+  });
+  menu.addEventListener('animationend', event => {
+    if (event.target === menu && event.animationName === 'drawer-exit' && menu.open) {
+      menu.close();
+    }
+  });
+  menu.addEventListener('close', () => {
+    menu.classList.remove('is-closing');
+    menuButton.setAttribute('aria-expanded', 'false');
+  });
   menu.addEventListener('click', event => {
-    if (event.target === menu) menu.close();
+    if (event.target === menu) closeMenu();
   });
   menu.querySelector('.mobile-menu-content').addEventListener('click', event => {
-    if (event.target.closest('button')) menu.close();
+    if (event.target.closest('button')) closeMenu();
   });
-  menuButton.addEventListener('click', () => menuButton.setAttribute('aria-expanded', String(menu.open)));
 }
 
 function setupPaneLayout() {

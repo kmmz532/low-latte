@@ -356,6 +356,21 @@ test('左上のハンバーガーから開き、Androidの戻る操作でドロ�
  await page.keyboard.press('Escape');
  await expect(drawer).toBeHidden();
 });
+test('モバイルドロワーは開閉時にスライドし、背景もフェードする',async({page})=>{
+ await page.setViewportSize({width:393,height:852});
+ await open(page);
+ const drawer=page.locator('#mobile-menu');
+ await page.locator('#mobile-menu-button').click();
+ const opening=await drawer.evaluate(el=>el.getAnimations().map(animation=>animation.animationName));
+ expect(opening).toContain('drawer-enter');
+ const backdrop=await drawer.evaluate(el=>getComputedStyle(el,'::backdrop').animationName);
+ expect(backdrop).toContain('drawer-backdrop-enter');
+ await expect(drawer).toBeVisible();
+ await page.locator('#close-mobile-menu').click();
+ const closing=await drawer.evaluate(el=>el.getAnimations().map(animation=>animation.animationName));
+ expect(closing).toContain('drawer-exit');
+ await expect(drawer).toBeHidden();
+});
 test('ドロワーのスクリーン外側をタップすると閉じる',async({page})=>{
  await page.setViewportSize({width:393,height:852});
  await open(page);
