@@ -649,13 +649,13 @@ async function exportDatabase() {
 async function importDatabase(file) {
   if (busy) throw new Error('SQL実行中はデータベースを開けません。');
   const id = crypto.randomUUID();
-  const isPostgresDump = /\\.(?:tar\\.gz|tgz)$/i.test(file.name);
+  const isPostgresDump = /\.(?:tar\.gz|tgz)$/i.test(file.name);
   let record;
   if (isPostgresDump) {
     await callWorker('open', { engineId: 'postgresql', databaseId: id, loadDataDir: file });
     record = {
       id,
-      name: file.name.replace(/\\.(?:tar\\.gz|tgz)$/i, '') || 'Imported PostgreSQL database',
+      name: file.name.replace(/\.(?:tar\.gz|tgz)$/i, '') || 'Imported PostgreSQL database',
       engineId: 'postgresql',
       engineVersion: 'PGlite@0.6.3',
       storageKind: 'pglite-indexeddb',
@@ -674,7 +674,7 @@ async function importDatabase(file) {
   const importedBytes = validateSnapshot(await callWorker('export'));
   record = {
     id,
-    name: file.name.replace(/\\.(sqlite3?|db)$/i, '') || 'Imported database',
+    name: file.name.replace(/\.(sqlite3?|db)$/i, '') || 'Imported database',
     engineId: 'sqlite',
     engineVersion: 'sql.js@1.13.0',
     storageKind: 'indexeddb-snapshot',

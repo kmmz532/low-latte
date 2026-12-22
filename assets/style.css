@@ -353,7 +353,7 @@ td.null { color: var(--on-surface-variant); font-style: italic; }
 }
 .modal-heading h2 { margin: 0; font-size: 24px; font-weight: 400; }
 .modal label { display: block; margin-bottom: 8px; color: var(--on-surface-variant); font-size: 14px; }
-.modal input {
+.modal input, .modal select {
   width: 100%;
   min-height: 52px;
   padding: 12px 16px;
