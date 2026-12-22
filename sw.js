@@ -15,7 +15,7 @@ const CDN_ASSETS = [
 const SHELL = [
   './',
   './index.html',
-  './app.js?v=20261222-07',
+  './app.js?v=20261222-08',
   './database-worker.js?v=20261222-03',
   './mariadb-engine-worker.js',
   './assets/style.css?v=20261222-06',
