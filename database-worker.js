@@ -236,12 +236,16 @@ async function createMariaDBAdapter(databaseId, loadDataDir) {
       const types = payload.types.map(type => type === 'INTEGER' ? 'BIGINT' : type === 'REAL' ? 'DOUBLE' : allowed.has(type) ? type : 'TEXT');
       const table = quote(payload.tableName);
       const statement = 'INSERT INTO ' + table + ' VALUES (' + payload.columns.map(() => '?').join(', ') + ')';
-      await database.exec('START TRANSACTION');
+      await database.exec('CREATE TABLE ' + table + ' (' + payload.columns.map((column, index) => quote(column) + ' ' + types[index]).join(', ') + ') ENGINE=InnoDB');
       try {
-        await database.exec('CREATE TABLE ' + table + ' (' + payload.columns.map((column, index) => quote(column) + ' ' + types[index]).join(', ') + ') ENGINE=InnoDB');
+        await database.exec('START TRANSACTION');
         for (const row of payload.rows) await database.exec(statement, row.map(value => value === '' ? null : value));
         await database.exec('COMMIT');
-      } catch (error) { try { await database.exec('ROLLBACK'); } catch {} throw error; }
+      } catch (error) {
+        try { await database.exec('ROLLBACK'); } catch {}
+        try { await database.exec('DROP TABLE IF EXISTS ' + table); } catch {}
+        throw error;
+      }
       return true;
     }
   };
