@@ -85,7 +85,6 @@ button:disabled { cursor: not-allowed; opacity: .38; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
   padding: 0 16px;
   border: 0;
   border-radius: 20px;
@@ -96,6 +95,7 @@ button:disabled { cursor: not-allowed; opacity: .38; }
   white-space: nowrap;
   transition: background-color .15s ease;
 }
+.button.has-icon { gap: 6px; }
 .button:focus-visible, .icon-button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
@@ -599,7 +599,7 @@ td.null { color: var(--on-surface-variant); font-style: italic; }
   font-size: 14px; font-weight: 600;
 }
 .drawer-toolbar .icon-button { width: 40px; height: 40px; border-radius: 20px; }
-.drawer-toolbar svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.drawer-toolbar .fa-solid { font-size: 20px; }
 .mobile-menu-content {
   height: calc(100% - 52px);
   display: flex;
@@ -753,15 +753,7 @@ td.null { color: var(--on-surface-variant); font-style: italic; }
   }
   .pane-toggle:hover { background: var(--surface-container-high); color: var(--on-surface); }
   .pane-toggle[aria-expanded="false"] { color: var(--primary); }
-  .pane-toggle svg {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
+  .pane-toggle .fa-solid { font-size: 18px; }
 }
 @media (min-width: 901px) and (max-width: 1100px) {
   .main-area {
@@ -798,10 +790,7 @@ body.is-pane-resizing * {
     display: grid; width: 40px; height: 40px; min-width: 40px; flex: 0 0 40px; place-items: center; padding: 0;
     border: 0; border-radius: 20px; background: transparent; color: var(--on-surface);
   }
-  .mobile-menu-button svg {
-    width: 22px; height: 22px; fill: none; stroke: currentColor;
-    stroke-width: 1.8; stroke-linecap: round;
-  }
+  .mobile-menu-button .fa-solid { font-size: 20px; }
   .brand { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; line-height: 24px; font-weight: 600; }
   .topbar > .top-actions { display: none; }
   .mobile-menu {

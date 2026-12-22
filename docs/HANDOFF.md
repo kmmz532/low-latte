@@ -11,7 +11,7 @@
 - DBレコードはengine/version/storage metadataを持つ。現時点で本体UIが扱うエンジンはSQLiteのみ。
 - SQL停止はWorker terminate + 実行前SQLite snapshot復元。DB全体のexport/importを伴うため、大容量DBでは負荷がある。
 - SQLiteファイルのヘッダーを検証し、不正ファイルで現在のDBを置き換えない。importエラーは画面内に表示する。
-- UIはネイティブHTML/CSSとMaterial Design 3の色・形状・タイポグラフィトークンで構成。外部UIコンポーネントライブラリは未採用。幅900px以下はToolbar / Editor Area / Action Area、幅901px以上はNavigation Bar / Sidebar / Main Panel。DB一覧はコンパクト幅ではネイティブdialogのドロワー、広い画面ではサイドバー。デスクトップのペイン幅・折りたたみ状態は `database-studio:workbench-layout:v1` に保存し、SQL/DB状態とは分離。設計詳細は `docs/ui-layout.md`。
+- UIはネイティブHTML/CSSとMaterial Design 3の色・形状・タイポグラフィトークンで構成。UIアイコンはFont Awesome Free 7.3.1 Solid Web Fontsを使用し、CSSとフォントはバージョン固定のjsDelivr URLから読み込んでService Workerでキャッシュ。自作インラインSVGアイコンは使用しない。外部UIコンポーネントライブラリは未採用。幅900px以下はToolbar / Editor Area / Action Area、幅901px以上はNavigation Bar / Sidebar / Main Panel。DB一覧はコンパクト幅ではネイティブdialogのドロワー、広い画面ではサイドバー。デスクトップのペイン幅・折りたたみ状態は `database-studio:workbench-layout:v1` に保存し、SQL/DB状態とは分離。設計詳細は `docs/ui-layout.md`。
 - PWA対応を追加。manifest、192/512px icon、standalone display、Service Worker app shell/runtime cache、オフライン起動、更新通知、インストールボタン（対応ブラウザのみ）。SQLiteデータはIndexedDBに保持し、オフラインでも利用する。
 - `experiments/pglite/` にPGlite 0.6.3の隔離プロトタイプを追加。Worker + IndexedDB VFS、複数SQL、結果型、dump、再読み込み後の永続化を検証する。メインアプリには未統合。
 - `docs/research/pglite-prototype.md` と `docs/research/database-wasm.md` に実装上の制約とOPFSの選択肢を記録。

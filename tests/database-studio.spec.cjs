@@ -121,6 +121,17 @@ test('PWA manifestとアプリアイコンを配信する',async({page})=>{
  expect(manifest.icons.some(icon=>icon.sizes==='192x192')).toBeTruthy();
  expect(manifest.icons.some(icon=>icon.sizes==='512x512')).toBeTruthy();
 });
+test('Font Awesome Freeのアイコンフォントを読み込む',async({page})=>{
+ await open(page);
+ const loaded=await page.evaluate(async()=>{
+  const faces=await document.fonts.load('900 16px "Font Awesome 7 Free"');
+  return faces.some(face=>face.status==='loaded');
+ });
+ expect(loaded).toBeTruthy();
+ await expect(page.locator('button svg')).toHaveCount(0);
+ await expect(page.locator('#mobile-menu-button .fa-bars')).toHaveCount(1);
+});
+
 test('Service Workerでアプリシェルをキャッシュしオフライン起動できる',async({page,context})=>{
  await open(page);
  await page.evaluate(async()=>{
@@ -129,10 +140,20 @@ test('Service Workerでアプリシェルをキャッシュしオフライン起
    await new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
   }
  });
- await context.setOffline(true);
+ await const iconFontCached=await page.evaluate(async()=>{
+  const faces=await document.fonts.load('900 16px "Font Awesome 7 Free"');
+  return faces.some(face=>face.status==='loaded');
+ });
+ expect(iconFontCached).toBeTruthy();
+ context.setOffline(true);
  await page.reload();
  await expect(page.locator('#app')).toBeVisible({timeout:30000});
  await expect(page.locator('#database-name')).toHaveText('My database');
+ const iconFontOffline=await page.evaluate(async()=>{
+  const faces=await document.fonts.load('900 16px "Font Awesome 7 Free"');
+  return faces.some(face=>face.status==='loaded');
+ });
+ expect(iconFontOffline).toBeTruthy();
  await page.locator('#sql-editor').fill('SELECT 7 AS offline_value;');
  await page.locator('#run-query').click();
  await expect(page.locator('#query-results')).toContainText('offline_value');
@@ -204,7 +225,7 @@ test('スマホはToolbar・Editor・Actionの3領域でDB一覧をドロワー�
  expect(menuStyle).toMatchObject({display:'grid',visibility:'visible'});
  expect(menuStyle.width).toBeGreaterThanOrEqual(40);
  expect(menuStyle.height).toBeGreaterThanOrEqual(40);
- await expect(page.locator('#mobile-menu-button svg path')).toHaveAttribute('d','M4 6.5h16M4 12h16M4 17.5h16');
+ await expect(page.locator('#mobile-menu-button .fa-solid.fa-bars')).toHaveAttribute('d','M4 6.5h16M4 12h16M4 17.5h16');
  await expect(page.locator('.topbar .brand')).toHaveText('Database Studio');
  await expect(page.locator('#app > .sidebar')).toBeHidden();
  await page.locator('#new-database').click();

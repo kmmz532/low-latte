@@ -9,12 +9,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Database Studio">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' https://cdn.jsdelivr.net; img-src 'self' data: blob:; font-src 'self' https://cdn.jsdelivr.net; connect-src https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="canonical" href="https://kmmz.jp/low-latte/">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./assets/icon-192.png">
-<link rel="stylesheet" href="./assets/style.css?v=20261222-01">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/fontawesome.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/solid.min.css">
+<link rel="stylesheet" href="./assets/style.css?v=20261222-02">
 <script type="module" src="./app.js?v=20261222-01"></script>
 <title>Database Studio</title>
 </head>
@@ -22,22 +24,22 @@
 <div class="application-shell">
 <header class="topbar" aria-label="ナビゲーションバー">
   <button id="mobile-menu-button" class="icon-button mobile-menu-button" type="button" aria-label="ナビゲーションメニューを開く" aria-haspopup="dialog" aria-controls="mobile-menu" aria-expanded="false">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>
+    <i class="fa-solid fa-bars" aria-hidden="true"></i>
   </button>
   <a class="brand" href="./">Database Studio</a>
   <div class="top-actions">
-    <button id="import-button" class="button tonal" type="button"><span class="menu-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 7.5h6l2 2h9v9h-17zM3.5 7.5v-2h6l2 2"/></svg></span>DBを開く</button>
+    <button id="import-button" class="button tonal has-icon" type="button"><i class="fa-solid fa-folder-open menu-action-icon" aria-hidden="true"></i>DBを開く</button>
     <input id="import-file" type="file" accept=".db,.sqlite,.sqlite3" hidden>
     <input id="import-data-file" type="file" accept=".csv,.json,text/csv,application/json" hidden>
-    <button id="pwa-install" class="button tonal" type="button" hidden><span class="menu-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"/></svg></span>インストール</button>
-    <button id="new-database" class="button filled" type="button"><span class="menu-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>新しいDB</button>
+    <button id="pwa-install" class="button tonal has-icon" type="button" hidden><i class="fa-solid fa-download menu-action-icon" aria-hidden="true"></i>インストール</button>
+    <button id="new-database" class="button filled has-icon" type="button"><i class="fa-solid fa-plus menu-action-icon" aria-hidden="true"></i>新しいDB</button>
   </div>
 </header>
 <dialog id="mobile-menu" class="mobile-menu" aria-label="データベースメニュー">
   <div class="drawer-toolbar">
     <span>メニュー</span>
     <button id="close-mobile-menu" class="icon-button" type="button" aria-label="メニューを閉じる">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      <i class="fa-solid fa-xmark" aria-hidden="true"></i>
     </button>
   </div>
   <div class="mobile-menu-content">
@@ -73,16 +75,16 @@
       <div class="db-heading">
         <div class="pane-controls" aria-label="ペイン表示">
           <button id="toggle-sidebar" class="icon-button pane-toggle" type="button" aria-label="サイドバーを折りたたむ" aria-controls="database-sidebar" aria-expanded="true" title="サイドバーを折りたたむ">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM9 5.5v13"/></svg>
+            <i class="fa-solid fa-table-columns" aria-hidden="true"></i>
           </button>
           <button id="toggle-actions" class="icon-button pane-toggle" type="button" aria-label="アクション領域を折りたたむ" aria-controls="action-area" aria-expanded="true" title="アクション領域を折りたたむ">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM15 5.5v13"/></svg>
+            <i class="fa-solid fa-table-list" aria-hidden="true"></i>
           </button>
         </div>
         <h1 id="database-name">My database</h1>
         <div class="db-actions">
-          <button id="export-db" class="button text-button" type="button"><span class="menu-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"/></svg></span>エクスポート</button>
-          <button id="delete-db" class="button text-button danger" type="button"><span class="menu-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v6m4-6v6"/></svg></span>削除</button>
+          <button id="export-db" class="button text-button has-icon" type="button"><i class="fa-solid fa-download menu-action-icon" aria-hidden="true"></i>エクスポート</button>
+          <button id="delete-db" class="button text-button danger has-icon" type="button"><i class="fa-solid fa-trash menu-action-icon" aria-hidden="true"></i>削除</button>
         </div>
       </div>
       <div class="workspace-grid">

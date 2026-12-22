@@ -1,15 +1,18 @@
-const CACHE_NAME = 'database-studio-shell-v23';
-const RUNTIME_CACHE = 'database-studio-runtime-v23';
+const CACHE_NAME = 'database-studio-shell-v24';
+const RUNTIME_CACHE = 'database-studio-runtime-v24';
 const CDN_ASSETS = [
   'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/+esm',
-  'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/sql-wasm.wasm'
+  'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/sql-wasm.wasm',
+  'https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/fontawesome.min.css',
+  'https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/solid.min.css',
+  'https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/webfonts/fa-solid-900.woff2'
 ];
 const SHELL = [
   './',
   './index.html',
-  './app.js?v=20261221-22',
-  './database-worker.js?v=20261221-21',
-  './assets/style.css?v=20261221-22',
+  './app.js?v=20261222-01',
+  './database-worker.js?v=20261221-18',
+  './assets/style.css?v=20261222-02',
   './assets/favicon.svg',
   './manifest.webmanifest',
   './assets/icon-192.png',
