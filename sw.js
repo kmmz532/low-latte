@@ -1,4 +1,4 @@
-const BUILD_VERSION = '20261222-18';
+const BUILD_VERSION = '20261222-19';
 const CACHE_NAME = `database-studio-shell-${BUILD_VERSION}`;
 const RUNTIME_CACHE = `database-studio-runtime-${BUILD_VERSION}`;
 const CDN_ASSETS = [

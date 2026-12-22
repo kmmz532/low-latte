@@ -168,7 +168,7 @@ test('Service Workerでアプリシェルをキャッシュしオフライン起
 });
 
 
-test('壊れた保存済みDBがあっても新しいDBで起動でき、元データは保持する',async({page})=>{
+test('壊れた保存済みDBは一覧に残し、元データを保持して原因を表示する',async({page})=>{
  await page.goto(base);
  await page.evaluate(async()=>{
   const db=await new Promise((resolve,reject)=>{
@@ -186,14 +186,46 @@ test('壊れた保存済みDBがあっても新しいDBで起動でき、元デ�
  });
  await page.reload();
  await expect(page.locator('#app')).toBeVisible({timeout:30000});
- await expect(page.locator('.database-item[aria-current="true"] span')).toHaveText('My database');
+ await expect(page.locator('.database-item')).toHaveCount(1);
+ await expect(page.locator('.database-item').first()).toContainText('壊れたDB');
+ await expect(page.locator('.database-item').first()).toHaveAttribute('title',/SQLite形式/);
  await expect(page.locator('#query-error')).toContainText('壊れたDB');
+ await expect(page.locator('#query-error')).toContainText('SQLite形式');
  const stored=await page.evaluate(async()=>new Promise((resolve,reject)=>{
   const request=indexedDB.open('database-studio');
   request.onsuccess=()=>{const db=request.result;const tx=db.transaction('databases','readonly');const get=tx.objectStore('databases').get('broken-snapshot');get.onsuccess=()=>{resolve(get.result);db.close();};get.onerror=()=>reject(get.error);};
   request.onerror=()=>reject(request.error);
  }));
  expect(stored.invalidReason).toContain('SQLite形式');
+ expect(Array.from(stored.bytes)).toEqual([1,2,3]);
+});
+
+test('一時的なDBオープン失敗では保存データを破損扱いにせず、再試行できる',async({page})=>{
+ await open(page);
+ await page.locator('#sql-editor').fill("CREATE TABLE retry_open (value TEXT); INSERT INTO retry_open VALUES ('kept');");
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-status')).toContainText('完了');
+ await page.addInitScript(()=>{
+  window.Worker=class extends EventTarget {
+   constructor(){super();}
+   postMessage({id}) {
+    queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{id,error:{message:'temporary open failure'}}})));
+   }
+   terminate(){}
+  };
+ });
+ await page.reload();
+ await expect(page.locator('#app')).toBeVisible({timeout:30000});
+ await expect(page.locator('.database-item')).toHaveCount(1);
+ await expect(page.locator('.database-item').first()).toContainText('My database');
+ await expect(page.locator('.database-item').first()).toHaveAttribute('title','temporary open failure');
+ const record=await page.evaluate(async()=>new Promise((resolve,reject)=>{
+  const request=indexedDB.open('database-studio');
+  request.onsuccess=()=>{const db=request.result;const tx=db.transaction('databases','readonly');const get=tx.objectStore('databases').getAll();get.onsuccess=()=>{resolve(get.result[0]);db.close();};get.onerror=()=>reject(get.error);};
+  request.onerror=()=>reject(request.error);
+ }));
+ expect(record.invalidReason).toBeUndefined();
+ expect(new TextDecoder().decode(new Uint8Array(record.bytes).subarray(0,16))).toBe('SQLite format 3\\u0000');
 });
 
 

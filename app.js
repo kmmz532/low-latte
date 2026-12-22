@@ -286,9 +286,23 @@ function renderDatabases() {
     const engineLabel = document.createElement('small');
     engineLabel.className = 'database-engine';
     engineLabel.textContent = item.engineId === 'postgresql' ? 'PostgreSQL' : item.engineId === 'mariadb' ? 'MariaDB' : 'SQLite';
+    const openProblem = item.openError || item.invalidReason;
+    if (openProblem) {
+      engineLabel.classList.add('database-engine-warning');
+      engineLabel.textContent += ' · 要確認';
+      button.title = openProblem;
+    }
 
     button.append(name, engineLabel);
-    button.addEventListener('click', () => activate(item.id));
+    button.addEventListener('click', async () => {
+      try {
+        await activate(item.id);
+      } catch (error) {
+        item.openError = error.message || String(error);
+        showError(item.name + ' を開けませんでした。保存データはIndexedDBに残しています。\n' + item.openError);
+        renderDatabases();
+      }
+    });
     li.append(button);
     list.append(li);
   }
@@ -495,7 +509,7 @@ async function activate(id, alreadyOpen = false) {
     error.code = 'MARIADB_ISOLATION_REQUIRED';
     throw error;
   }
-  const needsMetadata = !record.engineId || !record.engineVersion || !record.storageKind;
+  const needsMetadata = !record.engineId || !record.engineVersion || !record.storageKind || Boolean(record.invalidReason);
   record.engineId = engineId;
   record.engineVersion = engineId === 'sqlite' ? 'sql.js@1.13.0' : engineId === 'postgresql' ? 'PGlite@0.6.3' : 'lite4mariadb@0.1.2 (MariaDB 13.1)';
   record.storageKind = engineId === 'sqlite' ? 'indexeddb-snapshot' : engineId === 'postgresql' ? 'pglite-indexeddb' : 'mariadb-idbfs';
@@ -509,10 +523,19 @@ async function activate(id, alreadyOpen = false) {
     });
   }
   activeCapabilities = await callWorker('capabilities');
+  let metadataSaveError = null;
+  if (needsMetadata) {
+    delete record.invalidReason;
+    try {
+      await putRecord(record);
+    } catch (error) {
+      metadataSaveError = error;
+    }
+  }
+  delete record.openError;
   activeId = id;
   dbReady = true;
   updateRunButton();
-  if (needsMetadata) await putRecord(record);
   selectedTable = null;
 
   lastResults = [];
@@ -525,6 +548,11 @@ async function activate(id, alreadyOpen = false) {
   renderDatabases();
   renderSchema();
   renderTableEmpty();
+  if (metadataSaveError) {
+    record.openError = 'データベースは開けましたが、メタデータを保存できませんでした: ' + metadataSaveError.message;
+    showError(record.openError);
+    renderDatabases();
+  }
 }
 
 async function createDatabase(name, engineId = 'sqlite') {
@@ -1251,61 +1279,52 @@ async function start() {
   databases = storedDatabases;
   activeId = null;
   dbReady = false;
-  const rejectedDatabases = [];
+  const openFailures = [];
 
-  // Earlier releases could mistake a Worker startup failure for database corruption.
-  // Clear only those known transient reasons, then retry opening the original stored data.
   for (const record of storedDatabases) {
-    if (!isLegacyWorkerInvalidReason(record.invalidReason)) continue;
-    delete record.invalidReason;
-    await putRecord(record);
-  }
-
-  // Older builds incorrectly marked pristine zero-byte SQLite snapshots as
-  // corrupt. Revalidate those records using SQLite's actual empty-DB semantics.
-  for (const record of storedDatabases) {
-    if (!record.invalidReason) continue;
-    try {
-      validateSnapshot(record.bytes);
+    const engineId = record.engineId || 'sqlite';
+    if (record.invalidReason && engineId !== 'sqlite') {
+      // A previous generic error must not quarantine data stored by another engine.
       delete record.invalidReason;
-      await putRecord(record);
-    } catch {
-      // Keep genuinely malformed records quarantined.
     }
-  }
 
-  for (const record of storedDatabases) {
-    if (record.invalidReason) {
-      rejectedDatabases.push(record);
-      databases = databases.filter(item => item.id !== record.id);
-      continue;
-    }
     try {
       await activate(record.id);
       break;
     } catch (error) {
       if (isWorkerInfrastructureError(error)) throw error;
-      if (error.code === 'PGLITE_LOCKED' || error.code === 'MARIADB_LOCKED' || error.code === 'MARIADB_ISOLATION_REQUIRED') {
-        showError(error.message);
-        continue;
+      record.openError = error.message || 'データベースを開けませんでした';
+
+      if (engineId === 'sqlite') {
+        try {
+          validateSnapshot(record.bytes);
+          // Header-valid data may still fail for a transient reason. Keep it retryable.
+          delete record.invalidReason;
+        } catch (validationError) {
+          record.invalidReason = validationError.message;
+          try { await putRecord(record); }
+          catch (saveError) { console.warn('SQLite検証状態を保存できませんでした:', saveError); }
+        }
+      } else {
+        delete record.invalidReason;
       }
-      record.invalidReason = error.message || 'データベースを開けませんでした';
-      await putRecord(record);
-      rejectedDatabases.push(record);
-      databases = databases.filter(item => item.id !== record.id);
+
+      openFailures.push({ name: record.name || '名称未設定', error: record.openError });
       console.warn('保存済みデータベースを開けませんでした:', record.name, error);
     }
   }
 
-  if (!activeId) {
+  if (storedDatabases.length === 0) {
     await createDatabase('My database');
   } else {
+    // Do not silently replace inaccessible saved databases with a new blank database.
+    // Keep the original entries visible so the user can retry or export/recover them.
     renderDatabases();
   }
 
-  if (rejectedDatabases.length) {
-    const names = rejectedDatabases.map(record => record.name || '名称未設定').join('、');
-    showError('一部の保存済みデータベースを開けませんでした（' + names + '）。元データはIndexedDBに残しています。');
+  if (openFailures.length) {
+    const details = openFailures.map(item => '・' + item.name + ': ' + item.error).join('\n');
+    showError('保存済みデータベースを開けませんでした。元データはIndexedDBに残しています。\n' + details);
   }
 
   $('startup').hidden = true;
