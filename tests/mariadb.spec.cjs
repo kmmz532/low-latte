@@ -15,25 +15,6 @@ test('MariaDB pthread worker runtime is exposed through a same-origin URL',async
   expect(html).not.toMatch(/worker-src[^;]*https:\/\/cdn\.jsdelivr\.net/);
 });
 
-
-const fs=require('node:fs');
-const path=require('node:path');
-
-test('MariaDB pthread worker runtime is exposed through a same-origin URL',async()=>{
-  const root=path.resolve(__dirname,'..');
-  const entry=fs.readFileSync(path.join(root,'mariadb-engine-worker.js'),'utf8');
-  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
-  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-  expect(entry).toContain("new URL('./mariadb-engine-runtime.js', self.location.href)");
-  expect(entry).toContain("if (path.endsWith('lite4mariadb.js')) return PTHREAD_WORKER_URL");
-  expect(serviceWorker).toContain("url.pathname.endsWith('/mariadb-engine-runtime.js')");
-  expect(serviceWorker).toContain("https://cdn.jsdelivr.net/npm/lite4mariadb@0.1.2/dist/lite4mariadb.js");
-  expect(html).toMatch(/worker-src 'self' blob:/);
-  expect(html).not.toMatch(/worker-src[^;]*https:\/\/cdn\.jsdelivr\.net/);
-});
-
-const {test,expect}=require('@playwright/test');
-
 test('MariaDB WASM: create, query, persist, export and restore',async({page})=>{
   test.setTimeout(300000);
   await page.goto('http://127.0.0.1:8765/');
@@ -71,7 +52,7 @@ test('MariaDB WASM: create, query, persist, export and restore',async({page})=>{
   await page.locator('#import-data-file').setInputFiles({
     name:'maria-import.csv',
     mimeType:'text/csv',
-    buffer:Buffer.from('id,label\n1,from csv')
+    buffer:Buffer.from('id,label\\n1,from csv')
   });
   await expect(page.locator('#query-status')).toContainText('取り込みました',{timeout:120000});
   await expect(page.locator('#table-list')).toContainText('maria_import');
