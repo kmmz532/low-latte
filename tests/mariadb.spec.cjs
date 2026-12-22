@@ -21,6 +21,26 @@ test('MariaDB WASM: create, query, persist, export and restore',async({page})=>{
   await expect(page.locator('#query-status')).toContainText('完了',{timeout:150000});
   await expect(page.locator('#query-results')).toContainText('MariaDB WASM');
   await expect(page.locator('#table-list')).toContainText('maria_rows');
+  await page.locator('#table-list').getByRole('button').filter({hasText:'maria_rows'}).click();
+  await expect(page.locator('#table-data')).toContainText('MariaDB WASM');
+
+  await page.locator('#import-data-file').setInputFiles({
+    name:'maria-import.csv',
+    mimeType:'text/csv',
+    buffer:Buffer.from('id,label\\n1,from csv')
+  });
+  await expect(page.locator('#query-status')).toContainText('取り込みました',{timeout:120000});
+  await expect(page.locator('#table-list')).toContainText('maria_import');
+
+  await page.locator('#import-data-file').setInputFiles({
+    name:'maria-flags.json',
+    mimeType:'application/json',
+    buffer:Buffer.from('[{"id":1,"enabled":true}]')
+  });
+  await expect(page.locator('#query-status')).toContainText('取り込みました',{timeout:120000});
+  await page.locator('#sql-editor').fill('SELECT enabled FROM maria_flags;');
+  await page.locator('#run-query').click();
+  await expect(page.locator('#query-results')).toContainText('1',{timeout:120000});
 
   await page.reload();
   await expect(page.locator('#startup')).toBeHidden({timeout:150000});
