@@ -130,6 +130,7 @@ test('Font Awesome Freeのアイコンフォントを読み込む',async({page})
  expect(loaded).toBeTruthy();
  await expect(page.locator('button svg')).toHaveCount(0);
  await expect(page.locator('.button .fa-solid')).toHaveCount(0);
+ await expect(page.locator('.button.has-icon')).toHaveCount(0);
  await expect(page.locator('#mobile-menu-button .fa-bars')).toHaveCount(1);
 });
 
