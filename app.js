@@ -752,7 +752,7 @@ function setupPaneLayout() {
   const sidebarToggle = $('toggle-sidebar');
   const actionToggle = $('toggle-actions');
   const desktop = window.matchMedia('(min-width: 901px)');
-  const wideDesktop = window.matchMedia('(min-width: 1101px)');
+  const wideDesktop = window.matchMedia('(min-width: 1280px)');
   const storageKey = 'database-studio:workbench-layout:v1';
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   let stored = {};
@@ -815,8 +815,8 @@ function setupPaneLayout() {
     app.style.setProperty('--sidebar-track', state.sidebarCollapsed ? '0px' : side + 'px');
     app.classList.toggle('is-sidebar-collapsed', state.sidebarCollapsed);
     sidebar.inert = state.sidebarCollapsed;
-    sidebarSplitter.setAttribute('aria-hidden', String(state.sidebarCollapsed));
-    sidebarSplitter.tabIndex = state.sidebarCollapsed ? -1 : 0;
+    sidebarSplitter.setAttribute('aria-hidden', String(state.sidebarCollapsed || !wideDesktop.matches));
+    sidebarSplitter.tabIndex = state.sidebarCollapsed || !wideDesktop.matches ? -1 : 0;
     sidebarSplitter.setAttribute('aria-valuemin', String(sidebarBounds().min));
     sidebarSplitter.setAttribute('aria-valuemax', String(Math.round(sidebarBounds().max)));
     sidebarSplitter.setAttribute('aria-valuenow', String(Math.round(side)));
@@ -858,7 +858,7 @@ function setupPaneLayout() {
       else state.actionWidth = next;
       apply();
     };
-    const enabled = () => kind === 'sidebar' ? desktop.matches : wideDesktop.matches;
+    const enabled = () => wideDesktop.matches;
 
     element.addEventListener('pointerdown', event => {
       if (!enabled() || (event.pointerType === 'mouse' && event.button !== 0)) return;

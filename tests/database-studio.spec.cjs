@@ -260,6 +260,43 @@ test('デスクトップはNavigation Bar・Sidebar・Main Panelの構造を維�
 
 
 
+test('中間幅ではエディターとアクションを縦に配置し、横はみ出しを防ぐ',async({page})=>{
+ for(const width of [901,1024,1101,1279]){
+  await page.setViewportSize({width,height:900});
+  await open(page);
+  const layout=await page.evaluate(()=>{
+   const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+   const editor=rect('.editor-area'),actions=rect('.action-area');
+   return {
+    editorBottom:editor.bottom,
+    actionsTop:actions.top,
+    sidebarWidth:rect('#app > .sidebar').width,
+    pageWidth:document.documentElement.scrollWidth,
+    sidebarSplitter:getComputedStyle(document.querySelector('#sidebar-splitter')).display,
+    actionSplitter:getComputedStyle(document.querySelector('#action-splitter')).display
+   };
+  });
+  expect(layout.editorBottom).toBeLessThanOrEqual(layout.actionsTop+1);
+  expect(layout.sidebarWidth).toBeGreaterThanOrEqual(219);
+  expect(layout.pageWidth).toBeLessThanOrEqual(width);
+  expect(layout.sidebarSplitter).toBe('none');
+  expect(layout.actionSplitter).toBe('none');
+ }
+});
+test('1280px以上でのみ3ペインのデスクトップ配置と幅調整を有効にする',async({page})=>{
+ for(const width of [1280,1440]){
+  await page.setViewportSize({width,height:900});
+  await open(page);
+  await expect(page.locator('#sidebar-splitter')).toBeVisible();
+  await expect(page.locator('#action-splitter')).toBeVisible();
+  const layout=await page.evaluate(()=>{
+   const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+   return {editorRight:rect('.editor-area').right,actionsLeft:rect('.action-area').left,pageWidth:document.documentElement.scrollWidth};
+  });
+  expect(layout.actionsLeft).toBeGreaterThan(layout.editorRight);
+  expect(layout.pageWidth).toBeLessThanOrEqual(width);
+ }
+});
 test('デスクトップのペインをドラッグとキーボードで調整し、幅を保存する',async({page})=>{
  await page.setViewportSize({width:1440,height:900});
  await open(page);

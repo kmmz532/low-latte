@@ -22,7 +22,7 @@ The desktop sidebar and the editor/action boundary are explicit splitters. Both 
 
 ### Tablet
 
-At widths up to 900 CSS pixels, tablet follows the compact composition: a toolbar with a navigation drawer, editor area, and action area. This keeps navigation reachable when a persistent sidebar would compress the SQL editor. Wider layouts use the desktop navigation/sidebar/main-panel composition.
+At widths up to 900 CSS pixels, phones and narrow tablets use the compact composition: a toolbar with a navigation drawer, editor area, and action area. From 901 through 1279 CSS pixels, tablets and smaller laptops keep a fixed-width database sidebar while stacking the editor above the action area; result occupies the full row, with schema and data side by side. At 1280 CSS pixels and above, the full resizable desktop workbench places the editor and action area side by side. This breakpoint leaves enough room for the editor, results, and the largest supported sidebar width.
 
 ## Implementation rules
 
@@ -49,7 +49,9 @@ These are design references, not pixel-copy targets. Material 3 tokens and the p
 - Each pane can be collapsed and restored from the database heading controls. The last width is retained while collapsed.
 - Splitters use the ARIA separator pattern and support pointer dragging plus ArrowLeft / ArrowRight / Home / End keyboard commands.
 - Workbench layout preferences are stored separately under `database-studio:workbench-layout:v1`.
-- At widths up to 900 CSS pixels, desktop splitters and pane controls are hidden. The navigation drawer and vertical editor/action flow remain in place.
+- At widths up to 900 CSS pixels, the database sidebar moves into the navigation drawer and the editor/action flow stacks vertically.
+- From 901 through 1279 CSS pixels, the database sidebar remains visible at a compact 220px width; the editor and action area stack, with results above side-by-side schema/data panels. Splitters are hidden to prevent narrow work areas and accidental horizontal overflow.
+- At 1280 CSS pixels and above, the full workbench enables independently resizable sidebar and editor/action panes. Saved widths are restored at this breakpoint.
 
 
 ## Mobile navigation refinements
