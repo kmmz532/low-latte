@@ -14,7 +14,7 @@ const SAMPLE_SQL_MARIADB = [
   "  (2, 'Bob', 'bob@example.com') ON DUPLICATE KEY UPDATE email=VALUES(email);",
   '',
   'SELECT * FROM users;'
-] .join('\n');
+].join('\n');
 
 const SAMPLE_SQL = [
   'CREATE TABLE IF NOT EXISTS users (',
@@ -393,7 +393,9 @@ async function activate(id, alreadyOpen = false) {
     throw new Error('未対応のデータベースエンジンです: ' + engineId);
   }
   if (engineId === 'mariadb' && !crossOriginIsolated) {
-    throw new Error('MariaDBにはSharedArrayBufferが必要です。Service Workerの制御後にページを再読み込みしてください。');
+    const error = new Error('MariaDBにはSharedArrayBufferが必要です。Service Workerの制御後にページを再読み込みしてください。');
+    error.code = 'MARIADB_ISOLATION_REQUIRED';
+    throw error;
   }
   const needsMetadata = !record.engineId || !record.engineVersion || !record.storageKind;
   record.engineId = engineId;
@@ -1199,7 +1201,7 @@ async function start() {
       await activate(record.id);
       break;
     } catch (error) {
-      if (error.code === 'PGLITE_LOCKED' || error.code === 'MARIADB_LOCKED') {
+      if (error.code === 'PGLITE_LOCKED' || error.code === 'MARIADB_LOCKED' || error.code === 'MARIADB_ISOLATION_REQUIRED') {
         showError(error.message);
         continue;
       }
