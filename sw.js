@@ -1,5 +1,5 @@
-const CACHE_NAME = 'database-studio-shell-v36';
-const RUNTIME_CACHE = 'database-studio-runtime-v36';
+const CACHE_NAME = 'database-studio-shell-v37';
+const RUNTIME_CACHE = 'database-studio-runtime-v37';
 const CDN_ASSETS = [
   'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/+esm',
   'https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.3/dist/index.js',
@@ -88,19 +88,22 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  // Dedicated workers created by a cross-origin-isolated page must retain the
+  // isolation policy on their own script response, including cache hits.
+  const needsIsolation = url.origin === self.location.origin && request.destination === 'worker';
   event.respondWith((async () => {
     const cache = await caches.open(isCdn ? RUNTIME_CACHE : CACHE_NAME);
     const cached = await cache.match(request);
-    if (cached) return cached;
+    if (cached) return needsIsolation ? withIsolationHeaders(cached) : cached;
     try {
       const response = await fetch(request);
       if (response.ok && response.type !== 'opaque') {
         try { await cache.put(request, response.clone()); }
         catch { /* Large WASM assets must still load when Cache Storage is full. */ }
       }
-      return response;
+      return needsIsolation ? withIsolationHeaders(response) : response;
     } catch (error) {
-      if (cached) return cached;
+      if (cached) return needsIsolation ? withIsolationHeaders(cached) : cached;
       throw error;
     }
   })());
