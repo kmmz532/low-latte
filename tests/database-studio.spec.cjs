@@ -443,6 +443,14 @@ test('アプリ本体は初期化後に短いトランジションで表示さ�
 test('930px幅では結果を優先し、テーブルとデータを並べて表示する',async({page})=>{
  await page.setViewportSize({width:930,height:941});
  await open(page);
+ await page.locator('#sql-editor').fill("CREATE TABLE tablet_layout (id INTEGER, label TEXT); INSERT INTO tablet_layout VALUES (1, 'visible');");
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-status')).toContainText('完了');
+ await page.locator('#table-list button[data-table="tablet_layout"]').click();
+ await page.locator('#sql-editor').fill('SELECT * FROM tablet_layout;');
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-status')).toContainText('完了');
+ await expect(page.locator('#data-card')).toBeVisible();
  const layout=await page.evaluate(()=>{
   const rect=selector=>document.querySelector(selector).getBoundingClientRect();
   const result=rect('.result-card'),schema=rect('.schema-card'),data=rect('.data-card');
@@ -492,6 +500,16 @@ test('スマートフォンの通常表示でSQL・結果・テーブル・デ�
  for(const viewport of [{width:393,height:852},{width:360,height:800}]){
   await page.setViewportSize(viewport);
   await open(page);
+  await page.locator('#sql-editor').fill("CREATE TABLE mobile_layout (id INTEGER, label TEXT); INSERT INTO mobile_layout VALUES (1, 'visible');");
+  await page.locator('#run-query').click();
+  await expect(page.locator('#query-status')).toContainText('完了');
+  await page.locator('#table-list button[data-table="mobile_layout"]').click();
+  await page.locator('#sql-editor').fill('SELECT * FROM mobile_layout;');
+  await page.locator('#run-query').click();
+  await expect(page.locator('#query-status')).toContainText('完了');
+  await expect(page.locator('#result-card')).toBeVisible();
+  await expect(page.locator('#schema-card')).toBeVisible();
+  await expect(page.locator('#data-card')).toBeVisible();
   const layout=await page.evaluate(()=>{
    const box=selector=>document.querySelector(selector).getBoundingClientRect();
    return {
