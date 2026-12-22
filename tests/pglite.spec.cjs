@@ -53,6 +53,11 @@ test('PostgreSQLのtar.gzバックアップを別DBとして復元できる',asy
  await page.locator('#import-data-file').setInputFiles({name:'from-csv.csv',mimeType:'text/csv',buffer:Buffer.from('id,label\\n1,csv imported')});
  await expect(page.locator('#query-status')).toContainText('取り込みました',{timeout:60000});
  await expect(page.locator('#table-list')).toContainText('from_csv',{timeout:60000});
+ await page.locator('#import-data-file').setInputFiles({name:'flags.json',mimeType:'application/json',buffer:Buffer.from('[{"id":1,"enabled":true}]')});
+ await expect(page.locator('#query-status')).toContainText('取り込みました',{timeout:60000});
+ await page.locator('#sql-editor').fill('SELECT enabled FROM flags;');
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-results')).toContainText('true',{timeout:60000});
  const downloadPromise=page.waitForEvent('download');
  await page.locator('#export-db').click();
  const download=await downloadPromise;

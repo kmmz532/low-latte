@@ -163,7 +163,7 @@ async function createPostgresAdapter(databaseId, loadDataDir) {
       return new Uint8Array(await dump.arrayBuffer());
     },
     async importRows(payload) {
-      const allowedTypes = new Set(['INTEGER', 'REAL', 'TEXT']);
+      const allowedTypes = new Set(['INTEGER', 'REAL', 'TEXT', 'BOOLEAN']);
       const types = payload.types.map(type => {
         if (type === 'REAL') return 'DOUBLE PRECISION';
         return allowedTypes.has(type) ? type : 'TEXT';

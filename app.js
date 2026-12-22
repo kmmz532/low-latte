@@ -593,7 +593,8 @@ function parseCsv(source) {
 function inferSqlType(values) {
   const present = values.filter(value => value !== null && value !== undefined && value !== '');
   if (!present.length) return 'TEXT';
-  if (present.every(value => typeof value === 'boolean' || (typeof value === 'number' && Number.isInteger(value)))) return 'INTEGER';
+  if (present.every(value => typeof value === 'boolean')) return 'BOOLEAN';
+  if (present.every(value => typeof value === 'number' && Number.isInteger(value))) return 'INTEGER';
   if (present.every(value => typeof value === 'number' && Number.isFinite(value))) return 'REAL';
   return 'TEXT';
 }
