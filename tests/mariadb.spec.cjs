@@ -24,6 +24,13 @@ test('MariaDB WASM: create, query, persist, export and restore',async({page})=>{
   await page.locator('#table-list').getByRole('button').filter({hasText:'maria_rows'}).click();
   await expect(page.locator('#table-data')).toContainText('MariaDB WASM');
 
+  const secondPage=await page.context().newPage();
+  await secondPage.goto('http://127.0.0.1:8765/');
+  await expect(secondPage.locator('#startup')).toBeHidden({timeout:150000});
+  await secondPage.locator('#database-list').getByRole('button').filter({hasText:'MariaDB source'}).click();
+  await expect(secondPage.locator('#query-error')).toContainText('別のタブ',{timeout:30000});
+  await secondPage.close();
+
   await page.locator('#import-data-file').setInputFiles({
     name:'maria-import.csv',
     mimeType:'text/csv',
