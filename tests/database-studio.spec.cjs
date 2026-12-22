@@ -252,6 +252,7 @@ test('デスクトップはNavigation Bar・Sidebar・Main Panelの構造を維�
  await expect(page.locator('#app > .sidebar')).toBeVisible();
  await expect(page.locator('#app > .main-area[aria-label="メインパネル"]')).toBeVisible();
  await expect(page.locator('.mobile-menu-button')).toBeHidden();
+ await expect(page.locator('.pane-controls')).toHaveCount(0);
  await expect(page.locator('.main-area > .editor-area')).toHaveCount(1);
  await expect(page.locator('.main-area > #action-splitter')).toHaveCount(1);
  await expect(page.locator('.main-area > #action-area')).toHaveCount(1);
@@ -361,26 +362,12 @@ test('デスクトップのペインをドラッグとキーボードで調整�
  await expect.poll(()=>sidebar.evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThan(sideBefore+40);
 });
 
-test('デスクトップのサイドバーとアクション領域を折りたたんで元の幅に戻せる',async({page})=>{
+test('デスクトップでは余分なペイン切替ボタンを置かず、分割バーで幅を調整できる',async({page})=>{
  await page.setViewportSize({width:1440,height:900});
  await open(page);
- const sidebar=page.locator('#app > .sidebar');
- const action=page.locator('#action-area');
- const beforeSidebar=await sidebar.evaluate(el=>el.getBoundingClientRect().width);
- const beforeAction=await action.evaluate(el=>el.getBoundingClientRect().width);
- await page.locator('#toggle-sidebar').click();
- await expect(page.locator('#toggle-sidebar')).toHaveAttribute('aria-expanded','false');
- await expect.poll(()=>sidebar.evaluate(el=>el.getBoundingClientRect().width)).toBeLessThan(1);
- await page.locator('#toggle-sidebar').click();
- await expect(page.locator('#toggle-sidebar')).toHaveAttribute('aria-expanded','true');
- await expect.poll(()=>sidebar.evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThan(beforeSidebar-1);
-
- await page.locator('#toggle-actions').click();
- await expect(page.locator('#toggle-actions')).toHaveAttribute('aria-expanded','false');
- await expect.poll(()=>action.evaluate(el=>el.getBoundingClientRect().width)).toBeLessThan(1);
- await page.locator('#toggle-actions').click();
- await expect(page.locator('#toggle-actions')).toHaveAttribute('aria-expanded','true');
- await expect.poll(()=>action.evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThan(beforeAction-1);
+ await expect(page.locator('.pane-controls')).toHaveCount(0);
+ await expect(page.locator('#sidebar-splitter')).toBeVisible();
+ await expect(page.locator('#action-splitter')).toBeVisible();
 });
 
 test('モバイルではデスクトップ用のペイン分割操作を表示しない',async({page})=>{
@@ -683,4 +670,48 @@ test('ノートPCからワイド画面までワークスペースが幅を使い
   expect(layout.appRight-layout.actionsRight).toBeLessThanOrEqual(2);
   expect(layout.scrollWidth).toBeLessThanOrEqual(width);
  }
+});
+
+
+test('空の結果・テーブル・データパネルは内容ができるまで表示しない',async({page})=>{
+ await open(page);
+ await expect(page.locator('#result-card')).toBeHidden();
+ await expect(page.locator('#schema-card')).toBeHidden();
+ await expect(page.locator('#data-card')).toBeHidden();
+ await page.locator('#sql-editor').fill('CREATE TABLE panel_visibility (value TEXT);');
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-status')).toContainText('完了');
+ await expect(page.locator('#schema-card')).toBeVisible();
+ await expect(page.locator('#result-card')).toBeHidden();
+ await expect(page.locator('#data-card')).toBeHidden();
+ await page.locator('#table-list button[data-table="panel_visibility"]').click();
+ await expect(page.locator('#data-card')).toBeVisible();
+ await expect(page.locator('#clear-table-selection')).toBeVisible();
+ await page.locator('#table-list button[data-table="panel_visibility"]').click();
+ await expect(page.locator('#data-card')).toBeHidden();
+ await expect(page.locator('#clear-table-selection')).toBeHidden();
+ await expect(page.locator('#table-list button[data-table="panel_visibility"]')).toHaveAttribute('aria-pressed','false');
+});
+
+test('データパネルの解除ボタンで選択テーブルを解除できる',async({page})=>{
+ await open(page);
+ await page.locator('#sql-editor').fill('CREATE TABLE clear_selection (value TEXT);');
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-status')).toContainText('完了');
+ await page.locator('#table-list button[data-table="clear_selection"]').click();
+ await expect(page.locator('#data-card')).toBeVisible();
+ await page.locator('#clear-table-selection').click();
+ await expect(page.locator('#data-card')).toBeHidden();
+ await expect(page.locator('#table-list button[data-table="clear_selection"]')).toHaveAttribute('aria-pressed','false');
+});
+
+test('SELECT結果があるときだけ結果パネルを表示する',async({page})=>{
+ await open(page);
+ await page.locator('#sql-editor').fill('SELECT 1 AS value;');
+ await page.locator('#run-query').click();
+ await expect(page.locator('#result-card')).toBeVisible();
+ await expect(page.locator('#query-results')).toContainText('1');
+ await page.locator('#sql-editor').fill('CREATE TABLE result_visibility (value TEXT);');
+ await page.locator('#run-query').click();
+ await expect(page.locator('#result-card')).toBeHidden();
 });

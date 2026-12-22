@@ -43,6 +43,7 @@ let activeId = null;
 let dbReady = false;
 let activeCapabilities = { supportsCancel: true, supportsNativeExport: true, supportsCsvImport: true };
 let selectedTable = null;
+let tableViewRequestId = 0;
 let busy = false;
 let cancelRequested = false;
 let querySnapshot = null;
@@ -294,11 +295,22 @@ function renderDatabases() {
 }
 
 function renderTableEmpty() {
+  selectedTable = null;
+  tableViewRequestId++;
+  $('data-card').hidden = true;
+  $('clear-table-selection').hidden = true;
   $('data-title').textContent = 'データ';
   $('data-meta').textContent = '';
 
   const target = $('table-data');
   target.replaceChildren();
+  for (const button of $('table-list').querySelectorAll('button[data-table]')) {
+    button.setAttribute('aria-pressed', 'false');
+  }
+}
+
+function clearTableSelection() {
+  renderTableEmpty();
 }
 
 function renderTableEmptyMessage(message) {
@@ -354,39 +366,59 @@ function appendTable(container, columns, rows) {
 }
 
 async function showTable(name) {
-  selectedTable = name;
-  const { result, count } = await callWorker('table', { name });
-  const container = $('table-data');
-
-  $('data-title').textContent = name;
-  $('data-meta').textContent = Number(count).toLocaleString('ja-JP') + ' 行（最大200件）';
-  container.replaceChildren();
-
-  if (result) {
-    appendTable(container, result.columns, result.rows);
-  } else {
-    renderTableEmptyMessage('レコードはありません。');
+  if (selectedTable === name) {
+    clearTableSelection();
+    return;
   }
 
-  for (const button of $('table-list').querySelectorAll('button')) {
+  selectedTable = name;
+  const requestId = ++tableViewRequestId;
+  $('data-card').hidden = false;
+  $('clear-table-selection').hidden = false;
+  $('data-title').textContent = name;
+  $('data-meta').textContent = '読み込み中…';
+  $('table-data').replaceChildren();
+
+  for (const button of $('table-list').querySelectorAll('button[data-table]')) {
     button.setAttribute('aria-pressed', String(button.dataset.table === name));
   }
+
+  try {
+    const { result, count } = await callWorker('table', { name });
+    if (requestId !== tableViewRequestId || selectedTable !== name) return;
+    const container = $('table-data');
+    $('data-meta').textContent = Number(count).toLocaleString('ja-JP') + ' 行（最大200件）';
+    container.replaceChildren();
+
+    if (result) {
+      appendTable(container, result.columns, result.rows);
+    } else {
+      renderTableEmptyMessage('レコードはありません。');
+    }
+  } catch (error) {
+    if (requestId !== tableViewRequestId || selectedTable !== name) return;
+    $('data-meta').textContent = '';
+    renderTableEmptyMessage('テーブルを読み込めませんでした: ' + error.message);
+  }
 }
+
+$('clear-table-selection').addEventListener('click', clearTableSelection);
 
 async function renderSchema() {
   if (!dbReady) return;
 
   const tables = await callWorker('schema');
   const list = $('table-list');
+  const card = $('schema-card');
   list.replaceChildren();
 
   if (!tables.length) {
-    const paragraph = document.createElement('p');
-    paragraph.className = 'muted';
-    paragraph.textContent = 'テーブルはまだありません。';
-    list.append(paragraph);
+    card.hidden = true;
+    if (selectedTable) renderTableEmpty();
+    return;
   }
 
+  card.hidden = false;
   for (const name of tables) {
     const button = document.createElement('button');
     const label = document.createElement('span');
@@ -419,10 +451,9 @@ function renderResults(results) {
   const target = $('query-results');
   target.replaceChildren();
 
+  $('result-card').hidden = results.length === 0;
   if (!results.length) {
-    const empty = document.createElement('p');
-    empty.className = 'empty-result';
-    $('result-count').textContent = '0 行';
+    $('result-count').textContent = '';
     updateResultExports();
     return;
   }
@@ -484,8 +515,9 @@ async function activate(id, alreadyOpen = false) {
   $('database-name').textContent = record.name;
   lastResults = [];
   updateResultExports();
+  $('result-card').hidden = true;
   loadHistory();
-    $('query-results').replaceChildren();
+  $('query-results').replaceChildren();
   $('result-count').textContent = '';
 
   renderDatabases();
@@ -925,8 +957,6 @@ function setupPaneLayout() {
   const actionArea = $('action-area');
   const sidebarSplitter = $('sidebar-splitter');
   const actionSplitter = $('action-splitter');
-  const sidebarToggle = $('toggle-sidebar');
-  const actionToggle = $('toggle-actions');
   const desktop = window.matchMedia('(min-width: 901px)');
   const wideDesktop = window.matchMedia('(min-width: 1120px)');
   const storageKey = 'database-studio:workbench-layout:v1';
@@ -939,9 +969,7 @@ function setupPaneLayout() {
   }
   const state = {
     sidebarWidth: Number.isFinite(stored.sidebarWidth) ? stored.sidebarWidth : 248,
-    actionWidth: Number.isFinite(stored.actionWidth) ? stored.actionWidth : null,
-    sidebarCollapsed: stored.sidebarCollapsed === true,
-    actionCollapsed: stored.actionCollapsed === true
+    actionWidth: Number.isFinite(stored.actionWidth) ? stored.actionWidth : null
   };
 
   const sidebarBounds = () => {
@@ -964,17 +992,7 @@ function setupPaneLayout() {
       // Layout preferences are optional; the workspace remains usable without storage.
     }
   };
-  const updateToggle = (button, expanded, expandedLabel, collapsedLabel) => {
-    button.setAttribute('aria-expanded', String(expanded));
-    button.setAttribute('aria-label', expanded ? expandedLabel : collapsedLabel);
-    button.title = expanded ? expandedLabel : collapsedLabel;
-  };
   const apply = () => {
-    const expandedSidebar = !state.sidebarCollapsed;
-    const expandedActions = !state.actionCollapsed;
-    updateToggle(sidebarToggle, expandedSidebar, 'サイドバーを折りたたむ', 'サイドバーを表示');
-    updateToggle(actionToggle, expandedActions, 'アクション領域を折りたたむ', 'アクション領域を表示');
-
     if (!desktop.matches) {
       app.classList.remove('is-sidebar-collapsed');
       mainArea.classList.remove('is-actions-collapsed');
@@ -988,11 +1006,11 @@ function setupPaneLayout() {
     }
 
     const side = clamp(state.sidebarWidth, ...Object.values(sidebarBounds()));
-    app.style.setProperty('--sidebar-track', state.sidebarCollapsed ? '0px' : side + 'px');
-    app.classList.toggle('is-sidebar-collapsed', state.sidebarCollapsed);
-    sidebar.inert = state.sidebarCollapsed;
-    sidebarSplitter.setAttribute('aria-hidden', String(state.sidebarCollapsed || !wideDesktop.matches));
-    sidebarSplitter.tabIndex = state.sidebarCollapsed || !wideDesktop.matches ? -1 : 0;
+    app.style.setProperty('--sidebar-track', side + 'px');
+    app.classList.remove('is-sidebar-collapsed');
+    sidebar.inert = false;
+    sidebarSplitter.setAttribute('aria-hidden', String(!wideDesktop.matches));
+    sidebarSplitter.tabIndex = wideDesktop.matches ? 0 : -1;
     sidebarSplitter.setAttribute('aria-valuemin', String(sidebarBounds().min));
     sidebarSplitter.setAttribute('aria-valuemax', String(Math.round(sidebarBounds().max)));
     sidebarSplitter.setAttribute('aria-valuenow', String(Math.round(side)));
@@ -1001,26 +1019,15 @@ function setupPaneLayout() {
     const action = clamp(state.actionWidth ?? currentActionWidth(), ...Object.values(actionBounds()));
     if (state.actionWidth === null) mainArea.style.removeProperty('--action-track');
     else mainArea.style.setProperty('--action-track', action + 'px');
-    mainArea.classList.toggle('is-actions-collapsed', state.actionCollapsed);
-    actionArea.inert = state.actionCollapsed;
-    actionSplitter.setAttribute('aria-hidden', String(state.actionCollapsed || !wideDesktop.matches));
-    actionSplitter.tabIndex = state.actionCollapsed || !wideDesktop.matches ? -1 : 0;
+    mainArea.classList.remove('is-actions-collapsed');
+    actionArea.inert = false;
+    actionSplitter.setAttribute('aria-hidden', String(!wideDesktop.matches));
+    actionSplitter.tabIndex = wideDesktop.matches ? 0 : -1;
     actionSplitter.setAttribute('aria-valuemin', String(actionBounds().min));
     actionSplitter.setAttribute('aria-valuemax', String(Math.round(actionBounds().max)));
     actionSplitter.setAttribute('aria-valuenow', String(Math.round(action)));
     actionSplitter.setAttribute('aria-valuetext', Math.round(action) + 'ピクセル');
   };
-
-  sidebarToggle.addEventListener('click', () => {
-    state.sidebarCollapsed = !state.sidebarCollapsed;
-    apply();
-    save();
-  });
-  actionToggle.addEventListener('click', () => {
-    state.actionCollapsed = !state.actionCollapsed;
-    apply();
-    save();
-  });
 
   const attachResize = (element, kind) => {
     let drag = null;

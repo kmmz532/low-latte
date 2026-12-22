@@ -16,8 +16,8 @@
 <link rel="apple-touch-icon" href="./assets/icon-192.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/fontawesome.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/solid.min.css">
-<link rel="stylesheet" href="./assets/style.css?v=20261222-15">
-<script type="module" src="./app.js?v=20261222-15"></script>
+<link rel="stylesheet" href="./assets/style.css?v=20261222-16">
+<script type="module" src="./app.js?v=20261222-16"></script>
 <title>Database Studio</title>
 </head>
 <body>
@@ -73,14 +73,6 @@
     <section class="main-area" aria-label="メインパネル">
       <div class="editor-area">
       <div class="db-heading">
-        <div class="pane-controls" aria-label="ペイン表示">
-          <button id="toggle-sidebar" class="icon-button pane-toggle" type="button" aria-label="サイドバーを折りたたむ" aria-controls="database-sidebar" aria-expanded="true" title="サイドバーを折りたたむ">
-            <i class="fa-solid fa-table-columns" aria-hidden="true"></i>
-          </button>
-          <button id="toggle-actions" class="icon-button pane-toggle" type="button" aria-label="アクション領域を折りたたむ" aria-controls="action-area" aria-expanded="true" title="アクション領域を折りたたむ">
-            <i class="fa-solid fa-table-list" aria-hidden="true"></i>
-          </button>
-        </div>
         <h1 id="database-name">My database</h1>
         <div class="db-actions">
           <button id="export-db" class="button text-button" type="button">エクスポート</button>
@@ -129,7 +121,7 @@ SELECT * FROM users;</textarea>
       <div id="action-splitter" class="pane-splitter action-splitter" role="separator"
         aria-label="アクション領域の幅" aria-orientation="vertical" aria-valuemin="300" aria-valuemax="620" aria-valuenow="420" tabindex="0"></div>
       <div id="action-area" class="action-area" aria-label="アクションと結果">
-        <section class="surface-panel result-card">
+        <section id="result-card" class="surface-panel result-card" hidden>
           <div class="section-heading">
             <h2>結果</h2>
             <div class="result-actions">
@@ -140,17 +132,20 @@ SELECT * FROM users;</textarea>
           </div>
           <div id="query-results" class="query-results"></div>
         </section>
-        <section class="surface-panel schema-card">
+        <section id="schema-card" class="surface-panel schema-card" hidden>
           <div class="section-heading">
             <h2>テーブル</h2>
             <button id="refresh-schema" class="button text-button" type="button">更新</button>
           </div>
           <div id="table-list" class="table-list"></div>
         </section>
-        <section class="surface-panel data-card">
+        <section id="data-card" class="surface-panel data-card" hidden>
           <div class="section-heading">
             <h2 id="data-title">データ</h2>
-            <span id="data-meta" class="result-count"></span>
+            <div class="data-heading-actions">
+              <button id="clear-table-selection" class="button text-button" type="button" hidden aria-label="テーブル選択を解除" title="テーブル選択を解除">解除</button>
+              <span id="data-meta" class="result-count"></span>
+            </div>
           </div>
           <div id="table-data" class="table-data"></div>
         </section>

@@ -483,6 +483,9 @@ td.null { color: var(--on-surface-variant); font-style: italic; }
 }
 @media (min-width: 901px) {
   #app { grid-template-columns: 248px minmax(0, 1fr); gap: 20px; }
+  .db-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .db-heading h1 { grid-column: 2; grid-row: 1; text-align: center; }
+  .db-actions { grid-column: 3; justify-self: end; }
   .sidebar { align-self: start; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
 }
 @media (max-width: 900px) {
@@ -761,21 +764,6 @@ td.null { color: var(--on-surface-variant); font-style: italic; }
   .action-splitter { grid-column: 2; grid-row: 1 / -1; }
   #app.is-sidebar-collapsed .sidebar-splitter,
   .main-area.is-actions-collapsed .action-splitter { opacity: 0; pointer-events: none; }
-  .pane-controls { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
-  .pane-toggle {
-    width: 36px;
-    height: 36px;
-    display: grid;
-    place-items: center;
-    padding: 0;
-    border: 0;
-    border-radius: 12px;
-    background: transparent;
-    color: var(--on-surface-variant);
-  }
-  .pane-toggle:hover { background: var(--surface-container-high); color: var(--on-surface); }
-  .pane-toggle[aria-expanded="false"] { color: var(--primary); }
-  .pane-toggle .fa-solid { font-size: 18px; }
 }
 @media (min-width: 901px) and (max-width: 1119px) {
   #app { grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 20px; }
@@ -962,6 +950,7 @@ body.is-pane-resizing * {
   .action-area .section-heading { min-height: 48px; padding-inline: 14px; }
   #sql-editor { min-height: 340px; height: min(48vh, 560px); }
   .action-area { gap: 12px; align-content: start; }
+  .data-heading-actions { display: flex; align-items: center; gap: 8px; }
   .action-area > .surface-panel { border-radius: 12px; }
   .action-area .result-card { min-height: 180px; }
   .query-results { max-height: min(34vh, 360px); }
