@@ -22,7 +22,7 @@ The desktop sidebar and the editor/action boundary are explicit splitters. Both 
 
 ### Tablet
 
-At widths up to 900 CSS pixels, phones and narrow tablets use the compact composition: a toolbar with a navigation drawer, editor area, and action area. From 901 through 1279 CSS pixels, tablets and smaller laptops keep a fixed-width, independently scrolling database sidebar with no reserved splitter column. The editor sits above the action area; results occupy the full row, with schema and data side by side. On narrow phones, editor actions wrap into a compact two-column control group. At 1280 CSS pixels and above, the full resizable desktop workbench places the editor and action area side by side. This breakpoint leaves enough room for the editor, results, and the largest supported sidebar width.
+At widths up to 900 CSS pixels, phones and narrow tablets use the compact composition: a toolbar with a navigation drawer, editor area, and action area. On portrait viewports at least 700 CSS pixels tall, the editor and action areas share the available height; results occupy the first action row, with schema and selected-table data side by side. SQL text and long result/table content scroll inside their own regions, avoiding page-level scrolling during ordinary use. Short viewports and an open on-screen keyboard retain natural page scrolling so controls are not compressed beyond usability. From 901 through 1279 CSS pixels, tablets and smaller laptops keep a fixed-width, independently scrolling database sidebar with no reserved splitter column. The editor sits above the action area; results occupy the full row, with schema and data side by side. At 1280 CSS pixels and above, the full resizable desktop workbench places the editor and action area side by side. This breakpoint leaves enough room for the editor, results, and the largest supported sidebar width.
 
 ## Implementation rules
 
@@ -73,7 +73,8 @@ These are design references, not pixel-copy targets. Material 3 tokens and the p
 
 - Tablet sidebar and main panel use a two-column grid; a hidden splitter must not leave an empty grid track.
 - Tablet result, schema, and table-data panels scroll within bounded regions so long datasets do not make the editor unreachable.
-- Phone action buttons wrap without horizontal page overflow; the primary SQL execution action remains full-width on very narrow screens.
+- Phone action buttons wrap without horizontal page overflow; the primary SQL execution action remains full-width on narrow screens.
+- On portrait phone viewports at least 700 CSS pixels tall, the editor, results, schema and selected-table data fit inside one viewport. Only the text/data regions scroll internally; short screens and keyboard-open states can scroll naturally.
 - Short desktop viewports reduce editor/result heights rather than forcing the entire workbench below the fold.
 
 
@@ -81,5 +82,5 @@ These are design references, not pixel-copy targets. Material 3 tokens and the p
 
 - Keep the three regions visually distinct through consistent alignment, spacing, and restrained surface contrast rather than decorative borders or oversized cards.
 - Prefer fitting the primary workspace into the available viewport. Long query results and table contents scroll inside their own regions; the whole page should not grow merely because a result set is long.
-- Never promise zero scrolling for arbitrary SQL text, result sets, or very short screens. Preserve access to all content with local scrolling and natural page scrolling on compact phones.
+- Avoid page-level scrolling during ordinary phone use on sufficiently tall portrait viewports. Never promise zero scrolling for arbitrary SQL text, result sets, or very short screens: preserve access with local scrolling and natural page scrolling when height is constrained.
 - Use one clear primary action and avoid duplicating controls across responsive compositions.
