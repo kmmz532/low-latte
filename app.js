@@ -928,7 +928,7 @@ function setupPaneLayout() {
   const sidebarToggle = $('toggle-sidebar');
   const actionToggle = $('toggle-actions');
   const desktop = window.matchMedia('(min-width: 901px)');
-  const wideDesktop = window.matchMedia('(min-width: 1280px)');
+  const wideDesktop = window.matchMedia('(min-width: 1120px)');
   const storageKey = 'database-studio:workbench-layout:v1';
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   let stored = {};

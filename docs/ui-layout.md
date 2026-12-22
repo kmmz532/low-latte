@@ -22,7 +22,7 @@ The desktop sidebar and the editor/action boundary are explicit splitters. Both 
 
 ### Tablet
 
-At widths up to 900 CSS pixels, phones and narrow tablets use the compact composition: a toolbar with a navigation drawer, editor area, and action area. On portrait viewports at least 700 CSS pixels tall, the editor and action areas share the available height; results occupy the first action row, with schema and selected-table data side by side. SQL text and long result/table content scroll inside their own regions, avoiding page-level scrolling during ordinary use. Short viewports and an open on-screen keyboard retain natural page scrolling so controls are not compressed beyond usability. From 901 through 1279 CSS pixels, tablets and smaller laptops keep a fixed-width, independently scrolling database sidebar with no reserved splitter column. The editor sits above the action area; results occupy the full row, with schema and data side by side. At 1280 CSS pixels and above, the full resizable desktop workbench places the editor and action area side by side. This breakpoint leaves enough room for the editor, results, and the largest supported sidebar width.
+At widths up to 900 CSS pixels, phones and narrow tablets use the compact composition: a toolbar with a navigation drawer, editor area, and action area. On portrait viewports at least 700 CSS pixels tall, the editor and action areas share the available height; results occupy the first action row, with schema and selected-table data side by side. SQL text and long result/table content scroll inside their own regions, avoiding page-level scrolling during ordinary use. Short viewports and an open on-screen keyboard retain natural page scrolling so controls are not compressed beyond usability. From 901 through 1119 CSS pixels, tablets and smaller laptops keep a fixed-width, independently scrolling database sidebar with no reserved splitter column. The editor sits above the action area; results occupy the full row, with schema and data side by side. At 1120 CSS pixels and above, the full resizable desktop workbench places the editor and action area side by side. This breakpoint leaves enough room for the editor, results, and the largest supported sidebar width.
 
 ## Implementation rules
 
@@ -47,13 +47,13 @@ These are design references, not pixel-copy targets. Material 3 tokens and the p
 - The main workbench is fluid within a centered 1920px maximum canvas. At common desktop widths it fills the available content width; wider displays keep a balanced centered workspace instead of stretching indefinitely.
 - Explicitly size the application grid and main panel to the available content width so desktop grid items cannot shrink-wrap around their contents.
 - Sidebar width defaults to 248px and can be resized within a bounded range.
-- The action/results pane defaults to 42% of the main panel and can be resized independently on wide desktop screens.
+- The action/results pane defaults to 42% of the main panel and can be resized independently on wide desktop screens. The full workbench starts at 1120 CSS pixels; the compact stacked layout is reserved for widths from 901 through 1119 CSS pixels.
 - Each pane can be collapsed and restored from the database heading controls. The last width is retained while collapsed.
 - Splitters use the ARIA separator pattern and support pointer dragging plus ArrowLeft / ArrowRight / Home / End keyboard commands.
 - Workbench layout preferences are stored separately under `database-studio:workbench-layout:v1`.
 - At widths up to 900 CSS pixels, the database sidebar moves into the navigation drawer and the editor/action flow stacks vertically.
-- From 901 through 1279 CSS pixels, the database sidebar remains visible at 220px and the main panel uses a compact editor-over-actions flow. Results, schema, and table data have bounded internal scroll regions so the main workspace can stay within the viewport where content permits. Splitters are hidden; no empty splitter track is reserved.
-- At 1280 CSS pixels and above, the full workbench enables independently resizable sidebar and editor/action panes. Saved widths are restored at this breakpoint.
+- From 901 through 1119 CSS pixels, the database sidebar remains visible at 220px and the main panel uses a compact editor-over-actions flow. Results, schema, and table data have bounded internal scroll regions so the main workspace can stay within the viewport where content permits. Splitters are hidden; no empty splitter track is reserved.
+- At 1120 CSS pixels and above, the full workbench enables independently resizable sidebar and editor/action panes. Saved widths are restored at this breakpoint.
 
 
 ## Mobile navigation refinements

@@ -309,8 +309,8 @@ test('タブレットの長い結果領域は独立してスクロールでき�
  expect(['auto','scroll']).toContain(metrics.overflowY);
  expect(metrics.maxHeight).not.toBe('none');
 });
-test('1280px以上でのみ3ペインのデスクトップ配置と幅調整を有効にする',async({page})=>{
- for(const width of [1280,1440]){
+test('1120px以上で3ペインのデスクトップ配置と幅調整を有効にする',async({page})=>{
+ for(const width of [1152,1258,1440]){
   await page.setViewportSize({width,height:900});
   await open(page);
   await expect(page.locator('#sidebar-splitter')).toBeVisible();
@@ -566,7 +566,9 @@ test('Service Workerはキャッシュから返すWorkerスクリプトにもCOE
 
 test('Service Worker更新時に旧キャッシュだけを削除する',async()=>{
  const handlers=new Map(),deleted=[];
- const currentVersion='20261222-12';
+ const swSource=fs.readFileSync(path.join(repoRoot,'sw.js'),'utf8');
+ const currentVersion=swSource.match(/const BUILD_VERSION = '([^']+)'/)?.[1];
+ expect(currentVersion).toBeTruthy();
  const cacheNames=[
   'database-studio-shell-v41','database-studio-runtime-v41',
   'database-studio-shell-'+currentVersion,'database-studio-runtime-'+currentVersion,
@@ -616,7 +618,9 @@ test('Worker起動失敗では保存DBを破損扱いにせず元データを保
  await page.reload();
  await expect(page.locator('#startup')).toContainText('起動できませんでした');
  await expect(page.locator('.startup-message')).toContainText('simulated worker response block');
- await expect(page.locator('.diagnostic-details')).toContainText('database-worker.js?v=20261222-12');
+ const html=fs.readFileSync(path.join(repoRoot,'index.html'),'utf8');
+ const releaseVersion=html.match(/src="\.\/app\.js\?v=([^"]+)"/)?.[1];
+ await expect(page.locator('.diagnostic-details')).toContainText('database-worker.js?v='+releaseVersion);
  await expect(page.locator('.diagnostic-details')).toContainText('Worker position: 17:4');
  const record=await page.evaluate(async()=>new Promise((resolve,reject)=>{
   const request=indexedDB.open('database-studio');
@@ -634,32 +638,34 @@ test('Worker起動失敗では保存DBを破損扱いにせず元データを保
 });
 
 
-test('ワイド画面ではワークスペースが利用可能幅を使い、右側に大きな空白を残さない',async({page})=>{
- for(const width of [1440,1893,2560]){
+test('ノートPCからワイド画面までワークスペースが幅を使い、エディターと結果を横並びにする',async({page})=>{
+ for(const width of [1152,1258,1440,1887,2560]){
   await page.setViewportSize({width,height:936});
   await open(page);
   const layout=await page.evaluate(()=>{
    const box=selector=>document.querySelector(selector).getBoundingClientRect();
    const main=box('main'),app=box('#app'),workspace=box('.main-area');
    const editor=box('.editor-area'),actions=box('#action-area');
+   const grid=getComputedStyle(document.querySelector('.main-area'));
    return {
     viewportWidth:innerWidth,
-    mainWidth:main.width,
     appWidth:app.width,
-    appLeft:app.left,
     appRight:app.right,
-    mainLeft:main.left,
     mainRight:main.right,
     workspaceWidth:workspace.width,
+    workspaceDisplay:grid.display,
+    workspaceColumns:grid.gridTemplateColumns,
+    wideBreakpoint:matchMedia('(min-width: 1120px)').matches,
     editorRight:editor.right,
     actionsLeft:actions.left,
     actionsRight:actions.right,
-    scrollWidth:document.documentElement.scrollWidth,
-    appDisplay:getComputedStyle(document.querySelector('#app')).display
+    scrollWidth:document.documentElement.scrollWidth
    };
   });
+  expect(layout.wideBreakpoint).toBe(true);
+  expect(layout.workspaceDisplay).toBe('grid');
+  expect(layout.workspaceColumns.split(' ').length).toBe(3);
   expect(layout.appWidth).toBeGreaterThan(Math.min(width*.9,1800));
-  expect(layout.appLeft-layout.mainLeft).toBeGreaterThanOrEqual(0);
   expect(layout.mainRight-layout.appRight).toBeLessThanOrEqual(40);
   expect(layout.workspaceWidth).toBeGreaterThan(width*.5);
   expect(layout.actionsLeft).toBeGreaterThan(layout.editorRight);

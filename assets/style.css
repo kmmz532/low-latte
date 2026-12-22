@@ -777,7 +777,7 @@ td.null { color: var(--on-surface-variant); font-style: italic; }
   .pane-toggle[aria-expanded="false"] { color: var(--primary); }
   .pane-toggle .fa-solid { font-size: 18px; }
 }
-@media (min-width: 901px) and (max-width: 1279px) {
+@media (min-width: 901px) and (max-width: 1119px) {
   #app { grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 20px; }
   #app > .sidebar { position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow: auto; }
   .main-area { display: flex; flex-direction: column; gap: 12px; }
@@ -902,7 +902,7 @@ body.is-pane-resizing * {
 .query-tools { min-height: 48px; }
 .topbar { padding-inline: clamp(16px, 3vw, 32px); }
 .db-heading h1 { font-size: 24px; }
-@media (min-width: 901px) and (max-width: 1279px) {
+@media (min-width: 901px) and (max-width: 1119px) {
   main { padding: 12px 20px 20px; }
   #app { grid-template-columns: 220px minmax(0, 1fr); gap: 20px; }
   #app > .sidebar { position: sticky; top: 12px; max-height: calc(100dvh - 24px); overflow: auto; }
@@ -926,7 +926,7 @@ body.is-pane-resizing * {
   .table-list, .table-data { max-height: min(22vh, 200px); overflow: auto; }
   .sidebar-splitter, .action-splitter { display: none; }
 }
-@media (min-width: 1280px) {
+@media (min-width: 1120px) {
   .action-area { gap: 12px; }
   .main-area { column-gap: 12px; }
 }
@@ -937,7 +937,7 @@ body.is-pane-resizing * {
 }
 
 /* Desktop workbench refinement: prioritize the SQL editor and keep action data scannable. */
-@media (min-width: 1280px) {
+@media (min-width: 1120px) {
   main { width: min(1920px, 100%); padding: 16px clamp(20px, 2.4vw, 36px) 28px; }
   #app { min-height: calc(100dvh - 108px); }
   #app > .sidebar {
@@ -952,7 +952,7 @@ body.is-pane-resizing * {
   #app > .sidebar .side-heading { min-height: 44px; padding: 8px 12px; }
   #app > .sidebar .database-list { flex: 1; min-height: 0; overflow: auto; }
   .main-area {
-    grid-template-columns: minmax(420px, 1fr) 12px minmax(340px, var(--action-track, 40%));
+    grid-template-columns: minmax(420px, 1fr) 12px minmax(300px, var(--action-track, 40%));
     align-content: start;
     min-height: calc(100dvh - 124px);
   }
@@ -971,14 +971,14 @@ body.is-pane-resizing * {
 
 
 /* Responsive quality pass: useful space, predictable wrapping and bounded data views. */
-@media (min-width: 1280px) {
+@media (min-width: 1120px) {
   #app { gap: 20px; }
   .main-area { column-gap: 12px; }
   .editor-card, .action-area > .surface-panel { box-shadow: 0 1px 2px rgb(20 18 24 / 4%); }
   .db-heading { gap: 10px; }
   .db-heading h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
-@media (min-width: 901px) and (max-width: 1279px) {
+@media (min-width: 901px) and (max-width: 1119px) {
   #app { gap: 20px; }
   .main-area, .editor-area, .action-area { min-width: 0; width: 100%; }
   .action-area { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
@@ -1010,7 +1010,7 @@ body.is-pane-resizing * {
   .result-actions { gap: 2px; }
   .result-actions .button { min-height: 36px; padding-inline: 8px; }
 }
-@media (max-height: 720px) and (min-width: 1280px) {
+@media (max-height: 720px) and (min-width: 1120px) {
   #sql-editor { height: 40vh; min-height: 220px; }
   .query-results { max-height: 28vh; }
 }
