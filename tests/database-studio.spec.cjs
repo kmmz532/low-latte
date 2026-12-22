@@ -466,3 +466,31 @@ test('930px幅では結果を優先し、テーブルとデータを並べて表
  expect(layout.dataLeft).toBeGreaterThan(layout.schemaLeft);
  expect(layout.buttonRadius).toBe('8px');
 });
+
+
+test('スマートフォンの通常表示でSQL・結果・テーブル・データを1画面に収める',async({page})=>{
+ for(const viewport of [{width:393,height:852},{width:360,height:800}]){
+  await page.setViewportSize(viewport);
+  await open(page);
+  const layout=await page.evaluate(()=>{
+   const box=selector=>document.querySelector(selector).getBoundingClientRect();
+   return {
+    viewportHeight:innerHeight,
+    documentHeight:document.documentElement.scrollHeight,
+    editorBottom:box('.editor-area').bottom,
+    actionsBottom:box('.action-area').bottom,
+    result:box('.result-card').toJSON(),
+    schema:box('.schema-card').toJSON(),
+    data:box('.data-card').toJSON(),
+    editorHeight:box('#sql-editor').height
+   };
+  });
+  expect(layout.documentHeight).toBeLessThanOrEqual(layout.viewportHeight);
+  expect(layout.editorBottom).toBeLessThanOrEqual(layout.viewportHeight);
+  expect(layout.actionsBottom).toBeLessThanOrEqual(layout.viewportHeight);
+  expect(layout.result.height).toBeGreaterThanOrEqual(72);
+  expect(layout.schema.height).toBeGreaterThanOrEqual(100);
+  expect(layout.data.height).toBeGreaterThanOrEqual(100);
+  expect(layout.editorHeight).toBeGreaterThanOrEqual(96);
+ }
+});
