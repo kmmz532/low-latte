@@ -25,3 +25,24 @@ test('PGliteのIndexedDB保存を再読み込み後に復元',async({page})=>{
  await page.locator('#run').click();
  await expect(page.locator('#result')).toContainText('survives reload',{timeout:60000});
 });
+
+test('本体でPostgreSQLを作成し、SQL実行と再読み込み後の永続化ができる',async({page})=>{
+ test.setTimeout(180000);
+ await page.goto('http://127.0.0.1:8765/');
+ await expect(page.locator('#startup')).toBeHidden({timeout:60000});
+ await page.locator('#new-database').click();
+ await page.locator('#new-name').fill('PostgreSQL test');
+ await page.locator('#new-engine').selectOption('postgresql');
+ await page.locator('#create-database').click();
+ await expect(page.locator('#database-name')).toHaveText('PostgreSQL test',{timeout:60000});
+ await page.locator('#sql-editor').fill("CREATE TABLE public.integration_test (id INTEGER PRIMARY KEY, label TEXT, enabled BOOLEAN); INSERT INTO public.integration_test VALUES (1, 'PGlite integrated', true); SELECT * FROM public.integration_test;");
+ await page.locator('#run-query').click();
+ await expect(page.locator('#query-results')).toContainText('PGlite integrated',{timeout:60000});
+ await expect(page.locator('#cancel-query')).toBeDisabled();
+ await page.reload();
+ await expect(page.locator('#startup')).toBeHidden({timeout:60000});
+ await expect(page.locator('#database-name')).toHaveText('PostgreSQL test',{timeout:60000});
+ await expect(page.locator('#table-list')).toContainText('integration_test',{timeout:60000});
+ await page.locator('#table-list').getByRole('button',{name:'integration_test'}).click();
+ await expect(page.locator('#table-data')).toContainText('PGlite integrated',{timeout:60000});
+});

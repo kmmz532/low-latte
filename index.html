@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/fontawesome.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/solid.min.css">
 <link rel="stylesheet" href="./assets/style.css?v=20261222-06">
-<script type="module" src="./app.js?v=20261222-02"></script>
+<script type="module" src="./app.js?v=20261222-03"></script>
 <title>Database Studio</title>
 </head>
 <body>
@@ -162,6 +162,11 @@ SELECT * FROM users;</textarea>
     </div>
     <label for="new-name">データベース名</label>
     <input id="new-name" maxlength="64" required value="My database" autocomplete="off">
+    <label for="new-engine">エンジン</label>
+    <select id="new-engine">
+      <option value="sqlite">SQLite</option>
+      <option value="postgresql">PostgreSQL</option>
+    </select>
     <p id="new-error" class="form-error" role="alert" hidden></p>
     <div class="modal-actions">
       <button class="button text-button" type="button" data-close>キャンセル</button>

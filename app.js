@@ -23,6 +23,7 @@ const workerRequests = new Map();
 let databases = [];
 let activeId = null;
 let dbReady = false;
+let activeCapabilities = { supportsCancel: true, supportsNativeExport: true, supportsCsvImport: true };
 let selectedTable = null;
 let busy = false;
 let cancelRequested = false;
@@ -33,7 +34,7 @@ const HISTORY_LIMIT = 30;
 
 function startWorker() {
   workerError = null;
-  worker = new Worker('./database-worker.js?v=20261221-18', { type: 'module' });
+  worker = new Worker('./database-worker.js?v=20261222-01', { type: 'module' });
   worker.addEventListener('message', event => {
     const { id, result, error } = event.data;
     const pending = workerRequests.get(id);
@@ -117,7 +118,9 @@ async function persist() {
   const record = databases.find(item => item.id === activeId);
   if (!record) return;
 
-  record.bytes = validateSnapshot(await callWorker('export'));
+  if (record.engineId === 'sqlite') {
+    record.bytes = validateSnapshot(await callWorker('export'));
+  }
   record.updatedAt = Date.now();
   await putRecord(record);
 
@@ -357,15 +360,23 @@ async function activate(id) {
   const record = databases.find(item => item.id === id);
   if (!record) return;
 
-  if (record.engineId && record.engineId !== 'sqlite') {
-    throw new Error('未対応のデータベースエンジンです: ' + record.engineId);
+  const engineId = record.engineId || 'sqlite';
+  if (!['sqlite', 'postgresql'].includes(engineId)) {
+    throw new Error('未対応のデータベースエンジンです: ' + engineId);
   }
   const needsMetadata = !record.engineId || !record.engineVersion || !record.storageKind;
-  record.engineId = 'sqlite';
-  record.engineVersion = 'sql.js@1.13.0';
-  record.storageKind = 'indexeddb-snapshot';
-  record.recordVersion = 1;
-  await callWorker('open', { bytes: record.bytes });
+  record.engineId = engineId;
+  record.engineVersion = engineId === 'sqlite' ? 'sql.js@1.13.0' : 'PGlite@0.6.3';
+  record.storageKind = engineId === 'sqlite' ? 'indexeddb-snapshot' : 'pglite-indexeddb';
+  record.storageKey = record.storageKey || record.id;
+  record.recordVersion = 2;
+  await callWorker('open', {
+    engineId,
+    databaseId: record.storageKey,
+    bytes: record.bytes
+  });
+  activeCapabilities = await callWorker('capabilities');
+  $('cancel-query').disabled = !activeCapabilities.supportsCancel;
   activeId = id;
   dbReady = true;
   if (needsMetadata) await putRecord(record);
@@ -383,21 +394,23 @@ async function activate(id) {
   renderTableEmpty();
 }
 
-async function createDatabase(name) {
+async function createDatabase(name, engineId = 'sqlite') {
   if (busy) throw new Error('SQL実行中はデータベースを作成できません。');
   const cleanName = name.trim();
   if (!cleanName) throw new Error('データベース名を入力してください。');
+  if (!['sqlite', 'postgresql'].includes(engineId)) throw new Error('未対応のデータベースエンジンです。');
 
-  await callWorker('create');
-  const emptyBytes = validateSnapshot(await callWorker('export'));
+  const id = crypto.randomUUID();
+  await callWorker('create', { engineId, databaseId: id });
   const record = {
-    id: crypto.randomUUID(),
+    id,
     name: cleanName,
-    engineId: 'sqlite',
-    engineVersion: 'sql.js@1.13.0',
-    storageKind: 'indexeddb-snapshot',
-    recordVersion: 1,
-    bytes: emptyBytes,
+    engineId,
+    engineVersion: engineId === 'sqlite' ? 'sql.js@1.13.0' : 'PGlite@0.6.3',
+    storageKind: engineId === 'sqlite' ? 'indexeddb-snapshot' : 'pglite-indexeddb',
+    storageKey: id,
+    recordVersion: 2,
+    ...(engineId === 'sqlite' ? { bytes: validateSnapshot(await callWorker('export')) } : {}),
     createdAt: Date.now(),
     updatedAt: Date.now()
   };
@@ -422,7 +435,7 @@ async function runQuery() {
   $('query-error').textContent = '';
   setStatus('準備中…');
   try {
-    querySnapshot = await callWorker('export');
+    querySnapshot = activeCapabilities.supportsCancel ? await callWorker('export') : null;
   } catch (error) {
     busy = false;
     $('run-query').disabled = false;
@@ -431,7 +444,7 @@ async function runQuery() {
     $('query-error').hidden = false;
     return;
   }
-  $('cancel-query').disabled = false;
+  $('cancel-query').disabled = !activeCapabilities.supportsCancel;
   setStatus('実行中…');
 
   const startedAt = performance.now();
@@ -457,7 +470,7 @@ async function runQuery() {
     setStatus('エラー');
     busy = false;
     $('run-query').disabled = false;
-    $('cancel-query').disabled = true;
+    $('cancel-query').disabled = !activeCapabilities.supportsCancel;
     querySnapshot = null;
     return;
   }
@@ -477,7 +490,7 @@ async function runQuery() {
   } finally {
     busy = false;
     $('run-query').disabled = false;
-    $('cancel-query').disabled = true;
+    $('cancel-query').disabled = !activeCapabilities.supportsCancel;
     querySnapshot = null;
   }
 }
@@ -619,16 +632,18 @@ async function exportDatabase() {
 
   const record = databases.find(item => item.id === activeId);
   const name = (record?.name || 'database').replace(/[\\/:*?"<>|]/g, '_');
-  downloadBlob(
-    new Blob([await callWorker('export')], { type: 'application/vnd.sqlite3' }),
-    name + '.sqlite'
-  );
+  const bytes = await callWorker('export');
+  if (record.engineId === 'postgresql') {
+    downloadBlob(new Blob([bytes], { type: 'application/gzip' }), name + '.tar.gz');
+  } else {
+    downloadBlob(new Blob([bytes], { type: 'application/vnd.sqlite3' }), name + '.sqlite');
+  }
 }
 
 async function importDatabase(file) {
   if (busy) throw new Error('SQL実行中はデータベースを開けません。');
   const input = new Uint8Array(await file.arrayBuffer());
-  await callWorker('open', { bytes: input });
+  await callWorker('open', { engineId: 'sqlite', bytes: input });
   const importedBytes = validateSnapshot(await callWorker('export'));
   const name = file.name.replace(/\.(sqlite3?|db)$/i, '') || 'Imported database';
   const record = {
@@ -911,6 +926,7 @@ function bind() {
   setupPaneLayout();
   $('new-database').addEventListener('click', () => {
     $('new-name').value = 'My database';
+    $('new-engine').value = 'sqlite';
     $('new-error').hidden = true;
     $('new-error').textContent = '';
     $('new-dialog').showModal();
@@ -920,7 +936,7 @@ function bind() {
   $('new-form').addEventListener('submit', async event => {
     event.preventDefault();
     try {
-      await createDatabase($('new-name').value);
+      await createDatabase($('new-name').value, $('new-engine').value);
       $('new-dialog').close();
     } catch (error) {
       $('new-error').textContent = error.message;
