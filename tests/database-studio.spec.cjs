@@ -632,3 +632,38 @@ test('Worker起動失敗では保存DBを破損扱いにせず元データを保
  expect(new TextDecoder().decode(new Uint8Array(record.bytes).subarray(0,16))).toBe('SQLite format 3\u0000');
  expect(record.bytes.byteLength).toBeGreaterThan(100);
 });
+
+
+test('ワイド画面ではワークスペースが利用可能幅を使い、右側に大きな空白を残さない',async({page})=>{
+ for(const width of [1440,1893,2560]){
+  await page.setViewportSize({width,height:936});
+  await open(page);
+  const layout=await page.evaluate(()=>{
+   const box=selector=>document.querySelector(selector).getBoundingClientRect();
+   const main=box('main'),app=box('#app'),workspace=box('.main-area');
+   const editor=box('.editor-area'),actions=box('#action-area');
+   return {
+    viewportWidth:innerWidth,
+    mainWidth:main.width,
+    appWidth:app.width,
+    appLeft:app.left,
+    appRight:app.right,
+    mainLeft:main.left,
+    mainRight:main.right,
+    workspaceWidth:workspace.width,
+    editorRight:editor.right,
+    actionsLeft:actions.left,
+    actionsRight:actions.right,
+    scrollWidth:document.documentElement.scrollWidth,
+    appDisplay:getComputedStyle(document.querySelector('#app')).display
+   };
+  });
+  expect(layout.appWidth).toBeGreaterThan(Math.min(width*.9,1800));
+  expect(layout.appLeft-layout.mainLeft).toBeGreaterThanOrEqual(0);
+  expect(layout.mainRight-layout.appRight).toBeLessThanOrEqual(40);
+  expect(layout.workspaceWidth).toBeGreaterThan(width*.5);
+  expect(layout.actionsLeft).toBeGreaterThan(layout.editorRight);
+  expect(layout.appRight-layout.actionsRight).toBeLessThanOrEqual(2);
+  expect(layout.scrollWidth).toBeLessThanOrEqual(width);
+ }
+});
