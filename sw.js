@@ -1,5 +1,5 @@
-const CACHE_NAME = 'database-studio-shell-v38';
-const RUNTIME_CACHE = 'database-studio-runtime-v38';
+const CACHE_NAME = 'database-studio-shell-v39';
+const RUNTIME_CACHE = 'database-studio-runtime-v39';
 const CDN_ASSETS = [
   'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/+esm',
   'https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.3/dist/index.js',
@@ -18,7 +18,7 @@ const SHELL = [
   './app.js?v=20261222-10',
   './database-worker.js?v=20261222-04',
   './mariadb-engine-worker.js',
-  './assets/style.css?v=20261222-07',
+  './assets/style.css?v=20261222-08',
   './assets/favicon.svg',
   './manifest.webmanifest',
   './assets/icon-192.png',
