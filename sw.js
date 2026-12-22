@@ -1,5 +1,5 @@
-const CACHE_NAME = 'database-studio-shell-v26';
-const RUNTIME_CACHE = 'database-studio-runtime-v26';
+const CACHE_NAME = 'database-studio-shell-v27';
+const RUNTIME_CACHE = 'database-studio-runtime-v27';
 const CDN_ASSETS = [
   'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/+esm',
   'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/sql-wasm.wasm',
@@ -12,7 +12,7 @@ const SHELL = [
   './index.html',
   './app.js?v=20261222-02',
   './database-worker.js?v=20261221-18',
-  './assets/style.css?v=20261222-04',
+  './assets/style.css?v=20261222-05',
   './assets/favicon.svg',
   './manifest.webmanifest',
   './assets/icon-192.png',

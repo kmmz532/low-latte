@@ -773,11 +773,9 @@ td.null { color: var(--on-surface-variant); font-style: italic; }
   .pane-toggle .fa-solid { font-size: 18px; }
 }
 @media (min-width: 901px) and (max-width: 1279px) {
-  .main-area {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
+  #app { grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 20px; }
+  #app > .sidebar { position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow: auto; }
+  .main-area { display: flex; flex-direction: column; gap: 12px; }
   .sidebar-splitter, .action-splitter { display: none; }
   .main-area.is-actions-collapsed .action-area { display: none; }
 }
@@ -961,4 +959,50 @@ body.is-pane-resizing * {
   .query-results { max-height: min(34vh, 360px); }
   .table-list { max-height: 22vh; overflow: auto; }
   .table-data { max-height: 30vh; }
+}
+
+
+/* Responsive quality pass: useful space, predictable wrapping and bounded data views. */
+@media (min-width: 1280px) {
+  #app { gap: 20px; }
+  .main-area { column-gap: 12px; }
+  .editor-card, .action-area > .surface-panel { box-shadow: 0 1px 2px rgb(20 18 24 / 4%); }
+  .db-heading { gap: 10px; }
+  .db-heading h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (min-width: 901px) and (max-width: 1279px) {
+  #app { gap: 20px; }
+  .main-area, .editor-area, .action-area { min-width: 0; width: 100%; }
+  .action-area { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+  .action-area > .result-card { grid-column: 1 / -1; }
+  .action-area > .schema-card, .action-area > .data-card { min-width: 0; }
+  .action-area .section-heading { padding-inline: 12px; }
+  .query-results { max-height: min(42vh, 420px); overflow: auto; }
+  .table-list, .table-data { max-height: min(36vh, 360px); overflow: auto; }
+}
+@media (max-width: 900px) {
+  main { padding-inline: 12px; }
+  .db-heading { gap: 8px; }
+  .db-heading h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .editor-card .section-heading { gap: 8px; }
+  .editor-actions { flex: 1 1 100%; justify-content: flex-start; }
+  .editor-actions .button { min-height: 40px; }
+  #sql-editor { min-height: 220px; max-height: 52dvh; }
+  .query-tools { flex-wrap: wrap; }
+  .query-tools select { flex: 1 1 180px; max-width: none; }
+  .query-results, .table-data { overscroll-behavior-x: contain; }
+  .action-area > .surface-panel { min-width: 0; }
+}
+@media (max-width: 420px) {
+  main { padding-inline: 8px; }
+  .editor-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .editor-actions .button { width: 100%; padding-inline: 8px; }
+  .editor-actions .run-button { grid-column: 1 / -1; }
+  .section-heading { gap: 8px; }
+  .result-actions { gap: 2px; }
+  .result-actions .button { min-height: 36px; padding-inline: 8px; }
+}
+@media (max-height: 720px) and (min-width: 1280px) {
+  #sql-editor { height: 40vh; min-height: 220px; }
+  .query-results { max-height: 28vh; }
 }

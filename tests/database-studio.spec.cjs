@@ -271,6 +271,8 @@ test('中間幅ではエディターとアクションを縦に配置し、横�
     editorBottom:editor.bottom,
     actionsTop:actions.top,
     sidebarWidth:rect('#app > .sidebar').width,
+    sidebarRight:rect('#app > .sidebar').right,
+    mainLeft:rect('.main-area').left,
     pageWidth:document.documentElement.scrollWidth,
     sidebarSplitter:getComputedStyle(document.querySelector('#sidebar-splitter')).display,
     actionSplitter:getComputedStyle(document.querySelector('#action-splitter')).display
@@ -278,10 +280,30 @@ test('中間幅ではエディターとアクションを縦に配置し、横�
   });
   expect(layout.editorBottom).toBeLessThanOrEqual(layout.actionsTop+1);
   expect(layout.sidebarWidth).toBeGreaterThanOrEqual(219);
+  expect(layout.mainLeft-layout.sidebarRight).toBeGreaterThanOrEqual(16);
   expect(layout.pageWidth).toBeLessThanOrEqual(width);
   expect(layout.sidebarSplitter).toBe('none');
   expect(layout.actionSplitter).toBe('none');
  }
+});
+test('スマートフォン幅で操作ボタンが折り返され、横スクロールが発生しない',async({page})=>{
+ for(const width of [320,360,390,420]){
+  await page.setViewportSize({width,height:800}); await open(page);
+  const metrics=await page.evaluate(()=>{
+   const editor=document.querySelector('.editor-actions').getBoundingClientRect();
+   const run=document.querySelector('#run-query').getBoundingClientRect();
+   return {scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth,editorWidth:editor.width,runWidth:run.width};
+  });
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.viewport);
+  expect(metrics.runWidth).toBeGreaterThan(metrics.editorWidth*.8);
+  await expect(page.locator('#mobile-menu-button')).toBeVisible();
+ }
+});
+test('タブレットの長い結果領域は独立してスクロールできる',async({page})=>{
+ await page.setViewportSize({width:1024,height:800}); await open(page);
+ const metrics=await page.locator('#query-results').evaluate(el=>({overflowY:getComputedStyle(el).overflowY,maxHeight:getComputedStyle(el).maxHeight}));
+ expect(['auto','scroll']).toContain(metrics.overflowY);
+ expect(metrics.maxHeight).not.toBe('none');
 });
 test('1280px以上でのみ3ペインのデスクトップ配置と幅調整を有効にする',async({page})=>{
  for(const width of [1280,1440]){
