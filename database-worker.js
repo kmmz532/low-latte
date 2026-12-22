@@ -227,7 +227,7 @@ async function createMariaDBAdapter(databaseId, loadDataDir) {
     async deleteStorage() { try { await database.close(); return await deleteIndexedDb('EM_FS_/mariadb/idb/low-latte-mariadb-' + key); } finally { releaseLock(); await lockRequest; } },
     async persist() { await database.persist(); return true; },
     async execute(sql) { return (await database.execMulti(sql)).map(normalizeMariaResult); },
-    async listTables() { const rows = await database.query("SELECT TABLE_NAME AS table_name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME"); return rows.map(row => row.table_name); },
+    async listTables() { const rows = await database.query('SHOW TABLES'); return rows.map(row => Object.values(row)[0]); },
     async readTable(name) { const table = quote(name); const [rows, count] = await Promise.all([database.exec('SELECT * FROM ' + table + ' LIMIT 200'), database.query('SELECT COUNT(*) AS count FROM ' + table)]); return { result: normalizeMariaResult(rows), count: count[0]?.count ?? 0 }; },
     async export() { return await database.dumpDataDir(); },
     async importRows(payload) {
