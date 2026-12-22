@@ -218,6 +218,7 @@ async function createMariaDBAdapter(databaseId, loadDataDir) {
   try {
     databaseWorker = new Worker(new URL('./mariadb-engine-worker.js', self.location.href), { type: 'module' });
     database = await Lite4MariaDBWorker.create({ dataDir: 'idb://low-latte-mariadb-' + key, ...(loadDataDir ? { loadDataDir } : {}) }, databaseWorker);
+    if (loadDataDir) await database.persist();
   } catch (error) { try { await databaseWorker?.terminate(); } catch {} releaseLock(); await lockRequest; throw error; }
   const quote = value => String.fromCharCode(96) + String(value).replaceAll(String.fromCharCode(96), String.fromCharCode(96, 96)) + String.fromCharCode(96);
   return {
