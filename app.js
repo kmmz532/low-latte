@@ -14,7 +14,7 @@ const SAMPLE_SQL_MARIADB = [
   "  (2, 'Bob', 'bob@example.com') ON DUPLICATE KEY UPDATE email=VALUES(email);",
   '',
   'SELECT * FROM users;'
-].join('\\n');
+] .join('\n');
 
 const SAMPLE_SQL = [
   'CREATE TABLE IF NOT EXISTS users (',
