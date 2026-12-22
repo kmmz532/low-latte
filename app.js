@@ -411,9 +411,9 @@ async function activate(id, alreadyOpen = false) {
     });
   }
   activeCapabilities = await callWorker('capabilities');
-  updateRunButton();
   activeId = id;
   dbReady = true;
+  updateRunButton();
   if (needsMetadata) await putRecord(record);
   selectedTable = null;
 
