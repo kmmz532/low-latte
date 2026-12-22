@@ -140,12 +140,12 @@ test('Service Workerでアプリシェルをキャッシュしオフライン起
    await new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
   }
  });
- await const iconFontCached=await page.evaluate(async()=>{
+ const iconFontCached=await page.evaluate(async()=>{
   const faces=await document.fonts.load('900 16px "Font Awesome 7 Free"');
   return faces.some(face=>face.status==='loaded');
  });
  expect(iconFontCached).toBeTruthy();
- context.setOffline(true);
+ await context.setOffline(true);
  await page.reload();
  await expect(page.locator('#app')).toBeVisible({timeout:30000});
  await expect(page.locator('#database-name')).toHaveText('My database');
