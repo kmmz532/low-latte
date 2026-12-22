@@ -84,3 +84,11 @@ These are design references, not pixel-copy targets. Material 3 tokens and the p
 - Prefer fitting the primary workspace into the available viewport. Long query results and table contents scroll inside their own regions; the whole page should not grow merely because a result set is long.
 - Avoid page-level scrolling during ordinary phone use on sufficiently tall portrait viewports. Never promise zero scrolling for arbitrary SQL text, result sets, or very short screens: preserve access with local scrolling and natural page scrolling when height is constrained.
 - Use one clear primary action and avoid duplicating controls across responsive compositions.
+
+
+## SQL editor action hierarchy
+
+- The persistent primary action is a single Run button. While a cancellable SQLite query is running, the same button changes to Stop; engines without safe cancellation show a disabled running state.
+- Sample SQL insertion and CSV/JSON import are secondary editor tools and live in the editor's overflow menu. They are not displayed as peer actions beside Run.
+- Query history remains available as a compact restore control below the editor.
+- Query results, tables, and selected table data remain the primary inspection surfaces in the action area.
