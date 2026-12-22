@@ -13,7 +13,7 @@ test('MariaDB WASM: create, query, persist, export and restore',async({page})=>{
   await expect(page.locator('#database-name')).toHaveText('MariaDB source',{timeout:150000});
 
   await page.locator('#sql-editor').fill(
-    "CREATE TABLE maria_rows (id INT PRIMARY KEY, value VARCHAR(80), enabled BOOLEAN) ENGINE=InnoDB; " +
+    "CREATE TABLE maria_rows (id INT PRIMARY KEY, label VARCHAR(80), enabled BOOLEAN) ENGINE=InnoDB; " +
     "INSERT INTO maria_rows VALUES (1, 'MariaDB WASM', TRUE); " +
     "SELECT * FROM maria_rows;"
   );
@@ -53,7 +53,7 @@ test('MariaDB WASM: create, query, persist, export and restore',async({page})=>{
   await expect(page.locator('#startup')).toBeHidden({timeout:150000});
   await page.locator('#database-list').getByRole('button').filter({hasText:'MariaDB source'}).click();
   await expect(page.locator('#table-list')).toContainText('maria_rows',{timeout:150000});
-  await page.locator('#sql-editor').fill('SELECT value FROM maria_rows WHERE id = 1;');
+  await page.locator('#sql-editor').fill('SELECT label FROM maria_rows WHERE id = 1;');
   await page.locator('#run-query').click();
   await expect(page.locator('#query-results')).toContainText('MariaDB WASM',{timeout:150000});
 
@@ -72,7 +72,7 @@ test('MariaDB WASM: create, query, persist, export and restore',async({page})=>{
     buffer:backup
   });
   await expect(page.locator('#database-name')).toHaveText('MariaDB restored',{timeout:150000});
-  await page.locator('#sql-editor').fill('SELECT value FROM maria_rows;');
+  await page.locator('#sql-editor').fill('SELECT label FROM maria_rows;');
   await page.locator('#run-query').click();
   await expect(page.locator('#query-results')).toContainText('MariaDB WASM',{timeout:150000});
 });

@@ -49,7 +49,7 @@ const HISTORY_LIMIT = 30;
 
 function startWorker() {
   workerError = null;
-  worker = new Worker('./database-worker.js?v=20261222-03', { type: 'module' });
+  worker = new Worker('./database-worker.js?v=20261222-04', { type: 'module' });
   worker.addEventListener('message', event => {
     const { id, result, error } = event.data;
     const pending = workerRequests.get(id);
@@ -1293,6 +1293,7 @@ async function clearAppCachesAndReload(button) {
         .map(registration => registration.unregister()));
     }
 
+    try { sessionStorage.removeItem('database-studio:isolation-reload'); } catch {}
     // A unique navigation URL also bypasses stale document-level HTTP caches.
     const url = new URL(location.href);
     url.searchParams.set('refresh', String(Date.now()));

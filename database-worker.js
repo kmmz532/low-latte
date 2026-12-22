@@ -191,7 +191,15 @@ async function createPostgresAdapter(databaseId, loadDataDir) {
 function normalizeMariaResult(result) {
   const names = result.fields || Object.keys(result.rows?.[0] || {});
   const columns = names.map(name => ({ name }));
-  return { columns, rows: (result.rows || []).map(row => columns.map(column => row[column.name])), affectedRows: result.affected, rowCount: result.rows?.length ?? 0 };
+  return {
+    columns,
+    rows: (result.rows || []).map(row => columns.map(column => {
+      const value = row[column.name];
+      return value && typeof value === 'object' && !(value instanceof Uint8Array) ? JSON.stringify(value) : value;
+    })),
+    affectedRows: result.affected,
+    rowCount: result.rows?.length ?? 0
+  };
 }
 
 async function deleteMariaDbStorage(key) {

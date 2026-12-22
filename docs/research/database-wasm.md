@@ -10,6 +10,7 @@
 | SQLite公式WASM | 可能 | Worker + OPFS VFS | 本命の改善候補。OPFSはWorker限定。配信ヘッダーCOOP/COEP等の要件、ブラウザ差、公開基盤の制約を確認する。 |
 | PostgreSQL / PGlite | 可能 | IndexedDB VFS / OPFS AHP | PostgreSQLそのものをWASMで実行。IndexedDB FSは起動時にファイル群をメモリへ読み込み、クエリ後に変更ファイルをflushする。OPFS AHPはWorker必須でSafari非対応。次の実装候補。 |
 | DuckDB-Wasm | 可能 | OPFS等の構成を評価 | Arrowを結果形式に使い、CSV・Parquetを直接扱う分析DB。Workerベース。通常のOLTPデータベースとは役割を分ける。WASMメモリやブラウザ上限に注意。 |
+| MariaDB / lite4mariadb | 実験的・本体統合済み | IndexedDB IDBFS | MariaDB 13.1 / InnoDBをWASMで実行。約17MB、SharedArrayBufferとCross-Origin Isolationが必要。MySQL互換だがMySQL Serverそのものではなく、GPL-2.0-only。Android Chrome・永続化・バックアップの実機検証を継続。 |
 | MySQL / TiDB-Wasm | 実験的な選択肢あり | 実装依存 | TiDB-WasmはMySQL互換SQLを実験できる過去プロジェクト。ただしWASM本体が約70MB（圧縮約13MB）、モバイルブラウザ制約等が報告されている。実際のMySQL Serverそのものと同一視しない。初期MVPには採用しない。 |
 
 ## 重要な一次資料
@@ -34,9 +35,9 @@
 2. SQLite処理はWeb Workerへ分離。同期SQLの停止はWorkerをterminateし、実行前スナップショットを復元する。
 3. SQLite公式WASMとDuckDB-WasmはいずれもWorker + OPFSの選択肢がある。ただしSQLiteはVFSごとに性能・並行性の差があり、DuckDBはCHECKPOINTが永続化の区切りとなる。ブラウザ対応と複数タブ制御を実測して判断する。
 4. MVPはSQLite。既存のSQLiteファイルを開けること、エクスポートできることを優先。
-5. 次にPGliteを追加する価値が高い。IndexedDB永続化がライブラリ側にあり、PostgreSQL方言や拡張も検証できる。
+5. PGliteは本体統合済み。PostgreSQL方言・IndexedDB永続化・バックアップ復元をCIと実機で検証する。
 6. DuckDB-Wasmは分析ワークスペースとして追加する場合に検討。
-7. MySQL互換を必要とする場合、TiDB-Wasmの現状・サイズ・モバイル性能・保守状態を再調査する。MySQL Serverそのものの実行と、MySQL方言互換エンジンを区別する。
+7. MySQL互換の候補としてlite4mariadbを本体へ統合した。実際のMariaDB/InnoDBとMySQL互換SQLの範囲を区別し、MySQL Serverそのものが必要な場合は別途評価する。TiDB-Wasmは代替候補として保留する。
 8. いずれも初期化時間、WASM転送量、メモリ、DBサイズ別の保存・再読込時間、モバイル動作を測定してから採否を決める。
 
 ## 2026-12-21 追加調査
@@ -86,3 +87,11 @@ SQLite公式WASMの現行資料では、OPFSの選択は「性能優先か、複
 - PGliteでPostgreSQLの複数SQL文を実行し、field metadata / affectedRows / commandを受け取れること。
 - PGlite IndexedDB FSに保存したデータをページ再読み込み後に復元できること。
 - SQLiteとPGliteの結果表示・エラー・export/importを同じUIで扱うため、Worker境界の結果形式を `columns: [{name, type?}], rows: [][]` に統一する。
+
+
+### MariaDB / lite4mariadb
+- lite4mariadb 0.1.2（MariaDB 13.1 / InnoDB）を本体Worker経由で統合。
+- IDBFS-backed `idb://` directoryをIndexedDBへ同期し、Web LocksでDB単位に排他する。
+- pthread buildのためSharedArrayBufferとCross-Origin Isolationが必要。GitHub PagesではService Workerがcontrolled navigationにCOOP same-origin / COEP credentiallessを付与する。
+- `.mariadb.tar.gz` はlite4mariadb固有のデータディレクトリ形式。通常のMariaDBサーバー用バックアップとは互換ではない。
+- 約17MBのWASM資産、GPL-2.0-only、Android Chromeでのメモリと起動時間を評価する。
