@@ -8,7 +8,6 @@ const CDN_ASSETS = [
   'https://cdn.jsdelivr.net/npm/lite4mariadb@0.1.2/dist/worker-entry.mjs',
   'https://cdn.jsdelivr.net/npm/lite4mariadb@0.1.2/dist/index.mjs',
   'https://cdn.jsdelivr.net/npm/lite4mariadb@0.1.2/dist/lite4mariadb.js',
-  'https://cdn.jsdelivr.net/npm/lite4mariadb@0.1.2/dist/lite4mariadb.wasm',
   'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/sql-wasm.wasm',
   'https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/fontawesome.min.css',
   'https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/solid.min.css',
