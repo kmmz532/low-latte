@@ -83,7 +83,7 @@ function getModelDetails(modelId) {
     'onnx-community/TinySwallow-1.5B-Instruct-ONNX': {origin:'日本・Sakana AI',focus:'日本語強化（Qwen2.5ベース）',quant:'Q4 + int8埋め込み',size:'約1.06 GB'}
   };
   if (known[modelId]) return known[modelId];
-  const match = modelId.match(/(\\d+(?:\\.\\d+)?)([BM])/i);
+  const match = modelId.match(/(?:^|[-/])(\d+(?:\.\d+)?)([BM])(?:[-/]|$)/i);
   if (!match) return {origin:'海外開発',focus:'汎用',quant:'Q4量子化（既定）',size:'モデルカードで要確認'};
   const params = Number(match[1]) * (match[2].toUpperCase() === 'M' ? 0.001 : 1);
   const estimate = params * 0.72 + 0.08;
