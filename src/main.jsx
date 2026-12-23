@@ -132,6 +132,47 @@ async function clearLumoCaches() {
   return { caches: deleted.filter(Boolean).length, serviceWorkers: unregistered };
 }
 
+async function listCachedModels() {
+  if (typeof caches === 'undefined') return [];
+  const cache = await caches.open('transformers-cache');
+  const requests = await cache.keys();
+  const models = new Map();
+  for (const request of requests) {
+    try {
+      const url = new URL(request.url);
+      const parts = decodeURIComponent(url.pathname).split('/').filter(Boolean);
+      const resolveIndex = parts.indexOf('resolve');
+      if (resolveIndex < 2) continue;
+      const model = parts.slice(resolveIndex - 2, resolveIndex).join('/');
+      const entry = models.get(model) || { id: model, files: 0 };
+      entry.files += 1;
+      models.set(model, entry);
+    } catch {}
+  }
+  return [...models.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+async function deleteCachedModel(modelId) {
+  if (typeof caches === 'undefined') return 0;
+  const cache = await caches.open('transformers-cache');
+  const requests = await cache.keys();
+  const matches = requests.filter(request => {
+    try {
+      const parts = decodeURIComponent(new URL(request.url).pathname).split('/').filter(Boolean);
+      const index = parts.indexOf('resolve');
+      return index >= 2 && parts.slice(index - 2, index).join('/') === modelId;
+    } catch { return false; }
+  });
+  const deleted = await Promise.all(matches.map(request => cache.delete(request)));
+  return deleted.filter(Boolean).length;
+}
+
+async function requestPersistentStorage() {
+  if (!navigator.storage?.persist) return false;
+  return navigator.storage.persist();
+}
+
+
 function App() {
   const [active, setActive] = useState('home');
   const [query, setQuery] = useState('');
@@ -178,6 +219,10 @@ function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
+  const [cachedModels, setCachedModels] = useState([]);
+  const [refreshingModels, setRefreshingModels] = useState(false);
+  const [deletingModel, setDeletingModel] = useState('');
+  const [storagePersistence, setStoragePersistence] = useState('');
   const [chatContextLimit, setChatContextLimit] = useState(() => Number(localStorage.getItem('Lumo-chat-context')) || 6000);
   const [chatMessageLimit, setChatMessageLimit] = useState(() => Number(localStorage.getItem('Lumo-chat-turns')) || 8);
   const workerClientRef = useRef(null);
@@ -186,6 +231,16 @@ function App() {
   const ocrWorkerRef = useRef(null);
   const activeTaskBase = TASKS.find(t => t.id === active);
   const activeTask = activeTaskBase ? { ...activeTaskBase, model: selectedModels[activeTaskBase.id] || activeTaskBase.model } : null;
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    let cancelled = false;
+    setRefreshingModels(true);
+    listCachedModels().then(models => { if (!cancelled) setCachedModels(models); })
+      .catch(cacheError => { if (!cancelled) setStoragePersistence('モデル一覧を取得できませんでした: ' + (cacheError?.message || String(cacheError))); })
+      .finally(() => { if (!cancelled) setRefreshingModels(false); });
+    return () => { cancelled = true; };
+  }, [settingsOpen]);
 
   useEffect(() => { chatAttachmentsRef.current = chatAttachments; }, [chatAttachments]);
   useEffect(() => {
@@ -722,13 +777,13 @@ function App() {
           <button type="button" className={'send-button' + (loading ? ' is-loading' : '')} disabled={!loading && !chatInput.trim() && !chatAttachments.length} onClick={loading ? cancelCurrentOperation : sendChat} aria-label={loading ? '生成を停止' : '送信'} title={loading ? '生成を停止' : '送信'}><Icon name={loading ? 'fa-stop' : 'fa-arrow-up'}/></button>
           {chatAttachments.length > 0 && <div className="chat-attachments" aria-label="添付ファイル">{chatAttachments.map(({ file, previewUrl }, index) => <div className="chat-attachment-chip" key={file.name + file.size + file.lastModified}>{previewUrl && <img src={previewUrl} alt=""/>}<Icon name={file.type.startsWith('image/') ? 'fa-image' : file.type === 'application/pdf' || /\.pdf$/i.test(file.name) ? 'fa-file-pdf' : 'fa-file-lines'}/><span>{file.name}</span><button type="button" onClick={() => setChatAttachments(current => { const removed = current[index]; if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl); return current.filter((_, itemIndex) => itemIndex !== index); })} aria-label={file.name + 'を削除'}><Icon name="fa-xmark"/></button></div>)}</div>}
         </div></div></section>}
-      {settingsOpen && <div className="settings-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setSettingsOpen(false); }}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title"><div className="settings-title"><div><span className="eyebrow muted-eyebrow">PREFERENCES</span><h2 id="settings-title">設定</h2></div><button className="icon-button" onClick={() => setSettingsOpen(false)} aria-label="閉じる"><Icon name="fa-xmark"/></button></div><div className="settings-section"><strong>AIの実行環境</strong><p>モデルを実行する環境を選択します。</p><div className="settings-options"><label><input type="radio" name="runtime" checked={preferredDevice === 'auto'} onChange={() => setPreferredDevice('auto')}/> 自動 <small>利用可能な環境を自動選択</small></label><label><input type="radio" name="runtime" checked={preferredDevice === 'webgpu'} onChange={() => setPreferredDevice('webgpu')}/> WebGPU <small>対応GPUで高速に実行</small></label><label><input type="radio" name="runtime" checked={preferredDevice === 'wasm'} onChange={() => setPreferredDevice('wasm')}/> WASM <small>GPUを使わずCPUで実行</small></label></div><div className="settings-current"><span>現在の検出状態</span><strong>{device}</strong><small>{runtimeStatus}</small></div></div><div className="settings-section"><strong>チャットのコンテキスト</strong><p>過去の会話からモデルに渡す量を調整します。画面上の履歴は消えません。</p><label className="settings-field">直近のメッセージ数<select value={chatMessageLimit} onChange={e => setChatMessageLimit(Number(e.target.value))}><option value={4}>4件</option><option value={8}>8件</option><option value={12}>12件</option><option value={16}>16件</option></select></label><label className="settings-field">文字数上限<select value={chatContextLimit} onChange={e => setChatContextLimit(Number(e.target.value))}><option value={3000}>約3,000文字</option><option value={6000}>約6,000文字</option><option value={9000}>約9,000文字</option><option value={12000}>約12,000文字</option></select></label></div><div className="settings-section"><strong>GitHub連携</strong><p>Blogitと同じGitHub OAuth App・認証中継を利用します。トークンはこのタブのセッション内だけに保持します。</p>{githubUser ? <div className="settings-current"><span>接続中</span><strong>{githubUser.login}</strong><button className="secondary-button" onClick={() => { disconnectGitHub(); setGithubUser(null); setGithubStatus('未接続'); }}>接続解除</button></div> : <button className="secondary-button" onClick={startGitHubOAuth}><i className="fa-brands fa-github" aria-hidden="true"/> GitHubに接続</button>}{githubStatus && <small>{githubStatus}</small>}<small>リポジトリ閲覧・検索・ファイル読込に対応。ファイルの作成・更新は実行前に確認します。</small></div><div className="settings-section"><strong>キャッシュ管理</strong><p>古いアプリファイルやダウンロード済みAIモデルが残っているときに使用します。チャット履歴・設定・GitHub連携情報は削除しません。</p><button className="secondary-button" disabled={clearingCache} onClick={async () => {
-          if (clearingCache || !window.confirm('Lumoのアプリ・AIモデルのキャッシュを削除して再読み込みします。よろしいですか？')) return;
+      {settingsOpen && <div className="settings-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setSettingsOpen(false); }}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title"><div className="settings-title"><div><span className="eyebrow muted-eyebrow">PREFERENCES</span><h2 id="settings-title">設定</h2></div><button className="icon-button" onClick={() => setSettingsOpen(false)} aria-label="閉じる"><Icon name="fa-xmark"/></button></div><div className="settings-section"><strong>AIの実行環境</strong><p>モデルを実行する環境を選択します。</p><div className="settings-options"><label><input type="radio" name="runtime" checked={preferredDevice === 'auto'} onChange={() => setPreferredDevice('auto')}/> 自動 <small>利用可能な環境を自動選択</small></label><label><input type="radio" name="runtime" checked={preferredDevice === 'webgpu'} onChange={() => setPreferredDevice('webgpu')}/> WebGPU <small>対応GPUで高速に実行</small></label><label><input type="radio" name="runtime" checked={preferredDevice === 'wasm'} onChange={() => setPreferredDevice('wasm')}/> WASM <small>GPUを使わずCPUで実行</small></label></div><div className="settings-current"><span>現在の検出状態</span><strong>{device}</strong><small>{runtimeStatus}</small></div></div><div className="settings-section"><strong>チャットのコンテキスト</strong><p>過去の会話からモデルに渡す量を調整します。画面上の履歴は消えません。</p><label className="settings-field">直近のメッセージ数<select value={chatMessageLimit} onChange={e => setChatMessageLimit(Number(e.target.value))}><option value={4}>4件</option><option value={8}>8件</option><option value={12}>12件</option><option value={16}>16件</option></select></label><label className="settings-field">文字数上限<select value={chatContextLimit} onChange={e => setChatContextLimit(Number(e.target.value))}><option value={3000}>約3,000文字</option><option value={6000}>約6,000文字</option><option value={9000}>約9,000文字</option><option value={12000}>約12,000文字</option></select></label></div><div className="settings-section"><strong>GitHub連携</strong><p>Blogitと同じGitHub OAuth App・認証中継を利用します。トークンはこのタブのセッション内だけに保持します。</p>{githubUser ? <div className="settings-current"><span>接続中</span><strong>{githubUser.login}</strong><button className="secondary-button" onClick={() => { disconnectGitHub(); setGithubUser(null); setGithubStatus('未接続'); }}>接続解除</button></div> : <button className="secondary-button" onClick={startGitHubOAuth}><i className="fa-brands fa-github" aria-hidden="true"/> GitHubに接続</button>}{githubStatus && <small>{githubStatus}</small>}<small>リポジトリ閲覧・検索・ファイル読込に対応。ファイルの作成・更新は実行前に確認します。</small></div><div className="settings-section"><strong>保存済みAIモデル</strong><p>一度ダウンロードしたモデルはこのブラウザのキャッシュから再利用します。モデル単位で削除できます。</p><div className="settings-model-actions"><button className="secondary-button" disabled={refreshingModels} onClick={async () => { setRefreshingModels(true); try { setCachedModels(await listCachedModels()); } finally { setRefreshingModels(false); } }}>{refreshingModels ? '確認中…' : '一覧を更新'}</button><button className="secondary-button" onClick={async () => { try { const persisted = await requestPersistentStorage(); setStoragePersistence(persisted ? 'この端末のストレージ保持が許可されました。' : 'ブラウザが永続保存を許可しませんでした。通常のキャッシュとして保存されます。'); } catch (storageError) { setStoragePersistence('保存設定を変更できませんでした: ' + (storageError?.message || String(storageError))); } }}>この端末で保持する</button></div>{storagePersistence && <small role="status">{storagePersistence}</small>}{refreshingModels && cachedModels.length === 0 ? <small>保存済みモデルを確認しています…</small> : cachedModels.length ? <div className="settings-model-list">{cachedModels.map(model => <div className="settings-model-row" key={model.id}><div><strong>{model.id}</strong><small>{model.files} ファイルを保存</small></div><button className="secondary-button" disabled={Boolean(deletingModel) || clearingCache} onClick={async () => { if (!window.confirm(model.id + ' の保存ファイルを削除しますか？次回利用時に再ダウンロードが必要です。')) return; setDeletingModel(model.id); try { await workerClientRef.current?.dispose(); workerClientRef.current = null; await deleteCachedModel(model.id); setCachedModels(await listCachedModels()); } catch (cacheError) { alert('モデルを削除できませんでした: ' + (cacheError?.message || String(cacheError))); } finally { setDeletingModel(''); } }}>{deletingModel === model.id ? '削除中…' : '削除'}</button></div>)}</div> : <small>保存済みモデルはまだ見つかりません。モデルを一度読み込むとここに表示されます。</small>}<small>保存状況はブラウザの空き容量・自動削除ポリシーに左右されます。「この端末で保持する」で永続ストレージを要求できます。</small></div><div className="settings-section"><strong>アプリキャッシュ管理</strong><p>アプリ本体やService Workerのキャッシュに問題がある場合に使用します。保存済みモデルもすべて削除されます。</p><button className="secondary-button" disabled={clearingCache} onClick={async () => {
+          if (clearingCache || !window.confirm('Lumoのアプリ・AIモデルのキャッシュをすべて削除して再読み込みします。よろしいですか？')) return;
           setClearingCache(true);
           try {
             await workerClientRef.current?.dispose();
             workerClientRef.current = null;
-            const result = await clearLumoCaches();
+            await clearLumoCaches();
             const url = new URL(window.location.href);
             url.searchParams.set('lumo-refresh', String(Date.now()));
             window.location.replace(url.href);
@@ -736,7 +791,7 @@ function App() {
             setClearingCache(false);
             alert('キャッシュを削除できませんでした: ' + (cacheError?.message || String(cacheError)));
           }
-        }}>{clearingCache ? 'キャッシュを削除中…' : 'キャッシュを削除して再読み込み'}</button><small>アプリ本体・AIモデルのキャッシュを対象にします。モデルは次回利用時に再ダウンロードされます。</small></div><div className="settings-footer"><span>設定はこのブラウザに保存されます。</span><button className="primary-button" onClick={() => setSettingsOpen(false)}>完了</button></div></section></div>}
+        }}>{clearingCache ? 'キャッシュを削除中…' : 'すべて削除して再読み込み'}</button><small>モデル単位の削除ではなく、アプリ関連キャッシュを一括で初期化します。</small></div><div className="settings-footer"><span>設定はこのブラウザに保存されます。</span><button className="primary-button" onClick={() => setSettingsOpen(false)}>完了</button></div></section></div>}
     </main>
   </div>;
 }
