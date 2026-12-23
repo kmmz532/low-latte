@@ -6,8 +6,8 @@ env.useBrowserCache = true;
 const pipelines = new Map();
 let activeRequestId = null;
 const workerConsole = { ...console };
-for (const level of ['error', 'warn']) {
-  const original = console[level].bind(console);
+for (const level of ['error', 'warn', 'info', 'debug']) {
+  const original = console[level]?.bind(console) || (() => {});
   console[level] = (...args) => {
     try {
       self.postMessage({
