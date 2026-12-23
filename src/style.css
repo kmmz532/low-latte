@@ -173,3 +173,55 @@
  .model-row .model-info{gap:5px}
  .chat-model-option-main{grid-template-columns:minmax(0,1fr) auto}
 }
+
+
+/* Chat workspace: one compact control bar and a full-height conversation */
+.chat-page{height:calc(100dvh - 68px);min-height:0;display:flex;flex-direction:column;gap:12px;padding-top:16px;padding-bottom:12px;overflow:hidden}
+.chat-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;flex:none}
+.chat-model-picker{min-width:0;width:100%;position:relative}
+.chat-model-trigger{min-height:48px}
+.chat-toolbar-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px}
+.chat-toolbar-actions .tool-toggle{height:38px;padding:0 10px}
+.chat-toolbar-actions .help-tip-trigger{width:22px;height:22px}
+.chat-toolbar-actions .help-tip-content{left:auto;right:0;transform:none}
+.chat-clear{width:38px;height:38px;display:grid;place-items:center;padding:0;margin:0}
+.chat-window{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:0;border:1px solid #292f3d;border-radius:18px;background:#12151e;overflow:hidden}
+.chat-messages{flex:1 1 0;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:15px;padding:18px;overscroll-behavior:contain}
+.chat-empty{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px 12px}
+.chat-empty-icon{width:54px;height:54px;margin:0}
+.chat-empty h2{margin:2px 0 5px}
+.prompt-suggestions{width:min(100%,560px);max-width:560px;margin:4px auto 0;display:flex;flex-direction:column;gap:8px}
+.prompt-suggestions button{width:100%;text-align:left}
+.chat-composer{flex:none;margin:0 14px 10px;min-height:64px}
+.chat-composer textarea{min-height:42px;max-height:130px}
+.chat-disclaimer{display:none}
+.chat-page .chat-cancel{flex:none;margin:0 14px 8px}
+@media(max-width:720px){
+ .chat-page{height:calc(100dvh - 58px);padding:12px 14px 10px;gap:9px}
+ .chat-toolbar{grid-template-columns:minmax(0,1fr) auto;gap:7px}
+ .chat-toolbar-actions{gap:5px}
+ .chat-toolbar-actions .tool-toggle{height:36px;padding:0 8px;font-size:9px}
+ .chat-toolbar-actions .help-tip-trigger{width:21px;height:21px}
+ .chat-clear{width:34px;height:34px}
+ .chat-model-trigger{min-height:46px;padding:7px 9px}
+ .chat-model-trigger-copy strong{font-size:10px}
+ .chat-model-trigger-copy small{font-size:8px}
+ .chat-window{border-radius:16px}
+ .chat-messages{padding:12px 10px;gap:12px}
+ .chat-empty{padding:12px 4px;gap:8px}
+ .chat-empty-icon{width:44px;height:44px}
+ .chat-empty h2{font-size:15px;margin:2px 0}
+ .prompt-suggestions{gap:7px;margin-top:4px}
+ .prompt-suggestions button{padding:10px 11px;font-size:11px}
+ .chat-composer{margin:0 9px 9px;min-height:58px}
+ .chat-composer textarea{font-size:13px}
+ .chat-model-popover{z-index:60}
+ .chat-model-backdrop{z-index:59}
+}
+@media(max-width:390px){
+ .chat-toolbar{grid-template-columns:minmax(0,1fr) auto;gap:5px}
+ .chat-toolbar-actions{gap:4px}
+ .chat-toolbar-actions .tool-toggle{padding:0 6px}
+ .chat-toolbar-actions .help-tip-trigger{width:19px;height:19px}
+ .chat-clear{width:31px;height:31px}
+}
