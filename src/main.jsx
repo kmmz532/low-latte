@@ -361,42 +361,55 @@ function App() {
           ].filter(Boolean).join('\n\n');          if (!content) throw new Error(file.name + ': 画像を解析できませんでした。');
         } else if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
           setProgress({ status: (index + 1) + '/' + attachments.length + ': PDFを解析しています', value: null });
-          const pdf = await getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
-          throwIfAborted(controller.signal);
-          if (pdf.numPages > 20) throw new Error(file.name + ': PDFは20ページまで対応しています。');
-          const pages = [];
-          let ocrPages = 0;
-          for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+          const loadingTask = getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+          let pdf = null;
+          try {
+            pdf = await loadingTask.promise;
             throwIfAborted(controller.signal);
-            const page = await pdf.getPage(pageNumber);
-            throwIfAborted(controller.signal);
-            const textContent = await page.getTextContent();
-            throwIfAborted(controller.signal);
-            let pageText = textContent.items.map(item => item.str || '').join(' ').trim();
-            if (!pageText && ocrPages < 10) {
-              ocrPages++;
-              const viewport = page.getViewport({ scale: 1.5 });
-              const canvas = document.createElement('canvas');
-              canvas.width = Math.ceil(viewport.width);
-              canvas.height = Math.ceil(viewport.height);
-              const context = canvas.getContext('2d', { willReadFrequently: true });
-              await page.render({ canvasContext: context, viewport }).promise;
+            if (pdf.numPages > 20) throw new Error(file.name + ': PDFは20ページまで対応しています。');
+            const pages = [];
+            let ocrPages = 0;
+            for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
               throwIfAborted(controller.signal);
-              const imageBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+              const page = await pdf.getPage(pageNumber);
               try {
-                if (imageBlob) pageText = await recognize(imageBlob);
+                throwIfAborted(controller.signal);
+                const textContent = await page.getTextContent();
+                throwIfAborted(controller.signal);
+                let pageText = textContent.items.map(item => item.str || '').join(' ').trim();
+                if (!pageText && ocrPages < 10) {
+                  ocrPages++;
+                  const viewport = page.getViewport({ scale: 1.5 });
+                  const canvas = document.createElement('canvas');
+                  canvas.width = Math.ceil(viewport.width);
+                  canvas.height = Math.ceil(viewport.height);
+                  let imageBlob = null;
+                  try {
+                    const context = canvas.getContext('2d', { willReadFrequently: true });
+                    await page.render({ canvasContext: context, viewport }).promise;
+                    throwIfAborted(controller.signal);
+                    imageBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                  } finally {
+                    canvas.width = 0;
+                    canvas.height = 0;
+                  }
+                  if (imageBlob) pageText = await recognize(imageBlob);
+                  throwIfAborted(controller.signal);
+                }
+                if (pageText) pages.push('[ページ ' + pageNumber + ']\\n' + pageText);
               } finally {
-                canvas.width = 0;
-                canvas.height = 0;
+                page.cleanup();
               }
-              throwIfAborted(controller.signal);
             }
-            if (pageText) pages.push('[ページ ' + pageNumber + ']\n' + pageText);
-            page.cleanup();
+            content = pages.join('\\n\\n');
+            if (!content) throw new Error(file.name + ': PDFから文字を抽出できませんでした。');
+            if (ocrPages === 10 && pdf.numPages > 10) content += '\\n\\n（OCRは最大10ページまで実行しました）';
+          } finally {
+            try {
+              if (pdf) await pdf.destroy();
+              else await loadingTask.destroy();
+            } catch {}
           }
-          content = pages.join('\n\n');
-          if (!content) throw new Error(file.name + ': PDFから文字を抽出できませんでした。');
-          if (ocrPages === 10 && pdf.numPages > 10) content += '\n\n（OCRは最大10ページまで実行しました）';
         } else {
           content = await readTextAttachment(file);
         }
