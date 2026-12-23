@@ -20,15 +20,19 @@ function emitRuntimeLog(requestId, type, detail) {
     });
   } catch {}
 }
-function getOnnxRuntimeInfo() {
-  const onnx = env.backends?.onnx;
+function getOnnxRuntimeInfo(runtimeEnv = env, runtimeName = 'transformers-v3') {
+  const onnx = runtimeEnv.backends?.onnx;
   let supportedDevices = null;
   try { supportedDevices = onnx?.getSupportedDevices?.() || null; } catch (error) {
     supportedDevices = { error: String(error) };
   }
   return {
-    transformersVersion: env.version || null,
+    runtimeName,
+    transformersVersion: runtimeEnv.version || null,
     onnxVersions: onnx?.versions ? { ...onnx.versions } : null,
+    environmentLogLevel: runtimeEnv.logLevel ?? null,
+    useBrowserCache: runtimeEnv.useBrowserCache ?? null,
+    useWasmCache: runtimeEnv.useWasmCache ?? null,
     supportedDevices,
     logLevel: onnx?.logLevel || null,
     debug: onnx?.debug ?? null,
@@ -118,13 +122,13 @@ function describeRuntimeError(error, depth = 0) {
   };
 }
 
-function createModelLoadError(task, webgpuError, wasmError, phase, loadContext = {}) {
+function createModelLoadError(task, webgpuError, wasmError, phase, loadContext = {}, attemptedBackends) {
   const diagnostic = {
     model: task.model,
     task: task.id,
     phase,
     loadContext,
-    attemptedBackends: webgpuError ? ['webgpu', 'wasm'] : ['wasm'],
+    attemptedBackends: attemptedBackends || (webgpuError ? ['webgpu', 'wasm'] : ['wasm']),
     webgpu: describeRuntimeError(webgpuError),
     wasm: describeRuntimeError(wasmError),
     userAgent: self.navigator?.userAgent || 'unknown',
@@ -213,6 +217,8 @@ async function getPipeline(task, requestId, preferredDevice) {
     'onnx-community/Llama-3.2-1B-Instruct-q4f16': 'q4f16'
   };
   const isPlamoTranslate = task.id === 'translate' && task.model === 'RemydreScarlet/plamo-3-translate-0.8b-onnx';
+  const isLfm25 = /(?:onnx-community|LiquidAI)\/LFM2\.5-/i.test(task.model);
+  const isLfm25Japanese = /LFM2\.5-1\.2B-JP-202606/i.test(task.model);
   let phase = 'ランタイム初期化';
   let lastProgress = null;
   const loadContext = {
@@ -223,10 +229,16 @@ async function getPipeline(task, requestId, preferredDevice) {
   const emitPhase = (stage, status, extra = {}) => self.postMessage({ requestId, type: 'phase', stage, status, ...extra });
   const create = async device => {
     emitPhase('loading', 'ランタイムを初期化しています', { device });
-    const dtype = isPlamoTranslate ? 'q4f16' : task.id === 'chat' ? (MODEL_DTYPES[task.model] || 'q4') : 'q8';
+    const dtype = isPlamoTranslate
+      ? 'q4f16'
+      : isLfm25
+        ? (device === 'wasm' && !isLfm25Japanese ? 'q4' : 'q4f16')
+        : task.id === 'chat' ? (MODEL_DTYPES[task.model] || 'q4') : 'q8';
+    let runtimeEnv = env;
+    let runtimeName = 'transformers-v3';
     emitRuntimeLog(requestId, 'onnx.pipeline.create.start', {
       model: task.model, task: task.task, device, dtype,
-      runtime: getOnnxRuntimeInfo()
+      runtime: getOnnxRuntimeInfo(runtimeEnv, runtimeName)
     });
     const options = {
       device,
@@ -254,22 +266,33 @@ async function getPipeline(task, requestId, preferredDevice) {
     };
     try {
       let instance;
-      if (isPlamoTranslate) {
-        // PLaMoのONNX変換版はTransformers.js v4向けのため、既存モデル群のv3とは分離して読み込む。
-        const { pipeline: pipelineV4 } = await import('@huggingface/transformers-v4');
-        instance = await pipelineV4('text-generation', task.model, options);
+      if (isPlamoTranslate || isLfm25) {
+        // LFM2.5はTransformers.js v4のLFM2実装・ONNX演算子対応を使う。
+        // PLaMoも既存v3とは分離してv4で実行する。
+        const transformersV4 = await import('@huggingface/transformers-v4');
+        runtimeEnv = transformersV4.env;
+        runtimeName = 'transformers-v4';
+        runtimeEnv.allowLocalModels = false;
+        runtimeEnv.useBrowserCache = true;
+        runtimeEnv.useWasmCache = true;
+        if (transformersV4.LogLevel) runtimeEnv.logLevel = transformersV4.LogLevel.DEBUG;
+        instance = await transformersV4.pipeline(
+          isPlamoTranslate ? 'text-generation' : task.task,
+          task.model,
+          options
+        );
       } else {
         instance = await pipeline(task.task, task.model, options);
       }
       emitRuntimeLog(requestId, 'onnx.pipeline.create.success', {
-        model: task.model, device, elapsedMs: Date.now() - loadContext.startedAt,
-        runtime: getOnnxRuntimeInfo()
+        model: task.model, device, dtype, elapsedMs: Date.now() - loadContext.startedAt,
+        runtime: getOnnxRuntimeInfo(runtimeEnv, runtimeName)
       });
       return instance;
     } catch (error) {
       emitRuntimeLog(requestId, 'onnx.pipeline.create.failure', {
         model: task.model, device, elapsedMs: Date.now() - loadContext.startedAt,
-        error: describeRuntimeError(error), runtime: getOnnxRuntimeInfo()
+        error: describeRuntimeError(error), runtime: getOnnxRuntimeInfo(runtimeEnv, runtimeName)
       });
       throw error;
     }
@@ -287,6 +310,15 @@ async function getPipeline(task, requestId, preferredDevice) {
       // WebGPU失敗時はWASMも試し、両方の原因を診断情報として保持する。
       device = 'wasm';
       emitPhase('fallback', 'WebGPUに失敗したためWASMへ切り替えています', { device, previousDevice: 'webgpu', error: describeRuntimeError(error) });
+      if (isLfm25Japanese) {
+        // 1.2B JPのQ4F16はWebGPU向け。1.2GB級のQ4F32を自動DLするCPU fallbackは行わない。
+        throw createModelLoadError(task, webgpuError, null, phase, {
+          ...loadContext,
+          failedDevice: device,
+          lastProgress,
+          elapsedMs: Date.now() - loadContext.startedAt
+        }, ['webgpu']);
+      }
       try {
         instance = await create(device);
       } catch (wasmError) {
@@ -294,8 +326,9 @@ async function getPipeline(task, requestId, preferredDevice) {
           ...loadContext,
           failedDevice: device,
           lastProgress,
-          elapsedMs: Date.now() - loadContext.startedAt
-        });
+          elapsedMs: Date.now() - loadContext.startedAt,
+          fallbackDtype: isLfm25 ? 'q4' : loadContext.dtype
+        }, ['webgpu', 'wasm']);
       }
     } else {
       throw createModelLoadError(task, null, error, phase, {
@@ -333,7 +366,7 @@ async function handleMessage(message) {
         skip_prompt: true,
         callback_function: text => self.postMessage({ requestId, type: 'chunk', text })
       });
-      const isLfm25 = task.model === 'onnx-community/LFM2.5-350M-ONNX';
+      const isLfm25 = /(?:onnx-community|LiquidAI)\/LFM2\.5-/i.test(task.model);
       const generated = await instance(data.messages, {
         max_new_tokens: thinkingMode ? 384 : (isLfm25 ? 180 : 220),
         temperature: thinkingMode ? 0.6 : (isLfm25 ? 0.1 : 0.7),
