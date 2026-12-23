@@ -93,6 +93,7 @@ function App() {
   const [chatModelPickerOpen, setChatModelPickerOpen] = useState(false);
   const [chatModelQuery, setChatModelQuery] = useState('');
   const [chatModelFilter, setChatModelFilter] = useState('おすすめ');
+  const [thinkingMode, setThinkingMode] = useState(() => localStorage.getItem('Lumo-thinking') !== 'false');
   const [toolsEnabled, setToolsEnabled] = useState(() => localStorage.getItem('Lumo-tools-enabled') === 'true');
   const [githubUser, setGithubUser] = useState(null);
   const [githubStatus, setGithubStatus] = useState('');
@@ -167,6 +168,7 @@ function App() {
   useEffect(() => { localStorage.setItem('Lumo-chat-context', String(chatContextLimit)); }, [chatContextLimit]);
   useEffect(() => { localStorage.setItem('Lumo-chat-turns', String(chatMessageLimit)); }, [chatMessageLimit]);
   useEffect(() => { localStorage.setItem('Lumo-tools-enabled', String(toolsEnabled)); }, [toolsEnabled]);
+  useEffect(() => { localStorage.setItem('Lumo-thinking', String(thinkingMode)); }, [thinkingMode]);
 
   const filteredChatModels = useMemo(() => MODEL_OPTIONS.chat.filter(model => {
     const profile = getChatModelProfile(model);
@@ -181,6 +183,7 @@ function App() {
     return matchesFilter && haystack.includes(chatModelQuery.toLowerCase());
   }), [chatModelFilter, chatModelQuery]);
   const selectedChatModel = MODEL_OPTIONS.chat.find(model => model.id === (selectedModels.chat || TASKS[0].model)) || MODEL_OPTIONS.chat[0];
+  const selectedChatProfile = getChatModelProfile(selectedChatModel);
 
   const filteredTasks = useMemo(() => TASKS.filter(t =>
     (modelGroup === 'すべて' || t.group === modelGroup) &&
@@ -434,14 +437,14 @@ function App() {
       throwIfAborted(controller.signal);
       activeRequestRef.current = 'chat';
       const assistantIndex = messages.length + 1;
-      setMessages(prev => [...prev, { role: 'assistant', text: '' }]);
+      setMessages(prev => [...prev, { role: 'assistant', text: '', thinking: '' }]);
       let streamedText = '';
       const streamIntoMessage = chunk => {
         streamedText += chunk;
         setMessages(prev => prev.map((message, index) => index === assistantIndex ? { ...message, text: message.text + chunk } : message));
       };
       if (toolsEnabled) {
-        const first = await workerRequest('chat', task, { messages: prompt });
+        const first = await workerRequest('chat', task, { messages: prompt, thinkingMode: thinkingMode && selectedChatProfile.thinking });
         throwIfAborted(controller.signal);
         const call = parseToolCall(first.answer || '');
         if (call) {
@@ -461,19 +464,19 @@ function App() {
             { role: 'user', content: '【ローカルツール実行結果】\n' + JSON.stringify(toolResult) + '\nこの結果を使って、ユーザーへの回答を日本語で簡潔に作成してください。ツールは追加実行しないでください。' }
           ];
           throwIfAborted(controller.signal);
-          const finalResult = await workerRequest('chat', task, { messages: followup }, [], streamIntoMessage);
+          const finalResult = await workerRequest('chat', task, { messages: followup, thinkingMode: thinkingMode && selectedChatProfile.thinking }, [], streamIntoMessage);
           if (!streamedText && finalResult.answer) {
-            setMessages(prev => prev.map((message, index) => index === assistantIndex ? { ...message, text: finalResult.answer } : message));
+            setMessages(prev => prev.map((message, index) => index === assistantIndex ? { ...message, text: finalResult.answer, thinking: finalResult.thinking || '' } : message));
           }
         } else {
-          setMessages(prev => prev.map((message, index) => index === assistantIndex ? { ...message, text: first.answer || '回答を生成できませんでした。' } : message));
+          setMessages(prev => prev.map((message, index) => index === assistantIndex ? { ...message, text: first.answer || '回答を生成できませんでした。', thinking: first.thinking || '' } : message));
         }
       } else {
         const result = await workerRequest('chat', task, { messages: prompt }, [], streamIntoMessage);
         if (!streamedText) {
           const answer = typeof result?.answer === 'string' ? result.answer.trim() : '';
           setMessages(prev => prev.map((message, index) => index === assistantIndex
-            ? { ...message, text: answer || 'モデルから空の回答が返されました。別のモデルを選ぶか、もう一度お試しください。' }
+            ? { ...message, text: answer || 'モデルから空の回答が返されました。別のモデルを選ぶか、もう一度お試しください。', thinking: result.thinking || '' }
             : message));
         }
       }
@@ -536,7 +539,7 @@ function App() {
         {(progress || error || output) && <div className="result-panel"><div className="result-heading"><strong><Icon name="fa-wand-magic-sparkles"/> 結果</strong>{output && <button className="text-link" onClick={() => navigator.clipboard?.writeText(JSON.stringify(output,null,2))}><Icon name="fa-copy"/> コピー</button>}</div>{progress && <div className="progress-wrap"><div className="progress-label"><span>{progress.status}</span><span>{progress.value == null ? '' : progress.value + '%'}</span></div><div className="progress-track"><span style={{width: progress.value == null ? '35%' : progress.value + '%'}} /></div></div>}{error && <div className="error-box">{error}</div>}{output?.mode === 'native-ja' && <div className="generated-audio"><button className="primary-button" onClick={()=>{const utterance=new SpeechSynthesisUtterance(output.text);utterance.lang='ja-JP';speechSynthesis.cancel();speechSynthesis.speak(utterance);}}><Icon name="fa-volume-high"/> 読み上げる</button><button className="secondary-button" onClick={()=>speechSynthesis.cancel()}>停止</button></div>}{output?.text && output.mode !== 'generated-audio' && output.mode !== 'native-ja' && <pre className="output">{output.text}</pre>}{output && !output.text && <pre className="output">{JSON.stringify(output,null,2)}</pre>}</div>}
         <div className="model-footnote"><HelpTip label="使用モデルの詳細">使用モデル: {activeTask.model === 'native-ja' ? '端末・ブラウザ標準の日本語音声' : <a href={`https://huggingface.co/${activeTask.model}`} target="_blank" rel="noreferrer">{activeTask.model}</a>}</HelpTip></div>
       </section>}
-      {active === 'chat' && <section className="page chat-page"><div className="chat-toolbar"><div className="chat-model-picker"><button type="button" className="chat-model-trigger" aria-expanded={chatModelPickerOpen} aria-haspopup="dialog" onPointerDown={() => document.activeElement instanceof HTMLElement && document.activeElement.blur()} onClick={() => setChatModelPickerOpen(value => !value)}><span className="chat-model-trigger-copy"><strong>{selectedChatModel.label}</strong></span><Icon name={chatModelPickerOpen ? 'fa-chevron-up' : 'fa-chevron-down'}/></button>{chatModelPickerOpen && <><button type="button" className="chat-model-backdrop" aria-label="モデル選択を閉じる" onClick={() => setChatModelPickerOpen(false)}/><div className="chat-model-popover" role="dialog" aria-label="チャットモデルを選択"><div className="chat-model-search"><Icon name="fa-magnifying-glass"/><input value={chatModelQuery} onChange={e => setChatModelQuery(e.target.value)} placeholder="モデル名・開発元・特徴で検索"/><span>{filteredChatModels.length}件</span></div><div className="chat-model-filters">{['おすすめ','すべて','超軽量','軽量','標準','日本語','実験'].map(filter => <button type="button" key={filter} className={chatModelFilter === filter ? 'selected' : ''} onClick={() => setChatModelFilter(filter)}>{filter}</button>)}</div><div className="chat-model-results">{filteredChatModels.map(model => { const profile = getChatModelProfile(model); const selected = model.id === selectedChatModel.id; const loaded = loadedModels.includes('chat:' + model.id); return <button type="button" key={model.id} className={`chat-model-option ${selected ? 'selected' : ''}`} onClick={() => {setSelectedModels(prev => ({...prev,chat:model.id}));setChatModelPickerOpen(false);setChatModelQuery('');}}><span className="chat-model-option-main"><strong>{model.label}</strong><small>{profile.focus}</small><HelpTip label={model.label + 'の詳細'}>開発地域: {profile.country}<br/>開発元: {profile.developer}<br/>量子化: {profile.quant}<br/>容量目安: {profile.size}<br/>{profile.description}<br/>{profile.estimateNote}</HelpTip></span><span className="chat-model-option-tags">{profile.recommended && <em>おすすめ</em>}{profile.japanese && <em>日本語</em>}{loaded && <em className="loaded">読込済み</em>}{selected && <Icon name="fa-check"/>}</span></button>; })}{filteredChatModels.length === 0 && <div className="chat-model-empty">条件に一致するモデルがありません。</div>}</div><div className="chat-model-footer">モデルは選択後、初回実行時にダウンロードされます。</div></div></>}</div><div className="chat-toolbar-actions"><button className="secondary-button chat-clear" onClick={clearChat} disabled={!messages.length || loading} aria-label="会話をクリア" title="会話をクリア"><Icon name="fa-trash-can"/></button></div></div><div className="chat-window"><div className="chat-messages">{messages.length === 0 && <div className="chat-empty"><div className="chat-empty-icon"><Icon name="fa-comments"/></div><h2>何から始めますか？</h2><div className="prompt-suggestions">{['アイデアを3つ提案して','Transformerモデルについて教えて','今日のタスクを整理したい'].map(s => <button key={s} onClick={() => setChatInput(s)}>{s}<Icon name="fa-arrow-up-right-from-square"/></button>)}</div></div>}{messages.map((m,i) => <div className={`message ${m.role}`} key={i}><div className="message-avatar"><Icon name={m.role === 'user' ? 'fa-user' : 'fa-wand-magic-sparkles'}/></div><div className="message-body"><span>{m.role === 'user' ? 'あなた' : 'Lumo AI'}</span><p>{m.text || (loading && m.role === 'assistant' ? '考えています...' : '')}</p></div></div>)}</div><div className="chat-composer">
+      {active === 'chat' && <section className="page chat-page"><div className="chat-toolbar"><div className="chat-model-picker"><button type="button" className="chat-model-trigger" aria-expanded={chatModelPickerOpen} aria-haspopup="dialog" onPointerDown={() => document.activeElement instanceof HTMLElement && document.activeElement.blur()} onClick={() => setChatModelPickerOpen(value => !value)}><span className="chat-model-trigger-copy"><strong>{selectedChatModel.label}</strong></span><Icon name={chatModelPickerOpen ? 'fa-chevron-up' : 'fa-chevron-down'}/></button>{chatModelPickerOpen && <><button type="button" className="chat-model-backdrop" aria-label="モデル選択を閉じる" onClick={() => setChatModelPickerOpen(false)}/><div className="chat-model-popover" role="dialog" aria-label="チャットモデルを選択"><div className="chat-model-search"><Icon name="fa-magnifying-glass"/><input value={chatModelQuery} onChange={e => setChatModelQuery(e.target.value)} placeholder="モデル名・開発元・特徴で検索"/><span>{filteredChatModels.length}件</span></div><div className="chat-model-filters">{['おすすめ','すべて','超軽量','軽量','標準','日本語','実験'].map(filter => <button type="button" key={filter} className={chatModelFilter === filter ? 'selected' : ''} onClick={() => setChatModelFilter(filter)}>{filter}</button>)}</div><div className="chat-model-results">{filteredChatModels.map(model => { const profile = getChatModelProfile(model); const selected = model.id === selectedChatModel.id; const loaded = loadedModels.includes('chat:' + model.id); return <button type="button" key={model.id} className={`chat-model-option ${selected ? 'selected' : ''}`} onClick={() => {setSelectedModels(prev => ({...prev,chat:model.id}));setChatModelPickerOpen(false);setChatModelQuery('');}}><span className="chat-model-option-main"><strong>{model.label}</strong><small>{profile.focus}</small><HelpTip label={model.label + 'の詳細'}>開発地域: {profile.country}<br/>開発元: {profile.developer}<br/>量子化: {profile.quant}<br/>容量目安: {profile.size}<br/>{profile.description}<br/>{profile.estimateNote}</HelpTip></span><span className="chat-model-option-tags">{profile.recommended && <em>おすすめ</em>}{profile.japanese && <em>日本語</em>}{loaded && <em className="loaded">読込済み</em>}{selected && <Icon name="fa-check"/>}</span></button>; })}{filteredChatModels.length === 0 && <div className="chat-model-empty">条件に一致するモデルがありません。</div>}</div><div className="chat-model-footer">モデルは選択後、初回実行時にダウンロードされます。</div></div></>}</div><div className="chat-toolbar-actions">{selectedChatProfile.thinking && <button type="button" className={`secondary-button chat-thinking-toggle ${thinkingMode ? "active" : ""}`} aria-pressed={thinkingMode} onClick={() => setThinkingMode(value => !value)} title="Thinkingモード">{thinkingMode ? "Thinking ON" : "Thinking OFF"}</button>}<button className="secondary-button chat-clear" onClick={clearChat} disabled={!messages.length || loading} aria-label="会話をクリア" title="会話をクリア"><Icon name="fa-trash-can"/></button></div></div><div className="chat-window"><div className="chat-messages">{messages.length === 0 && <div className="chat-empty"><div className="chat-empty-icon"><Icon name="fa-comments"/></div><h2>何から始めますか？</h2><div className="prompt-suggestions">{['アイデアを3つ提案して','Transformerモデルについて教えて','今日のタスクを整理したい'].map(s => <button key={s} onClick={() => setChatInput(s)}>{s}<Icon name="fa-arrow-up-right-from-square"/></button>)}</div></div>}{messages.map((m,i) => <div className={`message ${m.role}`} key={i}><div className="message-avatar"><Icon name={m.role === 'user' ? 'fa-user' : 'fa-wand-magic-sparkles'}/></div><div className="message-body"><span>{m.role === 'user' ? 'あなた' : 'Lumo AI'}</span>{m.thinking && <details className="message-thinking"><summary>Thinkingの内容</summary><p>{m.thinking}</p></details>}<p>{m.text || (loading && m.role === 'assistant' ? '考えています...' : '')}</p></div></div>)}</div><div className="chat-composer">
           <div className="chat-plus-wrap">
             <button type="button" className={`chat-plus-button${chatPlusOpen ? ' is-open' : ''}`} aria-label="追加機能" aria-expanded={chatPlusOpen} onClick={() => setChatPlusOpen(value => !value)}><Icon name="fa-plus"/></button>
             {chatPlusOpen && <><button className="chat-plus-backdrop" aria-label="メニューを閉じる" onClick={() => setChatPlusOpen(false)}/><div className="chat-plus-menu" role="menu">
