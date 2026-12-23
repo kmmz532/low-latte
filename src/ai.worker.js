@@ -42,11 +42,21 @@ async function getPipeline(task, requestId, preferredDevice) {
     'onnx-community/Qwen3-0.6B-DQ-ONNX': 'q4f16',
     'onnx-community/Llama-3.2-1B-Instruct-q4f16': 'q4f16'
   };
-  const create = device => pipeline(task.task, task.model, {
-    device,
-    dtype: task.id === 'chat' ? (MODEL_DTYPES[task.model] || 'q4') : 'q8',
-    progress_callback: progress => self.postMessage({ requestId, type: 'progress', progress })
-  });
+  const isPlamoTranslate = task.id === 'translate' && task.model === 'RemydreScarlet/plamo-3-translate-0.8b-onnx';
+  if (isPlamoTranslate) device = 'wasm';
+  const create = async device => {
+    const options = {
+      device,
+      dtype: isPlamoTranslate ? 'q4f16' : task.id === 'chat' ? (MODEL_DTYPES[task.model] || 'q4') : 'q8',
+      progress_callback: progress => self.postMessage({ requestId, type: 'progress', progress })
+    };
+    if (isPlamoTranslate) {
+      // PLaMoのONNX変換版はTransformers.js v4向けのため、既存モデル群のv3とは分離して読み込む。
+      const { pipeline: pipelineV4 } = await import('@huggingface/transformers-v4');
+      return pipelineV4('text-generation', task.model, options);
+    }
+    return pipeline(task.task, task.model, options);
+  };
   // モバイルでは新モデルを読み込む前に古いモデルを解放し、メモリの二重確保を防ぐ。
   while (pipelines.size >= MAX_CACHED_PIPELINES) await disposePipeline(pipelines.keys().next().value);
   let device = requested;
@@ -116,6 +126,16 @@ async function handleMessage(message) {
     } else if (task.id === 'embedding') {
       const vector = await instance(data.input, { pooling: 'mean', normalize: true });
       result = { vector: Array.from(vector.data).slice(0, 16), dimensions: vector.dims?.at(-1) || vector.data.length };
+    } else if (task.id === 'translate' && task.model === 'RemydreScarlet/plamo-3-translate-0.8b-onnx') {
+      const template = await instance.tokenizer.apply_chat_template(
+        [{ role: 'user', content: data.input }],
+        { target_lang: data.targetLanguage || 'en', add_generation_prompt: true, tokenize: false }
+      );
+      const prompt = String(template).replace(/^<\\|plamo:bos\\|>/, '');
+      const generated = await instance(prompt, { max_new_tokens: 512, do_sample: false });
+      const fullText = generated[0]?.generated_text || '';
+      const translated = String(fullText).startsWith(prompt) ? String(fullText).slice(prompt.length) : String(fullText);
+      result = { text: translated.replace(/<\\|plamo:[^|]+\\|>/g, '').trim() };
     } else if (task.id === 'translate' || task.id === 'sentiment') {
       result = await instance(data.input);
     } else {
