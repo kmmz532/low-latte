@@ -156,12 +156,12 @@ function getTaskModelDetails(modelId, taskId) {
 
 function getChatModelProfile(model) {
   const id = model.id;
-  const japanese = /sarashina|tinyswallow|qwen2\.5/i.test(id);
+  const japanese = /sarashina|tinyswallow|qwen/i.test(id);
   const experimental = /Instruct-ONNX|DQ-ONNX|OpenELM|Apertus|granite/i.test(id);
   const params = id.match(/(\d+(?:\.\d+)?)([BM])/i);
   const size = params ? Number(params[1]) * (params[2].toUpperCase() === 'M' ? 1 : 1000) : 9999;
   const tier = size <= 400 ? '超軽量' : size <= 1000 ? '軽量' : '標準';
-  const recommended = /Qwen2\.5-0\.5B|sarashina2\.2|TinySwallow/i.test(id);
+  const recommended = /Qwen3-0\.6B-DQ-ONNX|Qwen2\.5-0\.5B|sarashina2\.2|TinySwallow/i.test(id);
   const details = getModelDetails(id);
   return { tier, japanese, experimental, recommended, ...details };
 }

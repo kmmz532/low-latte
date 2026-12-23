@@ -4,7 +4,9 @@ env.allowLocalModels = false;
 env.useBrowserCache = true;
 
 const pipelines = new Map();
-const MAX_CACHED_PIPELINES = 2;
+const isMobile = /Android|iPhone|iPad|iPod/i.test(self.navigator?.userAgent || '');
+const MAX_CACHED_PIPELINES = isMobile ? 1 : 2;
+if (isMobile && env.backends?.onnx?.wasm) env.backends.onnx.wasm.numThreads = 1;
 
 async function disposePipeline(key) {
   const entry = pipelines.get(key);
@@ -37,19 +39,25 @@ async function getPipeline(task, requestId, preferredDevice) {
     dtype: task.id === 'chat' ? (MODEL_DTYPES[task.model] || 'q4') : 'q8',
     progress_callback: progress => self.postMessage({ requestId, type: 'progress', progress })
   });
+  // モバイルでは新モデルを読み込む前に古いモデルを解放し、メモリの二重確保を防ぐ。
+  while (pipelines.size >= MAX_CACHED_PIPELINES) await disposePipeline(pipelines.keys().next().value);
   let device = requested;
   let instance;
   try {
     instance = await create(device);
   } catch (error) {
-    const gpuFailure = device === 'webgpu' && /webgpu|gpu|adapter|device|unsupported|not supported|not implemented/i.test(String(error?.message || error));
-    if (!gpuFailure) throw error;
+    // WebGPUの失敗理由は端末・ドライバーごとに異なるため、GPU選択時は理由を限定せずWASMへ退避。
+    if (device !== 'webgpu' || error?.name === 'AbortError') throw error;
     device = 'wasm';
-    instance = await create(device);
+    try {
+      instance = await create(device);
+    } catch (fallbackError) {
+      const detail = fallbackError?.message || String(fallbackError);
+      throw new Error('WebGPUとWASMの両方でモデルを読み込めませんでした。端末のメモリ不足、モデル形式、ブラウザ互換性を確認してください。 (WASM: ' + detail + ')');
+    }
   }
   const entry = { instance, device };
   pipelines.set(key, entry);
-  while (pipelines.size > MAX_CACHED_PIPELINES) await disposePipeline(pipelines.keys().next().value);
   return entry;
 }
 
