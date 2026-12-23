@@ -667,16 +667,7 @@ function App() {
     } catch (e) {
       if (e?.name !== 'AbortError') {
         const detail = e?.message || '原因不明のエラー';
-        const isOnnxInitFailure = diagnostic?.failure?.category === 'onnx-runtime-initialization'
-          || (diagnostic?.phase === 'loading'
-            && diagnostic?.webgpu?.thrownType === 'number'
-            && diagnostic?.wasm?.thrownType === 'number');
-        const userFacingDetail = isOnnxInitFailure
-          ? 'モデルファイルの取得は完了しましたが、端末内のAI実行エンジンが初期化に失敗しました。通信エラーではありません。メモリ制限またはGPU/WASMとモデルの互換性が考えられます。軽量モデルへ切り替えて再試行できます。'
-          : detail;
-        const recoveryModel = selectedChatModel.id === 'onnx-community/Qwen3-0.6B-DQ-ONNX'
-          ? 'onnx-community/LFM2.5-350M-ONNX' : null;
-                const diagnostic = e?.diagnostic || {
+        const diagnostic = e?.diagnostic || {
           source: 'chat-main-thread',
           error: { name: e?.name || 'Error', message: detail, code: e?.code ?? null, stack: typeof e?.stack === 'string' ? e.stack : null },
           request: { task: 'chat', model: selectedChatModel.id, phase: progress?.stage || null, status: progress?.status || null },
@@ -692,6 +683,15 @@ function App() {
             webAssembly: typeof WebAssembly !== 'undefined'
           }
         };
+        const isOnnxInitFailure = diagnostic?.failure?.category === 'onnx-runtime-initialization'
+          || (diagnostic?.phase === 'loading'
+            && diagnostic?.webgpu?.thrownType === 'number'
+            && diagnostic?.wasm?.thrownType === 'number');
+        const userFacingDetail = isOnnxInitFailure
+          ? 'モデルのダウンロードは完了しましたが、端末内のAIエンジンがモデルを起動できませんでした。通信の問題ではなく、端末のメモリ制限またはGPU/WASMとの互換性が疑われます。軽量モデルへ切り替えて再試行できます。'
+          : detail;
+        const recoveryModel = selectedChatModel.id === 'onnx-community/Qwen3-0.6B-DQ-ONNX'
+          ? 'onnx-community/LFM2.5-350M-ONNX' : null;
         diagnostic.runtimeLogs = lumoRuntimeLogs.slice(-LUMO_RUNTIME_LOG_LIMIT);
         setMessages(prev => {
           const last = prev[prev.length - 1];
