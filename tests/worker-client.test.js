@@ -9,7 +9,7 @@ class FakeWorker {
   emit(data) { this.onmessage?.({ data }); }
 }
 
-const task = { id: 'chat', name: 'チャット' };
+const task = { id: 'chat', name: 'チャット', model: 'test-model' };
 
 test('モデル処理フェーズ通知を呼び出し元へ転送し要求を維持する', async () => {
   const worker = new FakeWorker();
