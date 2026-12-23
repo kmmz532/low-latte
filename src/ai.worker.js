@@ -8,26 +8,49 @@ const isMobile = /Android|iPhone|iPad|iPod/i.test(self.navigator?.userAgent || '
   || (self.navigator?.platform === 'MacIntel' && (self.navigator?.maxTouchPoints || 0) > 1);
 const MAX_CACHED_PIPELINES = isMobile ? 1 : 2;
 
-function describeRuntimeError(error) {
-  if (!error) return null;
+function describeRuntimeError(error, depth = 0) {
+  if (error == null) return null;
+  const type = typeof error;
+  if (type !== 'object' && type !== 'function') {
+    return {
+      thrownType: type,
+      value: error,
+      name: type,
+      message: String(error),
+      code: null,
+      cause: null,
+      stack: null,
+      ownProperties: []
+    };
+  }
+  let ownProperties = [];
+  try {
+    ownProperties = Object.getOwnPropertyNames(error).slice(0, 30).map(key => {
+      let value;
+      try { value = error[key]; } catch { value = '[unreadable]'; }
+      if (value == null || ['string', 'number', 'boolean'].includes(typeof value)) return { key, value };
+      if (value instanceof Error) return { key, value: { name: value.name, message: value.message } };
+      return { key, valueType: typeof value, constructor: value?.constructor?.name || null };
+    });
+  } catch {}
   return {
+    thrownType: type,
+    constructor: error.constructor?.name || null,
     name: error.name || 'Error',
     message: error.message || String(error),
-    code: error.code ?? null,
-    cause: error.cause ? {
-      name: error.cause.name || 'Error',
-      message: error.cause.message || String(error.cause),
-      code: error.cause.code ?? null
-    } : null,
-    stack: typeof error.stack === 'string' ? error.stack.split('\n').slice(0, 8).join('\n') : null
+    code: error.code ?? error.errno ?? null,
+    cause: depth < 2 && error.cause != null ? describeRuntimeError(error.cause, depth + 1) : null,
+    stack: typeof error.stack === 'string' ? error.stack.split('\n').slice(0, 16).join('\n') : null,
+    ownProperties
   };
 }
 
-function createModelLoadError(task, webgpuError, wasmError, phase) {
+function createModelLoadError(task, webgpuError, wasmError, phase, loadContext = {}) {
   const diagnostic = {
     model: task.model,
     task: task.id,
     phase,
+    loadContext,
     attemptedBackends: webgpuError ? ['webgpu', 'wasm'] : ['wasm'],
     webgpu: describeRuntimeError(webgpuError),
     wasm: describeRuntimeError(wasmError),
@@ -39,7 +62,14 @@ function createModelLoadError(task, webgpuError, wasmError, phase) {
       deviceMemory: self.navigator?.deviceMemory ?? null,
       secureContext: self.isSecureContext ?? null,
       crossOriginIsolated: self.crossOriginIsolated ?? null,
-      webAssembly: typeof WebAssembly !== 'undefined'
+      webAssembly: typeof WebAssembly !== 'undefined',
+      webgpuAvailable: Boolean(self.navigator?.gpu),
+      wasmRuntime: {
+        mjs: env.backends?.onnx?.wasm?.wasmPaths?.mjs || null,
+        wasm: env.backends?.onnx?.wasm?.wasmPaths?.wasm || null,
+        numThreads: env.backends?.onnx?.wasm?.numThreads ?? null
+      },
+      online: self.navigator?.onLine ?? null
     }
   };
   const summary = error => error
@@ -90,6 +120,12 @@ async function getPipeline(task, requestId, preferredDevice) {
   };
   const isPlamoTranslate = task.id === 'translate' && task.model === 'RemydreScarlet/plamo-3-translate-0.8b-onnx';
   let phase = 'ランタイム初期化';
+  let lastProgress = null;
+  const loadContext = {
+    requestedDevice: requested,
+    dtype: isPlamoTranslate ? 'q4f16' : task.id === 'chat' ? (MODEL_DTYPES[task.model] || 'q4') : 'q8',
+    startedAt: Date.now()
+  };
   const emitPhase = (stage, status, extra = {}) => self.postMessage({ requestId, type: 'phase', stage, status, ...extra });
   const create = async device => {
     emitPhase('loading', 'ランタイムを初期化しています', { device });
@@ -97,6 +133,13 @@ async function getPipeline(task, requestId, preferredDevice) {
       device,
       dtype: isPlamoTranslate ? 'q4f16' : task.id === 'chat' ? (MODEL_DTYPES[task.model] || 'q4') : 'q8',
       progress_callback: progress => {
+        lastProgress = progress ? {
+          status: progress.status || null,
+          file: progress.file || progress.name || null,
+          loaded: Number.isFinite(progress.loaded) ? progress.loaded : null,
+          total: Number.isFinite(progress.total) ? progress.total : null,
+          progress: Number.isFinite(progress.progress) ? progress.progress : null
+        } : null;
         if (progress?.status === 'progress' || progress?.status === 'initiate') {
           phase = 'download';
           emitPhase('download', progress.status === 'progress' ? 'モデルファイルをダウンロード中' : 'モデルファイルの取得を開始しています', { device });
@@ -133,10 +176,20 @@ async function getPipeline(task, requestId, preferredDevice) {
       try {
         instance = await create(device);
       } catch (wasmError) {
-        throw createModelLoadError(task, webgpuError, wasmError, phase);
+        throw createModelLoadError(task, webgpuError, wasmError, phase, {
+          ...loadContext,
+          failedDevice: device,
+          lastProgress,
+          elapsedMs: Date.now() - loadContext.startedAt
+        });
       }
     } else {
-      throw createModelLoadError(task, null, error, phase);
+      throw createModelLoadError(task, null, error, phase, {
+        ...loadContext,
+        failedDevice: device,
+        lastProgress,
+        elapsedMs: Date.now() - loadContext.startedAt
+      });
     }
   }
   const entry = { instance, device };
