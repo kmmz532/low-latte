@@ -1,13 +1,30 @@
-import { pipeline, env } from '@huggingface/transformers';
+import { pipeline, env, TextStreamer } from '@huggingface/transformers';
 
 env.allowLocalModels = false;
 env.useBrowserCache = true;
 
 const pipelines = new Map();
+const MAX_CACHED_PIPELINES = 2;
+
+async function disposePipeline(key) {
+  const entry = pipelines.get(key);
+  if (!entry) return;
+  pipelines.delete(key);
+  try {
+    await entry.instance.dispose();
+  } finally {
+    self.postMessage({ type: 'unloaded', pipelineKey: key });
+  }
+}
 
 async function getPipeline(task, requestId, preferredDevice) {
   const key = task.id + ':' + task.model;
-  if (pipelines.has(key)) return pipelines.get(key);
+  if (pipelines.has(key)) {
+    const cached = pipelines.get(key);
+    pipelines.delete(key);
+    pipelines.set(key, cached);
+    return cached;
+  }
   const preferred = self.navigator?.gpu ? 'webgpu' : 'wasm';
   const requested = preferredDevice || preferred;
   const create = device => pipeline(task.task, task.model, {
@@ -27,27 +44,36 @@ async function getPipeline(task, requestId, preferredDevice) {
   }
   const entry = { instance, device };
   pipelines.set(key, entry);
+  while (pipelines.size > MAX_CACHED_PIPELINES) await disposePipeline(pipelines.keys().next().value);
   return entry;
 }
 
 async function handleMessage(message) {
   const { requestId, action, task, data = {}, preferredDevice } = message;
   try {
+    if (action === 'dispose') {
+      await disposePipeline(data.pipelineKey);
+      self.postMessage({ requestId, type: 'result', result: { disposed: true } });
+      return;
+    }
     const { instance, device } = await getPipeline(task, requestId, preferredDevice);
     const pipelineKey = task.id + ':' + task.model;
     self.postMessage({ requestId, type: 'loaded', device, pipelineKey });
-    if (action === 'load') {
-      return;
-    }
+    if (action === 'load') return;
     let result;
     if (action === 'chat') {
-      const generated = await instance(data.messages, { max_new_tokens: 220, temperature: 0.7, do_sample: true });
+      const streamer = new TextStreamer(instance.tokenizer, {
+        skip_prompt: true,
+        callback_function: text => self.postMessage({ requestId, type: 'chunk', text })
+      });
+      const generated = await instance(data.messages, {
+        max_new_tokens: 220, temperature: 0.7, do_sample: true, streamer
+      });
       const content = generated[0]?.generated_text;
       result = { answer: Array.isArray(content) ? content.at(-1)?.content || '' : String(content || '') };
     } else if (task.id === 'image-classify' || task.id === 'image-caption') {
       const url = URL.createObjectURL(data.image);
-      try { result = await instance(url); }
-      finally { URL.revokeObjectURL(url); }
+      try { result = await instance(url); } finally { URL.revokeObjectURL(url); }
     } else if (task.id === 'audio-transcribe') {
       result = await instance(data.audio, { language: 'japanese', chunk_length_s: 30, stride_length_s: 5 });
     } else if (task.id === 'summarize') {

@@ -60,6 +60,7 @@ function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const workerRef = useRef(null);
   const pendingWorkerRequestsRef = useRef(new Map());
+  const activeRequestRef = useRef(null);
   const workerRequestIdRef = useRef(0);
   const activeTaskBase = TASKS.find(t => t.id === active);
   const activeTask = activeTaskBase ? { ...activeTaskBase, model: selectedModels[activeTaskBase.id] || activeTaskBase.model } : null;
@@ -88,7 +89,7 @@ function App() {
     (t.name + t.desc + t.model + t.task).toLowerCase().includes(modelQuery.toLowerCase())
   ), [modelGroup, modelQuery]);
 
-  function workerRequest(action, task, data = {}, transfer = []) {
+  function workerRequest(action, task, data = {}, transfer = [], onChunk) {
     return new Promise((resolve, reject) => {
       if (typeof Worker === 'undefined') {
         reject(new Error('このブラウザではWeb Workerを利用できません。'));
@@ -100,6 +101,14 @@ function App() {
           const message = event.data || {};
           const pending = pendingWorkerRequestsRef.current.get(message.requestId);
           if (!pending) return;
+          if (message.type === 'unloaded') {
+            setLoadedModels(prev => prev.filter(key => key !== message.pipelineKey));
+            return;
+          }
+          if (message.type === 'chunk') {
+            pending.onChunk?.(message.text || '');
+            return;
+          }
           if (message.type === 'progress') {
             const p = message.progress || {};
             setProgress({
@@ -134,7 +143,7 @@ function App() {
         workerRef.current = worker;
       }
       const requestId = ++workerRequestIdRef.current;
-      pendingWorkerRequestsRef.current.set(requestId, { resolve, reject, task, action });
+      pendingWorkerRequestsRef.current.set(requestId, { resolve, reject, task, action, onChunk });
       try {
         workerRef.current.postMessage({ requestId, action, task, data, preferredDevice }, transfer);
       } catch (error) {
@@ -142,6 +151,21 @@ function App() {
         reject(error);
       }
     });
+  }
+
+  function cancelCurrentOperation() {
+    const worker = workerRef.current;
+    if (!worker) return;
+    worker.terminate();
+    workerRef.current = null;
+    for (const pending of pendingWorkerRequestsRef.current.values()) pending.reject(new DOMException('処理をキャンセルしました。', 'AbortError'));
+    pendingWorkerRequestsRef.current.clear();
+    activeRequestRef.current = null;
+    setLoadedModels([]);
+    setLoadingModels([]);
+    setLoading(false);
+    setProgress(null);
+    setError('処理をキャンセルしました。必要なモデルは次回の実行時に再読み込みされます。');
   }
 
   async function loadModel(task) {
@@ -181,14 +205,15 @@ function App() {
           transfer = [data.audio.buffer];
         } finally { await context.close(); }
       }
+      activeRequestRef.current = 'infer';
       const result = await workerRequest('infer', activeTask, data, transfer);
       setOutput(result);
       setHistory(prev => [{ task: activeTask.name, input: isImageTask ? imageFile.name : isAudioTask && activeTask.id === 'audio-transcribe' ? audioFile.name : input.slice(0, 64), at: new Date() }, ...prev].slice(0, 8));
       setProgress({ status: '完了', value: 100 });
     } catch (e) {
-      setError(e?.message || '処理に失敗しました。モデルやブラウザの対応状況を確認してください。');
+      if (e?.name !== 'AbortError') setError(e?.message || '処理に失敗しました。モデルやブラウザの対応状況を確認してください。');
       setProgress(null);
-    } finally { setLoading(false); }
+    } finally { activeRequestRef.current = null; setLoading(false); }
   }
 
   async function sendChat() {
@@ -200,10 +225,17 @@ function App() {
     try {
       const task = { ...TASKS[0], model: selectedModels.chat || TASKS[0].model };
       const prompt = [{ role: 'system', content: 'あなたは親切で正確な日本語アシスタントです。' }, ...messages.slice(-8).map(m => ({ role: m.role, content: m.text })), { role: 'user', content: text }];
-      const result = await workerRequest('chat', task, { messages: prompt });
-      setMessages(prev => [...prev, { role: 'assistant', text: result.answer }]);
-    } catch (e) { setError(e?.message || 'チャットを実行できませんでした。'); }
-    finally { setLoading(false); }
+      activeRequestRef.current = 'chat';
+      const assistantIndex = messages.length + 1;
+      let streamedText = '';
+      setMessages(prev => [...prev, { role: 'assistant', text: '' }]);
+      const result = await workerRequest('chat', task, { messages: prompt }, [], chunk => {
+        streamedText += chunk;
+        setMessages(prev => prev.map((message, index) => index === assistantIndex ? { ...message, text: message.text + chunk } : message));
+      });
+      if (!streamedText && result.answer) setMessages(prev => prev.map((message, index) => index === assistantIndex ? { ...message, text: result.answer } : message));
+    } catch (e) { if (e?.name !== 'AbortError') setError(e?.message || 'チャットを実行できませんでした。'); }
+    finally { activeRequestRef.current = null; setLoading(false); }
   }
 
   function openTask(id) { setActive(id); setOutput(null); setInput(''); setImageFile(null); setImagePreview(''); setAudioFile(null); setAudioPreview('');  setError(''); setProgress(null); setSidebarOpen(false); }
@@ -230,11 +262,11 @@ function App() {
         <div className="bottom-grid"><div className="info-panel"><div className="info-icon"><Icon name="fa-lock" /></div><div><strong>プライバシーを、デフォルトに。</strong><p>入力したテキストやファイルはブラウザ内で処理。AIモデルも端末にキャッシュされます。</p></div></div><div className="info-panel"><div className="info-icon blue"><Icon name="fa-microchip" /></div><div><strong>オープンなAIモデル</strong><p>Hugging Face Hubで公開されているモデルを活用。必要なモデルだけを読み込みます。</p></div></div></div>
       </section>}
       {active === 'models' && <section className="page"><div className="page-heading"><div><span className="eyebrow muted-eyebrow">MODEL HUB</span><h1>モデルライブラリ</h1><p>モデルを検索し、必要なものだけを読み込めます。</p></div><div className="model-summary"><strong>{TASKS.filter(t => loadedModels.includes(t.id + ':' + (selectedModels[t.id] || t.model))).length} <small>/ {TASKS.length}</small></strong><span>読み込み済み</span></div></div><div className="model-toolbar"><div className="model-search"><Icon name="fa-magnifying-glass"/><input value={modelQuery} onChange={e => setModelQuery(e.target.value)} placeholder="モデル名・用途・タスクで検索"/></div><div className="model-filters">{GROUPS.map(g => <button key={g} className={modelGroup === g ? 'selected' : ''} onClick={() => setModelGroup(g)}>{g}</button>)}</div></div><div className="model-list">{filteredTasks.map(t => <div className="model-row" key={t.id}><div className={`tool-icon small ${t.color}`}><Icon name={t.icon}/></div><div className="model-info"><strong>{t.name}</strong><select className="model-row-select" value={selectedModels[t.id] || t.model} onChange={e => setSelectedModels(prev => ({...prev,[t.id]:e.target.value}))}>{(MODEL_OPTIONS[t.id] || [{id:t.model,label:t.model}]).map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</select><code>{selectedModels[t.id] || t.model}</code><span className="model-task">{t.task}</span></div><span className={loadedModels.includes(t.id + ':' + (selectedModels[t.id] || t.model)) ? 'model-state ready' : loadingModels.includes(t.id) ? 'model-state loading' : 'model-state'}>{t.id === 'audio-speech' && (selectedModels[t.id] || t.model) === 'native-ja' ? '● 端末音声' : loadedModels.includes(t.id + ':' + (selectedModels[t.id] || t.model)) ? '● 読み込み済み' : loadingModels.includes(t.id) ? '準備中…' : '未読み込み'}</span><button className="secondary-button" disabled={loadingModels.includes(t.id) || (t.id === 'audio-speech' && (selectedModels[t.id] || t.model) === 'native-ja')} onClick={async () => {try {await loadModel({...t,model:selectedModels[t.id] || t.model});} catch(e) {setError(e?.message || 'モデルの読み込みに失敗しました');} }}>{t.id === 'audio-speech' && (selectedModels[t.id] || t.model) === 'native-ja' ? '追加モデル不要' : loadingModels.includes(t.id) ? '読込中' : loadedModels.includes(t.id + ':' + (selectedModels[t.id] || t.model)) ? '準備済み' : '読み込む'}</button><button className="model-open" onClick={() => openTask(t.id)} aria-label={t.name + 'を開く'}><Icon name="fa-arrow-up-right-from-square"/></button></div>)}{filteredTasks.length === 0 && <div className="model-empty">該当するモデルがありません。</div>}</div><p className="model-note"><Icon name="fa-circle-info"/> モデルは初回読み込み時にHugging Faceから取得され、ブラウザキャッシュに保存されます。読み込み済み表示は現在のタブ内で有効です。</p>{error && <div className="error-box">{error}</div>}</section>}
-      {activeTask && active !== 'home' && active !== 'models' && active !== 'chat' && <section className="page tool-page"><div className="page-heading"><div><span className="eyebrow muted-eyebrow">{activeTask.group.toUpperCase()} TOOL</span><h1>{activeTask.name}</h1><p>{activeTask.desc}</p></div><div className="tool-model-picker"><label>使用モデル<select value={activeTask.model} onChange={e => {setSelectedModels(prev => ({...prev,[activeTask.id]:e.target.value}));setOutput(null);}}>{(MODEL_OPTIONS[activeTask.id] || [{id:activeTask.model,label:activeTask.model}]).map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label><span className="model-chip"><Icon name="fa-cube"/>{activeTask.model}</span></div></div><div className="workbench"><div className="workbench-head"><div><strong><Icon name="fa-pen-to-square"/> 入力</strong><span>ブラウザ内で処理されます</span></div><button className="text-link" onClick={() => {setInput('');setOutput(null);setError('');}}>クリア</button></div>{activeTask.id === 'audio-transcribe' ? <div className="audio-input-area"><label className="image-dropzone"><Icon name="fa-file-audio"/><strong>{audioFile ? audioFile.name : '音声ファイルを選択'}</strong><span>WAV・MP3・M4A・WebMなど</span><input type="file" accept="audio/*" onChange={e => {const file=e.target.files?.[0];if(file){setAudioFile(file);setAudioPreview(URL.createObjectURL(file));setOutput(null);}}}/></label><div className="record-controls"><button className="secondary-button" disabled={recording} onClick={async () => {try {const stream=await navigator.mediaDevices.getUserMedia({audio:true});streamRef.current=stream;const recorder=new MediaRecorder(stream);recorderRef.current=recorder;const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType || 'audio/webm'});setAudioFile(blob);setAudioPreview(URL.createObjectURL(blob));stream.getTracks().forEach(t=>t.stop());streamRef.current=null;setRecording(false);};recorder.start();setRecording(true);}catch(e){setError('マイクを開始できませんでした。HTTPS接続とマイク権限を確認してください。 '+e.message);}}}><Icon name="fa-microphone"/> 録音開始</button><button className="secondary-button" disabled={!recording} onClick={()=>recorderRef.current?.stop()}><Icon name="fa-stop"/> 録音停止</button><span>{recording ? '録音中…' : 'マイク録音も利用できます'}</span></div>{audioPreview && <audio controls src={audioPreview} className="audio-player"/>}</div> : activeTask.id === 'audio-speech' ? <div className="tts-input-area"><textarea className="input-area" value={input} onChange={e => setInput(e.target.value)} placeholder="読み上げたい文章を入力してください..."/><p className="audio-note">端末・ブラウザに搭載された日本語音声を使用します。追加モデルのダウンロードは不要です。</p></div> : activeTask.group === '画像AI' ? <div className="image-input-area"><label className="image-dropzone"><Icon name="fa-cloud-arrow-up"/><strong>{imageFile ? imageFile.name : '画像を選択'}</strong><span>JPG・PNG・WebPに対応</span><input type="file" accept="image/*" onChange={e => {const file=e.target.files?.[0];if(file){setImageFile(file);setImagePreview(URL.createObjectURL(file));setOutput(null);}}}/></label>{imagePreview && <img className="image-preview" src={imagePreview} alt="選択した画像"/>}</div> : <textarea className="input-area" value={input} onChange={e => setInput(e.target.value)} placeholder="ここに文章を入力してください..." />}<div className="workbench-actions"><span className="char-count">{activeTask.id === 'audio-transcribe' ? (audioFile ? audioFile.name : '音声未選択') : input.length.toLocaleString() + ' 文字'}</span><button className="primary-button" disabled={(activeTask.group === '画像AI' ? !imageFile : activeTask.id === 'audio-transcribe' ? !audioFile : !input.trim()) || loading} onClick={runTask}>{loading ? <><Icon name="fa-spinner" className="spin"/> 処理中...</> : <><Icon name="fa-play"/> 実行する</>}</button></div></div>
+      {activeTask && active !== 'home' && active !== 'models' && active !== 'chat' && <section className="page tool-page"><div className="page-heading"><div><span className="eyebrow muted-eyebrow">{activeTask.group.toUpperCase()} TOOL</span><h1>{activeTask.name}</h1><p>{activeTask.desc}</p></div><div className="tool-model-picker"><label>使用モデル<select value={activeTask.model} onChange={e => {setSelectedModels(prev => ({...prev,[activeTask.id]:e.target.value}));setOutput(null);}}>{(MODEL_OPTIONS[activeTask.id] || [{id:activeTask.model,label:activeTask.model}]).map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label><span className="model-chip"><Icon name="fa-cube"/>{activeTask.model}</span></div></div><div className="workbench"><div className="workbench-head"><div><strong><Icon name="fa-pen-to-square"/> 入力</strong><span>ブラウザ内で処理されます</span></div><button className="text-link" onClick={() => {setInput('');setOutput(null);setError('');}}>クリア</button></div>{activeTask.id === 'audio-transcribe' ? <div className="audio-input-area"><label className="image-dropzone"><Icon name="fa-file-audio"/><strong>{audioFile ? audioFile.name : '音声ファイルを選択'}</strong><span>WAV・MP3・M4A・WebMなど</span><input type="file" accept="audio/*" onChange={e => {const file=e.target.files?.[0];if(file){setAudioFile(file);setAudioPreview(URL.createObjectURL(file));setOutput(null);}}}/></label><div className="record-controls"><button className="secondary-button" disabled={recording} onClick={async () => {try {const stream=await navigator.mediaDevices.getUserMedia({audio:true});streamRef.current=stream;const recorder=new MediaRecorder(stream);recorderRef.current=recorder;const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType || 'audio/webm'});setAudioFile(blob);setAudioPreview(URL.createObjectURL(blob));stream.getTracks().forEach(t=>t.stop());streamRef.current=null;setRecording(false);};recorder.start();setRecording(true);}catch(e){setError('マイクを開始できませんでした。HTTPS接続とマイク権限を確認してください。 '+e.message);}}}><Icon name="fa-microphone"/> 録音開始</button><button className="secondary-button" disabled={!recording} onClick={()=>recorderRef.current?.stop()}><Icon name="fa-stop"/> 録音停止</button><span>{recording ? '録音中…' : 'マイク録音も利用できます'}</span></div>{audioPreview && <audio controls src={audioPreview} className="audio-player"/>}</div> : activeTask.id === 'audio-speech' ? <div className="tts-input-area"><textarea className="input-area" value={input} onChange={e => setInput(e.target.value)} placeholder="読み上げたい文章を入力してください..."/><p className="audio-note">端末・ブラウザに搭載された日本語音声を使用します。追加モデルのダウンロードは不要です。</p></div> : activeTask.group === '画像AI' ? <div className="image-input-area"><label className="image-dropzone"><Icon name="fa-cloud-arrow-up"/><strong>{imageFile ? imageFile.name : '画像を選択'}</strong><span>JPG・PNG・WebPに対応</span><input type="file" accept="image/*" onChange={e => {const file=e.target.files?.[0];if(file){setImageFile(file);setImagePreview(URL.createObjectURL(file));setOutput(null);}}}/></label>{imagePreview && <img className="image-preview" src={imagePreview} alt="選択した画像"/>}</div> : <textarea className="input-area" value={input} onChange={e => setInput(e.target.value)} placeholder="ここに文章を入力してください..." />}<div className="workbench-actions"><span className="char-count">{activeTask.id === 'audio-transcribe' ? (audioFile ? audioFile.name : '音声未選択') : input.length.toLocaleString() + ' 文字'}</span>{loading && <button className="secondary-button" onClick={cancelCurrentOperation}><Icon name="fa-stop"/> キャンセル</button>}<button className="primary-button" disabled={(activeTask.group === '画像AI' ? !imageFile : activeTask.id === 'audio-transcribe' ? !audioFile : !input.trim()) || loading} onClick={runTask}>{loading ? <><Icon name="fa-spinner" className="spin"/> 処理中...</> : <><Icon name="fa-play"/> 実行する</>}</button></div></div>
         {(progress || error || output) && <div className="result-panel"><div className="result-heading"><strong><Icon name="fa-wand-magic-sparkles"/> 結果</strong>{output && <button className="text-link" onClick={() => navigator.clipboard?.writeText(JSON.stringify(output,null,2))}><Icon name="fa-copy"/> コピー</button>}</div>{progress && <div className="progress-wrap"><div className="progress-label"><span>{progress.status}</span><span>{progress.value == null ? '' : progress.value + '%'}</span></div><div className="progress-track"><span style={{width: progress.value == null ? '35%' : progress.value + '%'}} /></div></div>}{error && <div className="error-box">{error}</div>}{output?.mode === 'native-ja' && <div className="generated-audio"><button className="primary-button" onClick={()=>{const utterance=new SpeechSynthesisUtterance(output.text);utterance.lang='ja-JP';speechSynthesis.cancel();speechSynthesis.speak(utterance);}}><Icon name="fa-volume-high"/> 読み上げる</button><button className="secondary-button" onClick={()=>speechSynthesis.cancel()}>停止</button></div>}{output?.text && output.mode !== 'generated-audio' && output.mode !== 'native-ja' && <pre className="output">{output.text}</pre>}{output && !output.text && <pre className="output">{JSON.stringify(output,null,2)}</pre>}</div>}
         <div className="model-footnote"><Icon name="fa-circle-info"/> 使用モデル: {activeTask.model === 'native-ja' ? '端末・ブラウザ標準の日本語音声' : <a href={`https://huggingface.co/${activeTask.model}`} target="_blank" rel="noreferrer">{activeTask.model}</a>}</div>
       </section>}
-      {active === 'chat' && <section className="page chat-page"><div className="page-heading"><div><span className="eyebrow muted-eyebrow">LOCAL LANGUAGE MODEL</span><h1>AIチャット</h1><p>会話内容はこのブラウザ内で処理されます。</p></div><div className="tool-model-picker"><label>使用モデル<select value={selectedModels.chat || TASKS[0].model} onChange={e => setSelectedModels(prev => ({...prev,chat:e.target.value}))}>{MODEL_OPTIONS.chat.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label><span className="model-chip"><Icon name="fa-cube"/>{selectedModels.chat || TASKS[0].model}</span></div></div><div className="chat-window"><div className="chat-messages">{messages.length === 0 && <div className="chat-empty"><div className="chat-empty-icon"><Icon name="fa-comments"/></div><h2>何から始めますか？</h2><p>アイデア出し、文章作成、質問などを気軽にどうぞ。</p><div className="prompt-suggestions">{['アイデアを3つ提案して','Transformerモデルについて教えて','今日のタスクを整理したい'].map(s => <button key={s} onClick={() => setChatInput(s)}>{s}<Icon name="fa-arrow-up-right-from-square"/></button>)}</div></div>}{messages.map((m,i) => <div className={`message ${m.role}`} key={i}><div className="message-avatar"><Icon name={m.role === 'user' ? 'fa-user' : 'fa-wand-magic-sparkles'}/></div><div className="message-body"><span>{m.role === 'user' ? 'あなた' : 'low-latte AI'}</span><p>{m.text}</p></div></div>)}{loading && <div className="message assistant"><div className="message-avatar"><Icon name="fa-wand-magic-sparkles"/></div><div className="message-body"><span>low-latte AI</span><p className="typing">考えています<span>.</span><span>.</span><span>.</span></p></div></div>}</div><div className="chat-composer"><textarea value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyDown={e => {if(e.key === 'Enter' && !e.shiftKey){e.preventDefault();sendChat();}}} placeholder="メッセージを入力..." rows="1"/><button className="send-button" disabled={!chatInput.trim() || loading} onClick={sendChat} aria-label="送信"><Icon name="fa-arrow-up"/></button></div><div className="chat-disclaimer">AIの回答は不正確な場合があります。初回はモデルのダウンロードに時間がかかります。</div></div>{error && <div className="error-box">{error}</div>}</section>}
+      {active === 'chat' && <section className="page chat-page"><div className="page-heading"><div><span className="eyebrow muted-eyebrow">LOCAL LANGUAGE MODEL</span><h1>AIチャット</h1><p>会話内容はこのブラウザ内で処理されます。</p></div><div className="tool-model-picker"><label>使用モデル<select value={selectedModels.chat || TASKS[0].model} onChange={e => setSelectedModels(prev => ({...prev,chat:e.target.value}))}>{MODEL_OPTIONS.chat.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label><span className="model-chip"><Icon name="fa-cube"/>{selectedModels.chat || TASKS[0].model}</span></div></div><div className="chat-window"><div className="chat-messages">{messages.length === 0 && <div className="chat-empty"><div className="chat-empty-icon"><Icon name="fa-comments"/></div><h2>何から始めますか？</h2><p>アイデア出し、文章作成、質問などを気軽にどうぞ。</p><div className="prompt-suggestions">{['アイデアを3つ提案して','Transformerモデルについて教えて','今日のタスクを整理したい'].map(s => <button key={s} onClick={() => setChatInput(s)}>{s}<Icon name="fa-arrow-up-right-from-square"/></button>)}</div></div>}{messages.map((m,i) => <div className={`message ${m.role}`} key={i}><div className="message-avatar"><Icon name={m.role === 'user' ? 'fa-user' : 'fa-wand-magic-sparkles'}/></div><div className="message-body"><span>{m.role === 'user' ? 'あなた' : 'low-latte AI'}</span><p>{m.text}</p></div></div>)}{loading && <div className="message assistant"><div className="message-avatar"><Icon name="fa-wand-magic-sparkles"/></div><div className="message-body"><span>low-latte AI</span><p className="typing">考えています<span>.</span><span>.</span><span>.</span></p></div></div>}</div><div className="chat-composer"><textarea value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyDown={e => {if(e.key === 'Enter' && !e.shiftKey){e.preventDefault();sendChat();}}} placeholder="メッセージを入力..." rows="1"/><button className="send-button" disabled={!chatInput.trim() || loading} onClick={sendChat} aria-label="送信"><Icon name="fa-arrow-up"/></button></div>{loading && <button className="secondary-button chat-cancel" onClick={cancelCurrentOperation}><Icon name="fa-stop"/> 生成を停止</button>}<div className="chat-disclaimer">AIの回答は不正確な場合があります。初回はモデルのダウンロードに時間がかかります。</div></div>{error && <div className="error-box">{error}</div>}</section>}
     </main>
   </div>;
 }
