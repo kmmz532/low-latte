@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TASKS, MODEL_OPTIONS, GROUPS, getModelDetails, getTaskModelDetails, getChatModelProfile } from '../src/models.js';
+
+test('task and model catalog has unique task and model identifiers', () => {
+  assert.equal(new Set(TASKS.map(task => task.id)).size, TASKS.length);
+  for (const [taskId, models] of Object.entries(MODEL_OPTIONS)) {
+    assert.ok(TASKS.some(task => task.id === taskId), taskId);
+    assert.equal(new Set(models.map(model => model.id)).size, models.length, taskId);
+  }
+  assert.ok(GROUPS.includes('すべて'));
+});
+
+test('recommended mobile chat model is marked as Japanese and lightweight', () => {
+  const model = MODEL_OPTIONS.chat.find(item => item.id === 'onnx-community/Qwen3-0.6B-DQ-ONNX');
+  const profile = getChatModelProfile(model);
+  assert.equal(profile.japanese, true);
+  assert.equal(profile.recommended, true);
+  assert.equal(profile.tier, '軽量');
+  assert.match(getModelDetails(model.id).size, /MB/);
+});
+
+test('task model details provide useful information for native speech', () => {
+  const details = getTaskModelDetails('native-ja', 'audio-speech');
+  assert.equal(details.size, '追加DLなし');
+  assert.equal(details.quant, '端末標準');
+});
