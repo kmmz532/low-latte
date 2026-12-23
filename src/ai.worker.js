@@ -85,15 +85,28 @@ async function handleMessage(message) {
     if (action === 'load') return;
     let result;
     if (action === 'chat') {
-      const streamer = new TextStreamer(instance.tokenizer, {
+      const supportsThinking = /^onnx-community\/Qwen3-/i.test(task.model);
+      const thinkingMode = supportsThinking && data.thinkingMode === true;
+      const streamer = thinkingMode ? undefined : new TextStreamer(instance.tokenizer, {
         skip_prompt: true,
         callback_function: text => self.postMessage({ requestId, type: 'chunk', text })
       });
       const generated = await instance(data.messages, {
-        max_new_tokens: 220, temperature: 0.7, do_sample: true, streamer
+        max_new_tokens: thinkingMode ? 384 : 220,
+        temperature: thinkingMode ? 0.6 : 0.7,
+        top_p: thinkingMode ? 0.95 : 0.8,
+        top_k: 20,
+        do_sample: true,
+        tokenizer_encode_kwargs: supportsThinking ? { enable_thinking: thinkingMode } : undefined,
+        ...(streamer ? { streamer } : {})
       });
       const content = generated[0]?.generated_text;
-      result = { answer: Array.isArray(content) ? content.at(-1)?.content || '' : String(content || '') };
+      const rawAnswer = Array.isArray(content) ? content.at(-1)?.content || '' : String(content || '');
+      const thinkMatch = thinkingMode ? rawAnswer.match(/<think>([\\s\\S]*?)<\\/think>/i) : null;
+      result = {
+        answer: thinkMatch ? rawAnswer.replace(thinkMatch[0], '').trim() : rawAnswer.replace(/<\\/?think>/gi, '').trim(),
+        thinking: thinkMatch ? thinkMatch[1].trim() : ''
+      };
     } else if (task.id === 'image-classify' || task.id === 'image-caption') {
       const url = URL.createObjectURL(data.image);
       try { result = await instance(url); } finally { URL.revokeObjectURL(url); }
