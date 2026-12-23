@@ -24,5 +24,5 @@ test('iPadOSを含むモバイル端末を判定する', () => {
 });
 
 test('テキスト先頭のBOMを除去する', async () => {
-  assert.equal(await readTextAttachment({ text: async () => '\\uFEFFhello' }), 'hello');
+  assert.equal(await readTextAttachment({ text: async () => '\uFEFFhello' }), 'hello');
 });
