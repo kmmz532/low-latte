@@ -151,3 +151,25 @@
  .prompt-suggestions button{padding:8px 10px}
  .chat-disclaimer{padding:2px 8px 5px}
 }
+
+/* Further reduce persistent metadata on functional screens */
+.models-page-heading{align-items:center;flex-direction:row;margin-bottom:14px}
+.models-page-heading h1{margin:0;font-size:22px}
+.models-page-heading .model-summary{padding:5px 9px;border:0;background:transparent}
+.models-page-heading .model-summary strong{font-size:12px;color:#929aab}
+.model-row .model-info code,.model-row .model-task{display:none}
+.model-row .model-info>.help-tip{margin-top:2px}
+.model-row .model-info{gap:5px}
+.model-row .model-info>strong{font-size:12px}
+.model-row-select{max-width:100%;width:min(340px,100%)}
+.chat-model-option-main{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 9px}
+.chat-model-option-main strong{grid-column:1}
+.chat-model-option-main>small{grid-column:1}
+.chat-model-option-main>.help-tip{grid-column:2;grid-row:1 / span 2;align-self:center}
+.chat-model-option-main .help-tip-content{left:auto;right:0;transform:none}
+@media(max-width:720px){
+ .models-page-heading h1{font-size:19px}
+ .model-row-select{width:100%}
+ .model-row .model-info{gap:5px}
+ .chat-model-option-main{grid-template-columns:minmax(0,1fr) auto}
+}
