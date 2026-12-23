@@ -28,6 +28,9 @@ function App() {
   const [progress, setProgress] = useState(null);
   const [error, setError] = useState('');
   const [loadedModels, setLoadedModels] = useState([]);
+  const [loadingModels, setLoadingModels] = useState([]);
+  const [modelQuery, setModelQuery] = useState('');
+  const [modelGroup, setModelGroup] = useState('すべて');
   const [device, setDevice] = useState('確認中');
   const [history, setHistory] = useState([]);
   const [messages, setMessages] = useState([]);
@@ -42,12 +45,13 @@ function App() {
   }, []);
 
   const filteredTasks = useMemo(() => TASKS.filter(t =>
-    (group === 'すべて' || t.group === group) &&
-    (t.name + t.desc).toLowerCase().includes(query.toLowerCase())
-  ), [group, query]);
+    (modelGroup === 'すべて' || t.group === modelGroup) &&
+    (t.name + t.desc + t.model + t.task).toLowerCase().includes(modelQuery.toLowerCase())
+  ), [modelGroup, modelQuery]);
 
   async function getPipeline(task) {
     if (pipelineRef.current[task.id]) return pipelineRef.current[task.id];
+    setLoadingModels(prev => prev.includes(task.id) ? prev : [...prev, task.id]);
     setProgress({ status: 'モデルを準備しています', value: 0 });
     try {
       const modelPipeline = await pipeline(task.task, task.model, {
@@ -64,6 +68,8 @@ function App() {
     } catch (e) {
       delete pipelineRef.current[task.id];
       throw e;
+    } finally {
+      setLoadingModels(prev => prev.filter(id => id !== task.id));
     }
   }
 
@@ -130,7 +136,7 @@ function App() {
         <div className="tool-grid">{TASKS.map(t => <button key={t.id} className="tool-card" onClick={() => openTask(t.id)}><div className={`tool-icon ${t.color}`}><Icon name={t.icon} /></div><div className="tool-card-title"><strong>{t.name}</strong>{loadedModels.includes(t.id) && <span className="ready-tag">準備済み</span>}</div><p>{t.desc}</p><div className="tool-card-foot"><span>{t.group}</span><Icon name="fa-arrow-up-right-from-square" /></div></button>)}</div>
         <div className="bottom-grid"><div className="info-panel"><div className="info-icon"><Icon name="fa-lock" /></div><div><strong>プライバシーを、デフォルトに。</strong><p>入力したテキストやファイルはブラウザ内で処理。AIモデルも端末にキャッシュされます。</p></div></div><div className="info-panel"><div className="info-icon blue"><Icon name="fa-microchip" /></div><div><strong>オープンなAIモデル</strong><p>Hugging Face Hubで公開されているモデルを活用。必要なモデルだけを読み込みます。</p></div></div></div>
       </section>}
-      {active === 'models' && <section className="page"><div className="page-heading"><div><span className="eyebrow muted-eyebrow">MODEL HUB</span><h1>モデルライブラリ</h1><p>利用するAIモデルと読み込み状態を確認できます。</p></div></div><div className="model-list">{TASKS.map(t => <div className="model-row" key={t.id}><div className={`tool-icon small ${t.color}`}><Icon name={t.icon}/></div><div className="model-info"><strong>{t.name}</strong><code>{t.model}</code></div><span className={loadedModels.includes(t.id) ? 'model-state ready' : 'model-state'}>{loadedModels.includes(t.id) ? '読み込み済み' : '未読み込み'}</span><button className="secondary-button" onClick={() => openTask(t.id)}>開く</button></div>)}</div><p className="model-note"><Icon name="fa-circle-info"/> モデルは初回実行時にHugging Faceからダウンロードされ、ブラウザキャッシュに保存されます。モデルの容量は種類によって異なります。</p></section>}
+      {active === 'models' && <section className="page"><div className="page-heading"><div><span className="eyebrow muted-eyebrow">MODEL HUB</span><h1>モデルライブラリ</h1><p>モデルを検索し、必要なものだけを読み込めます。</p></div><div className="model-summary"><strong>{loadedModels.length} <small>/ {TASKS.length}</small></strong><span>読み込み済み</span></div></div><div className="model-toolbar"><div className="model-search"><Icon name="fa-magnifying-glass"/><input value={modelQuery} onChange={e => setModelQuery(e.target.value)} placeholder="モデル名・用途・タスクで検索"/></div><div className="model-filters">{GROUPS.map(g => <button key={g} className={modelGroup === g ? 'selected' : ''} onClick={() => setModelGroup(g)}>{g}</button>)}</div></div><div className="model-list">{filteredTasks.map(t => <div className="model-row" key={t.id}><div className={`tool-icon small ${t.color}`}><Icon name={t.icon}/></div><div className="model-info"><strong>{t.name}</strong><code>{t.model}</code><span className="model-task">{t.task}</span></div><span className={loadedModels.includes(t.id) ? 'model-state ready' : loadingModels.includes(t.id) ? 'model-state loading' : 'model-state'}>{loadedModels.includes(t.id) ? '● 読み込み済み' : loadingModels.includes(t.id) ? '準備中…' : '未読み込み'}</span><button className="secondary-button" disabled={loadingModels.includes(t.id)} onClick={async () => {try {await getPipeline(t);} catch(e) {setError(e?.message || 'モデルの読み込みに失敗しました');} }}>{loadingModels.includes(t.id) ? '読込中' : loadedModels.includes(t.id) ? '準備済み' : '読み込む'}</button><button className="model-open" onClick={() => openTask(t.id)} aria-label={t.name + 'を開く'}><Icon name="fa-arrow-up-right-from-square"/></button></div>)}{filteredTasks.length === 0 && <div className="model-empty">該当するモデルがありません。</div>}</div><p className="model-note"><Icon name="fa-circle-info"/> モデルは初回読み込み時にHugging Faceから取得され、ブラウザキャッシュに保存されます。読み込み済み表示は現在のタブ内で有効です。</p>{error && <div className="error-box">{error}</div>}</section>}
       {activeTask && active !== 'home' && active !== 'models' && active !== 'chat' && <section className="page tool-page"><div className="page-heading"><div><span className="eyebrow muted-eyebrow">{activeTask.group.toUpperCase()} TOOL</span><h1>{activeTask.name}</h1><p>{activeTask.desc}</p></div><span className="model-chip"><Icon name="fa-cube"/>{activeTask.model}</span></div><div className="workbench"><div className="workbench-head"><div><strong><Icon name="fa-pen-to-square"/> 入力</strong><span>ブラウザ内で処理されます</span></div><button className="text-link" onClick={() => {setInput('');setOutput(null);setError('');}}>クリア</button></div><textarea className="input-area" value={input} onChange={e => setInput(e.target.value)} placeholder="ここに文章を入力してください..." /><div className="workbench-actions"><span className="char-count">{input.length.toLocaleString()} 文字</span><button className="primary-button" disabled={!input.trim() || loading} onClick={runTask}>{loading ? <><Icon name="fa-spinner" className="spin"/> 処理中...</> : <><Icon name="fa-play"/> 実行する</>}</button></div></div>
         {(progress || error || output) && <div className="result-panel"><div className="result-heading"><strong><Icon name="fa-wand-magic-sparkles"/> 結果</strong>{output && <button className="text-link" onClick={() => navigator.clipboard?.writeText(JSON.stringify(output,null,2))}><Icon name="fa-copy"/> コピー</button>}</div>{progress && <div className="progress-wrap"><div className="progress-label"><span>{progress.status}</span><span>{progress.value == null ? '' : progress.value + '%'}</span></div><div className="progress-track"><span style={{width: progress.value == null ? '35%' : progress.value + '%'}} /></div></div>}{error && <div className="error-box">{error}</div>}{output && <pre className="output">{JSON.stringify(output,null,2)}</pre>}</div>}
         <div className="model-footnote"><Icon name="fa-circle-info"/> 使用モデル: <a href={`https://huggingface.co/${activeTask.model}`} target="_blank" rel="noreferrer">{activeTask.model}</a></div>
