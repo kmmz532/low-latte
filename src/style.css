@@ -573,3 +573,14 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]) {
 .diagnostic-copy-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:7px 12px;border:1px solid #514b7d;border-radius:8px;background:#28243f;color:#d8d1ff;font:inherit;font-size:12px;font-weight:600;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .diagnostic-copy-button:active{background:#393257}
 .message-error-details pre{user-select:text;-webkit-user-select:text;overscroll-behavior:contain}
+
+
+/* 保存済みモデルの管理 */
+.settings-model-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.settings-model-list{display:grid;gap:7px;margin:10px 0}
+.settings-model-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid var(--border-color,#343a4a);border-radius:9px;background:var(--surface-2,#171b26)}
+.settings-model-row>div{display:grid;gap:4px;min-width:0}
+.settings-model-row strong{font-size:11px;overflow-wrap:anywhere}
+.settings-model-row small{font-size:10px;color:var(--text-secondary,#9ca6ba)}
+.settings-model-row button{flex:none}
+@media(max-width:720px){.settings-model-row{align-items:flex-start}.settings-model-row strong{font-size:10px}}
