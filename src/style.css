@@ -91,3 +91,63 @@
 @media(max-width:720px){.tool-toggle{align-self:flex-start}.chat-heading-actions{gap:8px}.chat-heading-actions .chat-clear{margin-left:auto}}
 
 .tool-model-details{display:flex;flex-direction:column;gap:5px;max-width:420px;color:#9ca5b7;font-size:9px;line-height:1.55}.tool-model-details span{overflow-wrap:anywhere}@media(max-width:720px){.tool-model-details{max-width:100%;flex-basis:100%}}
+
+
+/* Compact functional pages and contextual help */
+.help-tip{position:relative;display:inline-flex;align-items:center;vertical-align:middle;flex:none}
+.help-tip-trigger{width:22px;height:22px;display:inline-grid;place-items:center;border:1px solid #454b5d;border-radius:50%;background:#171b26;color:#aeb6c8;font-size:10px;cursor:pointer}
+.help-tip-trigger:hover,.help-tip-trigger:focus-visible,.help-tip.is-open .help-tip-trigger{border-color:#8b7df0;color:#d0c8ff;outline:none}
+.help-tip-content{display:none;position:absolute;z-index:80;left:50%;bottom:calc(100% + 9px);transform:translateX(-50%);width:min(300px,calc(100vw - 42px));padding:11px 13px;border:1px solid #41475a;border-radius:10px;background:#1a1e2a;color:#d4d8e3;box-shadow:0 12px 35px #000a;font-size:11px;font-weight:400;line-height:1.75;white-space:normal;text-align:left}
+.help-tip:hover .help-tip-content,.help-tip:focus-within .help-tip-content,.help-tip.is-open .help-tip-content{display:block}
+.tool-page-heading{align-items:center;flex-direction:row;gap:16px;margin-bottom:16px}
+.tool-page-title{display:flex;align-items:center;gap:9px;min-width:0}
+.tool-page-title h1{margin:0;font-size:23px}
+.tool-page .page-heading{margin-bottom:16px}
+.tool-page .tool-model-picker{align-items:center;justify-content:flex-end}
+.tool-page .tool-model-picker label{gap:4px}
+.tool-page .tool-model-picker select{min-width:170px}
+.workbench-head{padding:10px 15px}
+.workbench-head>div{display:block}
+.workbench-head strong{font-size:11px}
+.model-details{display:none}
+.model-info>.help-tip{margin-top:3px}
+.model-footnote{display:flex;justify-content:flex-end;margin-top:9px}
+.model-footnote .help-tip-content{left:auto;right:0;transform:none}
+.chat-page{height:calc(100dvh - 68px);min-height:0}
+.chat-page .page-heading{margin-bottom:12px;align-items:center;flex-direction:row;gap:10px}
+.chat-page-title h1{font-size:20px;margin:0}
+.chat-heading-actions{align-items:center;gap:7px}
+.chat-model-picker{min-width:min(280px,100%)}
+.chat-model-label{font-size:9px}
+.chat-model-trigger{min-height:43px}
+.chat-clear{padding:8px 9px;font-size:10px}
+.chat-empty{min-height:200px}
+.chat-empty-icon{width:48px;height:48px;font-size:19px}
+.chat-empty h2{font-size:16px;margin:12px 0 0}
+.chat-disclaimer{display:flex;justify-content:flex-end;padding:3px 12px 8px}
+.chat-disclaimer .help-tip-content{left:auto;right:0;transform:none}
+@media(max-width:720px){
+ .tool-page-heading{align-items:flex-start;flex-direction:column;gap:10px}
+ .tool-page-title h1{font-size:20px}
+ .tool-page .tool-model-picker{width:100%;justify-content:flex-start;align-items:center;gap:8px}
+ .tool-page .tool-model-picker label{flex:1;min-width:0}
+ .tool-page .tool-model-picker select{width:100%;min-width:0}
+ .chat-page{height:calc(100dvh - 58px);padding-top:14px;padding-bottom:8px}
+ .chat-page .page-heading{align-items:stretch;flex-direction:column;gap:9px;margin-bottom:10px}
+ .chat-page-title h1{display:none}
+ .chat-heading-actions{width:100%;align-items:center;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:7px}
+ .chat-model-picker{min-width:0}
+ .chat-model-trigger{min-height:48px;padding:7px 9px}
+ .chat-model-trigger-copy strong{font-size:10px}
+ .chat-model-trigger-copy small{font-size:8px}
+ .tool-toggle{padding:7px 8px;font-size:9px}
+ .chat-clear{width:34px;height:34px;overflow:hidden;justify-content:center;padding:0;font-size:0;gap:0}
+ .chat-clear i{font-size:12px}
+ .chat-window{min-height:0}
+ .chat-empty{min-height:160px}
+ .chat-empty-icon{width:42px;height:42px}
+ .chat-empty h2{font-size:14px}
+ .prompt-suggestions{margin-top:12px;max-width:100%}
+ .prompt-suggestions button{padding:8px 10px}
+ .chat-disclaimer{padding:2px 8px 5px}
+}
