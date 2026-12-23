@@ -30,7 +30,7 @@ const MODEL_OPTIONS = {
   {id:'onnx-community/granite-4.0-1b-ONNX-web',label:'IBM Granite 4.0 1B（多言語・珍しい）'},
   {id:'onnx-community/Apertus-v1.1-1.5B-Instruct-ONNX',label:'Apertus 1.5B（多言語・研究向け）'},
   {id:'onnx-community/LFM2-2.6B-ONNX',label:'Liquid LFM2 2.6B（高性能・大容量）'},
-  {id:'onnx-community/NuExtract-1.5-tiny-ONNX',label:'NuExtract Tiny（情報抽出特化）'},
+  {id:'onnx-community/sarashina2.2-0.5b-instruct-v0.1-ONNX',label:'Sarashina 2.2 0.5B（日本製・日本語特化）'},
   {id:'onnx-community/Qwen2-0.5B-Instruct-ONNX',label:'Qwen2 0.5B（軽量・旧世代）'}
 ],
  summarize: [

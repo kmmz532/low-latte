@@ -27,9 +27,13 @@ async function getPipeline(task, requestId, preferredDevice) {
   }
   const preferred = self.navigator?.gpu ? 'webgpu' : 'wasm';
   const requested = !preferredDevice || preferredDevice === 'auto' ? preferred : preferredDevice;
+  const MODEL_DTYPES = {
+    'onnx-community/Qwen3-0.6B-ONNX': 'q4f16',
+    'onnx-community/Llama-3.2-1B-Instruct-q4f16': 'q4f16'
+  };
   const create = device => pipeline(task.task, task.model, {
     device,
-    dtype: task.id === 'chat' ? 'q4' : 'q8',
+    dtype: task.id === 'chat' ? (MODEL_DTYPES[task.model] || 'q4') : 'q8',
     progress_callback: progress => self.postMessage({ requestId, type: 'progress', progress })
   });
   let device = requested;
