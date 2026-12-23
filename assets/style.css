@@ -1062,3 +1062,35 @@ body.is-pane-resizing * {
   .editor-actions .button { min-height: 38px; }
   #sql-editor { min-height: 140px; max-height: 42dvh; }
 }
+
+
+/* Mobile SQL toolbar: keep the title, tools menu and primary action on one row. */
+@media (max-width: 900px) {
+  .editor-card .section-heading {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .editor-card .section-heading h2 {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .editor-card .editor-actions {
+    display: flex;
+    flex: 0 0 auto;
+    width: auto;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .editor-card .editor-tools-menu { flex: 0 0 auto; }
+  .editor-card .run-button {
+    grid-column: auto;
+    flex: 0 0 auto;
+    min-width: 88px;
+    min-height: 40px;
+  }
+}
