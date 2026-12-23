@@ -52,7 +52,7 @@ function App() {
     try {
       const modelPipeline = await pipeline(task.task, task.model, {
         device: navigator.gpu ? 'webgpu' : 'wasm',
-        dtype: 'q8',
+        dtype: task.id === 'chat' ? 'q4' : 'q8',
         progress_callback: p => {
           if (p.status === 'progress') setProgress({ status: 'モデルをダウンロード中', value: Math.round(p.progress || 0) });
           else setProgress({ status: p.status === 'ready' ? 'モデル準備完了' : 'モデルを準備しています', value: p.status === 'ready' ? 100 : null });
