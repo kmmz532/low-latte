@@ -43,7 +43,6 @@ async function getPipeline(task, requestId, preferredDevice) {
     'onnx-community/Llama-3.2-1B-Instruct-q4f16': 'q4f16'
   };
   const isPlamoTranslate = task.id === 'translate' && task.model === 'RemydreScarlet/plamo-3-translate-0.8b-onnx';
-  if (isPlamoTranslate) device = 'wasm';
   const create = async device => {
     const options = {
       device,
@@ -59,7 +58,7 @@ async function getPipeline(task, requestId, preferredDevice) {
   };
   // モバイルでは新モデルを読み込む前に古いモデルを解放し、メモリの二重確保を防ぐ。
   while (pipelines.size >= MAX_CACHED_PIPELINES) await disposePipeline(pipelines.keys().next().value);
-  let device = requested;
+  let device = isPlamoTranslate ? 'wasm' : requested;
   let instance;
   try {
     instance = await create(device);
@@ -131,11 +130,11 @@ async function handleMessage(message) {
         [{ role: 'user', content: data.input }],
         { target_lang: data.targetLanguage || 'en', add_generation_prompt: true, tokenize: false }
       );
-      const prompt = String(template).replace(/^<\\|plamo:bos\\|>/, '');
+      const prompt = String(template).replace(/^<\|plamo:bos\|>/, '');
       const generated = await instance(prompt, { max_new_tokens: 512, do_sample: false });
       const fullText = generated[0]?.generated_text || '';
       const translated = String(fullText).startsWith(prompt) ? String(fullText).slice(prompt.length) : String(fullText);
-      result = { text: translated.replace(/<\\|plamo:[^|]+\\|>/g, '').trim() };
+      result = { text: translated.replace(/<\|plamo:[^|]+\|>/g, '').trim() };
     } else if (task.id === 'translate' || task.id === 'sentiment') {
       result = await instance(data.input);
     } else {
