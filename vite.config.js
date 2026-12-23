@@ -31,8 +31,13 @@ export default defineConfig({
       workbox: {
         cleanupOutdatedCaches: true,
         navigateFallback: 'index.html',
-        globPatterns: ['**/*.{js,css,html,svg,webmanifest,woff2,mjs,wasm}'],
+        globPatterns: ['**/*.{js,css,html,svg,webmanifest,woff2}'],
         runtimeCaching: [
+          {
+            urlPattern: /\/onnx-runtime\/.*\.(mjs|wasm)$/i,
+            handler: 'CacheFirst',
+            options: { cacheName: 'lumo-onnx-runtime', cacheableResponse: { statuses: [0, 200] }, expiration: { maxEntries: 4, maxAgeSeconds: 31536000 } }
+          },
           {
             urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
             handler: 'CacheFirst',
