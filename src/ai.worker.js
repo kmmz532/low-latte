@@ -486,9 +486,32 @@ async function handleMessage(message) {
           previousDevice: 'webgpu'
         });
         await disposeAfterDeviceLoss(pipelineKey);
-        ({ instance, device } = await getPipeline(task, requestId, 'wasm'));
-        self.postMessage({ requestId, type: 'loaded', device, pipelineKey });
-        generated = await runChat(instance, false);
+        try {
+          ({ instance, device } = await getPipeline(task, requestId, 'wasm'));
+          self.postMessage({ requestId, type: 'loaded', device, pipelineKey });
+          generated = await runChat(instance, false);
+        } catch (wasmError) {
+          const fallbackFailure = wasmError instanceof Error ? wasmError : new Error(String(wasmError));
+          fallbackFailure.diagnostic = {
+            ...(fallbackFailure.diagnostic || {}),
+            model: task.model,
+            task: task.id,
+            phase: 'generating',
+            attemptedBackends: ['webgpu', 'wasm'],
+            webgpu: describeRuntimeError(gpuError),
+            wasm: describeRuntimeError(wasmError),
+            failure: {
+              category: 'webgpu-device-lost-wasm-fallback-failed',
+              summary: 'WebGPUデバイス喪失後、WASMへの切り替えにも失敗しました。',
+              likelyCauses: [
+                'WebGPU側のGPUデバイス喪失（ブラウザ・GPUドライバー・GPUリソース管理）',
+                'WASM側のモデル実行エラーまたは端末メモリ不足'
+              ],
+              certainty: 'WebGPUデバイス喪失は確定、WASM側の原因は未確定'
+            }
+          };
+          throw fallbackFailure;
+        }
       }
       const content = generated[0]?.generated_text;
       const lastMessage = Array.isArray(content) ? content.at(-1) : null;
