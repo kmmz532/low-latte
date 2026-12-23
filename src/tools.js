@@ -24,8 +24,8 @@ export const TOOL_DEFINITIONS = [
 
 function calculate(source) {
   if (typeof source !== 'string' || !source.trim() || source.length > 160) throw new Error('数式は1〜160文字で入力してください。');
-  const compact = source.replace(/\\s+/g, '');
-  const tokens = compact.match(/(?:\\d+(?:\\.\\d*)?|\\.\\d+|[()+\\-*/%^])/g) || [];
+  const compact = source.replace(/\s+/g, '');
+  const tokens = compact.match(/(?:\d+(?:\.\d*)?|\.\d+|[()+\-*/%^])/g) || [];
   if (tokens.join('') !== compact) throw new Error('数式に使用できない文字が含まれています。');
   let index = 0;
   let operations = 0;
@@ -40,7 +40,7 @@ function calculate(source) {
       return value;
     }
     const token = take();
-    if (token == null || !/^(?:\\d+(?:\\.\\d*)?|\\.\\d+)$/.test(token)) throw new Error('数式の形式が正しくありません。');
+    if (token == null || !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(token)) throw new Error('数式の形式が正しくありません。');
     return Number(token);
   }
   function power() {
@@ -79,7 +79,7 @@ function calculate(source) {
 
 export function parseToolCall(text) {
   if (typeof text !== 'string') return null;
-  const matches = [...text.matchAll(/<tool_call>\\s*([\\s\\S]*?)\\s*<\\/tool_call>/g)];
+  const matches = [...text.matchAll(/<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/g)];
   if (matches.length !== 1) return null;
   try {
     const call = JSON.parse(matches[0][1]);

@@ -134,7 +134,7 @@ function getTaskModelDetails(modelId, taskId) {
   else if (/multilingual-e5/.test(modelId)) { originalDeveloper = 'Microsoft'; country = 'アメリカ'; }
   else if (/bge-small/.test(modelId)) { originalDeveloper = 'BAAI'; country = '中国'; }
   else if (/resnet-50/.test(modelId)) { originalDeveloper = 'Microsoft Research'; country = 'アメリカ'; }
-  const params = modelId.match(/(\\d+(?:\\.\\d+)?)([BM])/i);
+  const params = modelId.match(/(\d+(?:\.\d+)?)([BM])/i);
   const amount = params ? Number(params[1]) * (params[2].toUpperCase() === 'M' ? 0.001 : 1) : null;
   const size = taskId === 'audio-speech' ? '追加DLなし' : amount == null ? 'モデルカードで要確認' : '約' + (amount * 1.05 + 0.12).toFixed(2) + ' GB（概算）';
   return {
@@ -398,8 +398,8 @@ function App() {
       const task = { ...TASKS[0], model: selectedModels.chat || TASKS[0].model };
       const conversation = [...messages, { role: 'user', text }];
       const toolGuide = toolsEnabled
-        ? '\\n利用可能なローカルツール:\\n' + TOOL_DEFINITIONS.map(tool => JSON.stringify(tool)).join('\\n') +
-          '\\nツールが必要な場合だけ、次の形式を1つだけ出力してください: <tool_call>{"name":"calculator","arguments":{"expression":"(12+3)*4"}}</tool_call> または <tool_call>{"name":"datetime","arguments":{}}</tool_call>。ツール要求を出したら他の文章を付けずに終了してください。ツールが不要なら通常どおり回答してください。'
+        ? '\n利用可能なローカルツール:\n' + TOOL_DEFINITIONS.map(tool => JSON.stringify(tool)).join('\n') +
+          '\nツールが必要な場合だけ、次の形式を1つだけ出力してください: <tool_call>{"name":"calculator","arguments":{"expression":"(12+3)*4"}}</tool_call> または <tool_call>{"name":"datetime","arguments":{}}</tool_call>。ツール要求を出したら他の文章を付けずに終了してください。ツールが不要なら通常どおり回答してください。'
         : '';
       const prompt = [
         { role: 'system', content: 'あなたは親切で正確な日本語アシスタントです。簡潔で正確に回答してください。' + toolGuide },
@@ -424,7 +424,7 @@ function App() {
           const followup = [
             ...prompt,
             { role: 'assistant', content: first.answer },
-            { role: 'user', content: '【ローカルツール実行結果】\\n' + JSON.stringify(toolResult) + '\\nこの結果を使って、ユーザーへの回答を日本語で簡潔に作成してください。ツールは追加実行しないでください。' }
+            { role: 'user', content: '【ローカルツール実行結果】\n' + JSON.stringify(toolResult) + '\nこの結果を使って、ユーザーへの回答を日本語で簡潔に作成してください。ツールは追加実行しないでください。' }
           ];
           const finalResult = await workerRequest('chat', task, { messages: followup }, [], streamIntoMessage);
           if (!streamedText && finalResult.answer) {
