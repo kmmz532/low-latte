@@ -117,3 +117,21 @@ test('失敗通知コールバックが例外を投げても保留要求を解�
   assert.equal(worker.terminated, true);
   assert.equal(client.pending.size, 0);
 });
+
+test('Workerのエラー名とエラーコードを呼び出し元へ引き継ぐ', async () => {
+  const worker = new FakeWorker();
+  const client = new WorkerClient({ createWorker: () => worker });
+  const pending = client.request('infer', task);
+  worker.emit({
+    type: 'error', requestId: 1, error: '推論に失敗しました。',
+    errorName: 'RuntimeError', errorCode: 139297648
+  });
+  await assert.rejects(pending, error => {
+    assert.equal(error.name, 'RuntimeError');
+    assert.equal(error.code, 139297648);
+    assert.match(error.message, /推論に失敗しました/);
+    return true;
+  });
+  assert.equal(client.pending.size, 0);
+  client.dispose();
+});
