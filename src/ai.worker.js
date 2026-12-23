@@ -7,7 +7,14 @@ const pipelines = new Map();
 const isMobile = /Android|iPhone|iPad|iPod/i.test(self.navigator?.userAgent || '')
   || (self.navigator?.platform === 'MacIntel' && (self.navigator?.maxTouchPoints || 0) > 1);
 const MAX_CACHED_PIPELINES = isMobile ? 1 : 2;
-if (isMobile && env.backends?.onnx?.wasm) env.backends.onnx.wasm.numThreads = 1;
+if (env.backends?.onnx?.wasm) {
+  // ONNX RuntimeのWASMランタイムを同一オリジンから読み込み、CDN障害を回避する。
+  env.backends.onnx.wasm.wasmPaths = {
+    mjs: new URL('../onnx-runtime/ort-wasm-simd-threaded.jsep.mjs', import.meta.url).href,
+    wasm: new URL('../onnx-runtime/ort-wasm-simd-threaded.jsep.wasm', import.meta.url).href
+  };
+  if (isMobile) env.backends.onnx.wasm.numThreads = 1;
+}
 
 async function disposePipeline(key) {
   const entry = pipelines.get(key);
