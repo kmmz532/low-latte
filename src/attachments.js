@@ -3,7 +3,7 @@ export const MAX_CHAT_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
 export function getAttachmentSizeLimit(file) {
   if (file?.type?.startsWith('image/')) return 8 * 1024 * 1024;
-  if (file?.type === 'application/pdf' || /\\.pdf$/i.test(file?.name || '')) return 5 * 1024 * 1024;
+  if (file?.type === 'application/pdf' || /\.pdf$/i.test(file?.name || '')) return 5 * 1024 * 1024;
   return 1 * 1024 * 1024;
 }
 
