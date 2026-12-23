@@ -39,21 +39,32 @@ function getOnnxRuntimeInfo(runtimeEnv = env, runtimeName = 'transformers-v3') {
     wasmThreads: onnx?.wasm?.numThreads ?? null
   };
 }
+const MAX_RUNTIME_LOG_TEXT = 2400;
+function normalizeRuntimeLogValue(value) {
+  if (value instanceof Error) return { name: value.name, message: value.message, stack: value.stack || null };
+  if (value == null || ['number', 'boolean'].includes(typeof value)) return value;
+  if (typeof value === 'string') return value.length > MAX_RUNTIME_LOG_TEXT ? value.slice(0, MAX_RUNTIME_LOG_TEXT) + '…[truncated]' : value;
+  try { return JSON.parse(JSON.stringify(value)); } catch { return String(value).slice(0, MAX_RUNTIME_LOG_TEXT); }
+}
+function isShaderSourceLog(args) {
+  const first = args.find(value => typeof value === 'string');
+  if (typeof first !== 'string') return false;
+  return /^(?:@group\(|@binding\(|struct Uniforms|alias \w+_t\s*=|var<workgroup>|@compute|fn main\(|\s{2,}(?:let|var|if|for|workgroupBarrier|sum_|offset\s*=))/m.test(first)
+    || first.includes('=== WebGPU Shader code');
+}
 for (const level of ['error', 'warn', 'info', 'debug']) {
   const original = console[level]?.bind(console) || (() => {});
   console[level] = (...args) => {
     try {
-      self.postMessage({
+      // ORT verbose mode can print hundreds of WGSL source lines as console errors.
+      // Keep operational messages and suppress shader source to preserve useful diagnostics.
+      if (!isShaderSourceLog(args)) self.postMessage({
         type: 'runtime-log',
         requestId: activeRequestId,
         entry: {
           at: new Date().toISOString(),
           type: 'worker.console.' + level,
-          detail: args.map(value => {
-            if (value instanceof Error) return { name: value.name, message: value.message, stack: value.stack || null };
-            if (value == null || ['string', 'number', 'boolean'].includes(typeof value)) return value;
-            try { return JSON.parse(JSON.stringify(value)); } catch { return String(value); }
-          })
+          detail: args.map(normalizeRuntimeLogValue)
         }
       });
     } catch {}
@@ -391,6 +402,20 @@ async function getPipeline(task, requestId, preferredDevice) {
   return entry;
 }
 
+function isWebGpuDeviceLost(error) {
+  const description = describeRuntimeError(error);
+  const message = [description?.message, description?.cause?.message, String(error)].filter(Boolean).join(' ');
+  return /device.?is.?lost|device lost|mapAsync.*(?:lost|failed)|GPUDeviceLost/i.test(message);
+}
+
+async function disposeAfterDeviceLoss(pipelineKey) {
+  const entry = pipelines.get(pipelineKey);
+  pipelines.delete(pipelineKey);
+  try { await entry?.instance?.dispose?.(); } catch (error) {
+    emitRuntimeLog(activeRequestId, 'onnx.pipeline.dispose-after-device-loss.failure', describeRuntimeError(error));
+  }
+}
+
 async function handleMessage(message) {
   const { requestId, action, task, data = {}, preferredDevice } = message;
   activeRequestId = requestId;
@@ -400,7 +425,7 @@ async function handleMessage(message) {
       self.postMessage({ requestId, type: 'result', result: { disposed: true } });
       return;
     }
-    const { instance, device } = await getPipeline(task, requestId, preferredDevice);
+    let { instance, device } = await getPipeline(task, requestId, preferredDevice);
     const pipelineKey = task.id + ':' + task.model;
     self.postMessage({ requestId, type: 'loaded', device, pipelineKey });
     if (action === 'load') return;
@@ -409,21 +434,57 @@ async function handleMessage(message) {
     if (action === 'chat') {
       const supportsThinking = /^onnx-community\/Qwen3-/i.test(task.model);
       const thinkingMode = supportsThinking && data.thinkingMode === true;
-      const streamer = thinkingMode ? undefined : new TextStreamer(instance.tokenizer, {
-        skip_prompt: true,
-        callback_function: text => self.postMessage({ requestId, type: 'chunk', text })
-      });
       const isLfm25 = /(?:onnx-community|LiquidAI)\/LFM2\.5-/i.test(task.model);
-      const generated = await instance(data.messages, {
+      const isLfm25MobileFallbackCandidate = isLfm25 && !/LFM2\.5-1\.2B-JP-202606/i.test(task.model);
+      const generationOptions = {
         max_new_tokens: thinkingMode ? 384 : (isLfm25 ? 180 : 220),
         temperature: thinkingMode ? 0.6 : (isLfm25 ? 0.1 : 0.7),
         top_p: thinkingMode ? 0.95 : (isLfm25 ? 1 : 0.8),
         top_k: isLfm25 ? 50 : 20,
         repetition_penalty: isLfm25 ? 1.05 : 1,
         do_sample: true,
-        tokenizer_encode_kwargs: supportsThinking ? { enable_thinking: thinkingMode } : undefined,
-        ...(streamer ? { streamer } : {})
-      });
+        tokenizer_encode_kwargs: supportsThinking ? { enable_thinking: thinkingMode } : undefined
+      };
+      let streamedText = '';
+      let generated;
+      const runChat = async (activeInstance, bufferOnly) => {
+        streamedText = '';
+        const streamer = thinkingMode ? undefined : new TextStreamer(activeInstance.tokenizer, {
+          skip_prompt: true,
+          callback_function: text => {
+            streamedText += text;
+            if (!bufferOnly) self.postMessage({ requestId, type: 'chunk', text });
+          }
+        });
+        return activeInstance(data.messages, { ...generationOptions, ...(streamer ? { streamer } : {}) });
+      };
+      try {
+        // Buffer GPU tokens until completion. If the GPU is lost, partial output is discarded
+        // before retrying on WASM, preventing duplicated or mixed answers in the chat.
+        generated = await runChat(instance, device === 'webgpu' && isLfm25MobileFallbackCandidate);
+        if (device === 'webgpu' && isLfm25MobileFallbackCandidate && streamedText) {
+          self.postMessage({ requestId, type: 'chunk', text: streamedText });
+        }
+      } catch (gpuError) {
+        if (!(device === 'webgpu' && isLfm25MobileFallbackCandidate && isWebGpuDeviceLost(gpuError))) throw gpuError;
+        emitRuntimeLog(requestId, 'onnx.generation.webgpu-device-lost', {
+          error: describeRuntimeError(gpuError),
+          fallback: 'wasm',
+          fallbackDtype: 'q4'
+        });
+        self.postMessage({
+          requestId,
+          type: 'phase',
+          stage: 'fallback',
+          status: 'GPUデバイスが失われたため、WASMへ切り替えて再試行しています',
+          device: 'wasm',
+          previousDevice: 'webgpu'
+        });
+        await disposeAfterDeviceLoss(pipelineKey);
+        ({ instance, device } = await getPipeline(task, requestId, 'wasm'));
+        self.postMessage({ requestId, type: 'loaded', device, pipelineKey });
+        generated = await runChat(instance, false);
+      }
       const content = generated[0]?.generated_text;
       const lastMessage = Array.isArray(content) ? content.at(-1) : null;
       const rawAnswer = lastMessage?.content || String(content || '');
