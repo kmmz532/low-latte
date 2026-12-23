@@ -18,7 +18,7 @@ export const MODEL_OPTIONS = {
  chat: [
   {id:'onnx-community/SmolLM-135M-Instruct-ONNX',label:'SmolLM 135M（超軽量・実験）'},
   {id:'Xenova/OpenELM-270M-Instruct',label:'OpenELM 270M（超軽量・珍しい）'},
-  {id:'onnx-community/LFM2.5-350M-ONNX',label:'Liquid LFM2.5 350M（軽量・多言語）'},
+  {id:'onnx-community/LFM2.5-350M-ONNX',label:'Liquid LFM2.5 350M（実験・多言語）'},
   {id:'onnx-community/SmolLM2-360M-Instruct',label:'SmolLM2 360M（軽量）'},
   {id:'onnx-community/Qwen2.5-0.5B-Instruct',label:'Qwen2.5 0.5B（軽量・日本語向け）'},
   {id:'onnx-community/Qwen3-0.6B-ONNX',label:'Qwen3 0.6B（軽量・新世代）'},
@@ -82,7 +82,7 @@ export function getModelDetails(modelId) {
   const catalog = {
     'onnx-community/SmolLM-135M-Instruct-ONNX': {country:'アメリカ',developer:'Hugging Face',focus:'超軽量。短い質問や簡単な文章生成向け。',description:'メモリを抑えて動かしたい端末向けの小型モデル。複雑な指示には不向き。'},
     'Xenova/OpenELM-270M-Instruct': {country:'アメリカ',developer:'Apple',focus:'研究・軽量推論',description:'Appleが公開した効率重視の小型言語モデル。実験的な用途にも。'},
-    'onnx-community/LFM2.5-350M-ONNX': {country:'アメリカ',developer:'Liquid AI',focus:'軽量・多言語',description:'Liquid AIの小型モデル。応答速度や端末内実行を重視。'},
+    'onnx-community/LFM2.5-350M-ONNX': {country:'アメリカ',developer:'Liquid AI',focus:'軽量・日本語を含む9言語・実験',description:'350Mパラメータのエッジ向けモデル。ONNX配布リポジトリ全体は約3.24GBあり、実際の取得量は量子化ファイルと実行環境に依存します。Galaxy S22での動作・WASM互換性は未検証です。'},
     'onnx-community/SmolLM2-360M-Instruct': {country:'フランス',developer:'Hugging Face',focus:'軽量・日常的な指示',description:'小型ながら要約や簡単な会話などを狙ったモデル。'},
     'onnx-community/Qwen2.5-0.5B-Instruct': {country:'中国',developer:'Alibaba Cloud（Qwenチーム）',focus:'軽量・多言語',description:'小型Qwen。日本語を含む多言語の簡単な会話や指示に。'},
     'onnx-community/Qwen3-0.6B-ONNX': {country:'中国',developer:'Alibaba Cloud（Qwenチーム）',focus:'軽量・推論',description:'Qwen3世代の小型モデル。短い質問や推論タスクを試したい場合に。'},
@@ -103,7 +103,7 @@ export function getModelDetails(modelId) {
   const params = match ? Number(match[1]) * (match[2].toUpperCase() === 'M' ? 0.001 : 1) : null;
   const estimate = params == null ? null : params * 0.72 + 0.08;
   const format = n => n >= 1 ? n.toFixed(1) + ' GB' : Math.round(n * 1024) + ' MB';
-  const size = modelId.includes('TinySwallow') ? '約1.06 GB' : estimate == null ? '要確認' : format(Math.max(0.08, estimate * 0.82)) + '〜' + format(estimate * 1.18);
+  const size = modelId.includes('LFM2.5-350M') ? '配布構成により変動（リポジトリ全体約3.24 GB）' : modelId.includes('TinySwallow') ? '約1.06 GB' : estimate == null ? '要確認' : format(Math.max(0.08, estimate * 0.82)) + '〜' + format(estimate * 1.18);
   const quant = modelId.includes('q4f16') || modelId.includes('Qwen3-0.6B-ONNX') ? 'Q4 + FP16（設定）' : 'Q4（設定）';
   return { ...known, origin:known.country + '・' + known.developer, quant, size, estimateNote:'推定値。実際のダウンロード容量は配布ファイルにより異なります。' };
 }
@@ -153,8 +153,8 @@ export function getTaskModelDetails(modelId, taskId) {
 
 export function getChatModelProfile(model) {
   const id = model.id;
-  const japanese = /sarashina|tinyswallow|qwen/i.test(id);
-  const experimental = /Instruct-ONNX|DQ-ONNX|OpenELM|Apertus|granite/i.test(id);
+  const japanese = /sarashina|tinyswallow|qwen|lfm2\.5/i.test(id);
+  const experimental = /Instruct-ONNX|DQ-ONNX|OpenELM|Apertus|granite|LFM2\.5/i.test(id);
   const params = id.match(/(\d+(?:\.\d+)?)([BM])/i);
   const size = params ? Number(params[1]) * (params[2].toUpperCase() === 'M' ? 1 : 1000) : 9999;
   const tier = size <= 400 ? '超軽量' : size <= 1000 ? '軽量' : '標準';
