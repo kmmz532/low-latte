@@ -110,6 +110,7 @@ function App() {
   const workerClientRef = useRef(null);
   const activeRequestRef = useRef(null);
   const operationAbortRef = useRef(null);
+  const ocrWorkerRef = useRef(null);
   const activeTaskBase = TASKS.find(t => t.id === active);
   const activeTask = activeTaskBase ? { ...activeTaskBase, model: selectedModels[activeTaskBase.id] || activeTaskBase.model } : null;
 
@@ -219,6 +220,9 @@ function App() {
   function cancelCurrentOperation() {
     if (activeRequestRef.current === 'chat') setMessages(prev => prev.filter(message => message.role !== 'assistant' || message.text));
     operationAbortRef.current?.abort();
+    const ocrWorker = ocrWorkerRef.current;
+    ocrWorkerRef.current = null;
+    ocrWorker?.terminate().catch(() => {});
     if (workerClientRef.current?.worker) workerClientRef.current.cancel();
     activeRequestRef.current = null;
     setLoading(false);
@@ -311,8 +315,12 @@ function App() {
             corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0',
             langPath: 'https://tessdata.projectnaptha.com/4.0.0'
           });
+          ocrWorkerRef.current = ocrWorker;
+          throwIfAborted(controller.signal);
         }
+        throwIfAborted(controller.signal);
         const result = await ocrWorker.recognize(blob);
+        throwIfAborted(controller.signal);
         return result.data.text.trim();
       };
       for (let index = 0; index < attachments.length; index++) {
@@ -330,7 +338,9 @@ function App() {
             // モバイルではOCRと画像説明モデルを同時に動かさず、メモリ使用量を抑える。
             ocrResult = (await Promise.allSettled([recognize(file)]))[0];
             await ocrWorker?.terminate().catch(() => {});
+            if (ocrWorkerRef.current === ocrWorker) ocrWorkerRef.current = null;
             ocrWorker = null;
+            throwIfAborted(controller.signal);
             captionResult = (await Promise.allSettled([
               workerRequest('run', { ...captionTask, model: captionModel }, { image: file })
             ]))[0];
@@ -340,6 +350,7 @@ function App() {
               workerRequest('run', { ...captionTask, model: captionModel }, { image: file })
             ]);
           }
+          throwIfAborted(controller.signal);
           if (captionResult.status === 'rejected') throw captionResult.reason;
           const ocrText = ocrResult.status === 'fulfilled' ? ocrResult.value : '';
           const captionData = captionResult.value;
@@ -351,12 +362,16 @@ function App() {
         } else if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
           setProgress({ status: (index + 1) + '/' + attachments.length + ': PDFを解析しています', value: null });
           const pdf = await getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+          throwIfAborted(controller.signal);
           if (pdf.numPages > 20) throw new Error(file.name + ': PDFは20ページまで対応しています。');
           const pages = [];
           let ocrPages = 0;
           for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+            throwIfAborted(controller.signal);
             const page = await pdf.getPage(pageNumber);
+            throwIfAborted(controller.signal);
             const textContent = await page.getTextContent();
+            throwIfAborted(controller.signal);
             let pageText = textContent.items.map(item => item.str || '').join(' ').trim();
             if (!pageText && ocrPages < 10) {
               ocrPages++;
@@ -366,10 +381,15 @@ function App() {
               canvas.height = Math.ceil(viewport.height);
               const context = canvas.getContext('2d', { willReadFrequently: true });
               await page.render({ canvasContext: context, viewport }).promise;
+              throwIfAborted(controller.signal);
               const imageBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-              if (imageBlob) pageText = await recognize(imageBlob);
-              canvas.width = 0;
-              canvas.height = 0;
+              try {
+                if (imageBlob) pageText = await recognize(imageBlob);
+              } finally {
+                canvas.width = 0;
+                canvas.height = 0;
+              }
+              throwIfAborted(controller.signal);
             }
             if (pageText) pages.push('[ページ ' + pageNumber + ']\n' + pageText);
             page.cleanup();
@@ -456,6 +476,7 @@ function App() {
       }
     } finally {
       await ocrWorker?.terminate().catch(() => {});
+      if (ocrWorkerRef.current === ocrWorker) ocrWorkerRef.current = null;
       if (operationAbortRef.current === controller) operationAbortRef.current = null;
       activeRequestRef.current = null;
       setProgress(null);
