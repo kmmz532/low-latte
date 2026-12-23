@@ -416,3 +416,61 @@
 .chat-attachment-chip>img{width:28px;height:28px;object-fit:cover;border-radius:6px}
 .chat-attachment-chip>button{display:grid;place-items:center;flex:0 0 22px;width:22px;height:22px;border:0;background:transparent;color:inherit;cursor:pointer}
 .chat-composer{flex-wrap:wrap}
+
+
+/* モバイル入力時の自動ズーム防止とキーボード表示時の安定化 */
+@media (max-width: 720px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  textarea,
+  select,
+  [contenteditable="true"] {
+    font-size: 16px !important;
+  }
+
+  .chat-composer textarea {
+    font-size: 16px !important;
+    line-height: 1.45;
+    max-height: min(30dvh, 180px);
+    scroll-margin-block: 12px;
+    overscroll-behavior: contain;
+  }
+
+  .chat-model-search input,
+  .model-search input,
+  .tool-toolbar-model select,
+  .model-row-select {
+    font-size: 16px !important;
+    min-height: 42px;
+  }
+
+  .input-area,
+  .tts-input-area textarea {
+    font-size: 16px !important;
+    line-height: 1.55;
+    scroll-margin-block: 12px;
+    overscroll-behavior: contain;
+  }
+
+  input, textarea, select, button, a {
+    touch-action: manipulation;
+  }
+
+  .chat-page,
+  .tool-page,
+  .settings-dialog {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .chat-messages,
+  .chat-window {
+    overscroll-behavior: contain;
+  }
+}
+
+@supports (height: 100dvh) {
+  @media (max-width: 720px) {
+    .chat-page {
+      min-height: 0;
+    }
+  }
+}
