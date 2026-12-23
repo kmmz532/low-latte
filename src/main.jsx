@@ -449,13 +449,14 @@ function App() {
     const attachment = chatAttachment;
     const typedText = chatInput.trim();
     if ((!typedText && !attachment) || loading) return;
-    const fileContent = attachment ? await attachment.text() : '';
-    const text = [typedText, attachment ? `【添付ファイル: ${attachment.name}】\\n${fileContent}` : ''].filter(Boolean).join('\\n\\n');
+    if (attachment && attachment.size > 1024 * 1024) { setError('添付ファイルは1MB以下にしてください。'); return; }
     setChatInput('');
     setChatAttachment(null);
-    setMessages(prev => [...prev, { role: 'user', text: typedText || `【添付ファイル: ${attachment.name}】` }]);
+    setMessages(prev => [...prev, { role: 'user', text: [typedText, attachment ? '📎 ' + attachment.name : ''].filter(Boolean).join('\\n') }]);
     setLoading(true); setError('');
     try {
+      const fileContent = attachment ? await attachment.text() : '';
+      const text = [typedText, attachment ? `【添付ファイル: ${attachment.name}】\\n${fileContent}` : ''].filter(Boolean).join('\\n\\n');
       const task = { ...TASKS[0], model: selectedModels.chat || TASKS[0].model };
       const conversation = [...messages, { role: 'user', text }];
       const toolGuide = toolsEnabled
