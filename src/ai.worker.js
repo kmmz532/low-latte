@@ -126,10 +126,17 @@ function createModelLoadError(task, webgpuError, wasmError, phase, loadContext =
   );
   if (isNumericRuntimeFailure && phase === 'loading') {
     diagnostic.failure = {
-      category: 'onnx-runtime-initialization',
-      summary: 'モデルファイル取得後のONNX Runtime初期化中に数値例外が発生しました。',
-      likelyCauses: ['端末・ブラウザのメモリ確保制限', 'GPUまたはWASM実行環境とモデル演算の互換性'],
+      category: 'onnx-model-session-create',
+      stage: 'モデルファイル取得後のONNXセッション生成',
+      summary: 'モデルファイル取得後、ONNX Runtimeがモデルのセッション生成中に数値例外を返しました。数値だけでは内部原因を特定できません。',
+      likelyCauses: [
+        'ONNXモデルの演算子・opsetとブラウザ用ONNX Runtimeの互換性',
+        '量子化形式と実行プロバイダーの組み合わせ',
+        '端末のメモリ確保制限'
+      ],
       networkDownloadCompleted: loadContext.lastProgress?.status === 'done',
+      crossOriginIsolation: self.crossOriginIsolated === true,
+      wasmThreads: env.backends?.onnx?.wasm?.numThreads ?? null,
       certainty: '原因未確定'
     };
   }
