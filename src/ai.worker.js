@@ -276,6 +276,16 @@ async function getPipeline(task, requestId, preferredDevice) {
         runtimeEnv.useBrowserCache = true;
         runtimeEnv.useWasmCache = true;
         if (transformersV4.LogLevel) runtimeEnv.logLevel = transformersV4.LogLevel.DEBUG;
+        emitRuntimeLog(requestId, 'runtime.selected', {
+          runtimeName,
+          runtimeVersion: runtimeEnv.version || null,
+          logLevel: runtimeEnv.logLevel ?? null,
+          useBrowserCache: runtimeEnv.useBrowserCache ?? null,
+          useWasmCache: runtimeEnv.useWasmCache ?? null,
+          device,
+          dtype,
+          model: task.model
+        });
         instance = await transformersV4.pipeline(
           isPlamoTranslate ? 'text-generation' : task.task,
           task.model,
