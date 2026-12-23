@@ -683,13 +683,17 @@ function App() {
             webAssembly: typeof WebAssembly !== 'undefined'
           }
         };
-        const isOnnxInitFailure = diagnostic?.failure?.category === 'onnx-runtime-initialization'
+        const failureCategory = diagnostic?.failure?.category;
+        const isUnsupportedBackend = failureCategory === 'unsupported-backend';
+        const isOnnxInitFailure = ['onnx-runtime-initialization', 'onnx-model-session-create'].includes(failureCategory)
           || (diagnostic?.phase === 'loading'
             && diagnostic?.webgpu?.thrownType === 'number'
             && diagnostic?.wasm?.thrownType === 'number');
-        const userFacingDetail = isOnnxInitFailure
-          ? 'モデルファイルの取得は完了しましたが、ブラウザ用AIエンジンがONNXモデルを読み込めませんでした。通信エラーとは限りません。モデルの演算形式と実行エンジンの互換性、または端末メモリが原因の可能性があります。別の量子化形式で再試行します。'
-          : detail;
+        const userFacingDetail = isUnsupportedBackend
+          ? 'このモデルに適した実行環境が選択されていません。モデルの説明に記載された対応バックエンドを選択してください。'
+          : isOnnxInitFailure
+            ? 'モデルファイルの取得後、ブラウザ用AIエンジンの初期化に失敗しました。通信エラーとは限りません。WebGPU・WASMそれぞれの実行形式、ONNX演算子の互換性、端末メモリを診断情報から確認します。'
+            : detail;
         const recoveryModel = selectedChatModel.id === 'onnx-community/Qwen3-0.6B-DQ-ONNX'
           ? 'onnx-community/LFM2.5-350M-ONNX' : null;
         diagnostic.runtimeLogs = [
