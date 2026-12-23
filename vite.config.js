@@ -35,7 +35,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,webmanifest,woff2}'],
         runtimeCaching: [
           {
-            urlPattern: /\/onnx-runtime(?:-v4)?\/.*\.(mjs|wasm)$/i,
+            urlPattern: /\/onnx-runtime\/.*\.(mjs|wasm)$/i,
             handler: 'CacheFirst',
             options: { cacheName: 'lumo-onnx-runtime', cacheableResponse: { statuses: [0, 200] }, expiration: { maxEntries: 4, maxAgeSeconds: 31536000 } }
           },
