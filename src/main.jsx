@@ -29,7 +29,7 @@ const MODEL_OPTIONS = {
   {id:'onnx-community/SmolLM2-360M-Instruct',label:'SmolLM2 360M（軽量）'},
   {id:'onnx-community/Qwen2.5-0.5B-Instruct',label:'Qwen2.5 0.5B（軽量・日本語向け）'},
   {id:'onnx-community/Qwen3-0.6B-ONNX',label:'Qwen3 0.6B（軽量・新世代）'},
-  {id:'onnx-community/Qwen3-0.6B-DQ-ONNX',label:'Qwen3 0.6B DQ（スマホ向け・日本語対応）'},
+  {id:'onnx-community/Qwen3-0.6B-DQ-ONNX',label:'Qwen3 0.6B DQ（スマホ向け・日本語対応・推奨）'},
   {id:'onnx-community/Qwen3-0.6B-Instruct-ONNX',label:'Qwen3 0.6B Instruct（実験）'},
   {id:'onnx-community/Qwen2.5-1.5B-Instruct',label:'Qwen2.5 1.5B（標準）'},
   {id:'onnx-community/SmolLM2-1.7B-Instruct',label:'SmolLM2 1.7B（標準）'},
@@ -384,7 +384,8 @@ function App() {
           }
         };
         worker.onerror = event => {
-          const error = new Error(event.message || 'AI Workerで予期しないエラーが発生しました。');
+          const location = event.filename ? ` (${event.filename}:${event.lineno || 0}:${event.colno || 0})` : '';
+          const error = new Error((event.message || 'AI Workerで予期しないエラーが発生しました。') + location);
           for (const item of pendingWorkerRequestsRef.current.values()) item.reject(error);
           pendingWorkerRequestsRef.current.clear();
           worker.terminate();
@@ -603,7 +604,17 @@ function App() {
         if (!streamedText && result.answer) setMessages(prev => prev.map((message, index) => index === assistantIndex ? { ...message, text: result.answer } : message));
       }
     } catch (e) {
-      if (e?.name !== 'AbortError') setError(e?.message || 'チャットを実行できませんでした。');
+      if (e?.name !== 'AbortError') {
+        const detail = e?.message || '原因不明のエラー';
+        setError('チャットに失敗しました: ' + detail);
+        setMessages(prev => {
+          const last = prev[prev.length - 1];
+          if (last?.role === 'assistant' && !last.text) {
+            return [...prev.slice(0, -1), { ...last, text: '回答を生成できませんでした。\n\n原因: ' + detail + '\n\nモデルを小さくするか、ページを再読み込みしてもう一度お試しください。' }];
+          }
+          return [...prev, { role: 'assistant', text: '回答を生成できませんでした。\n\n原因: ' + detail + '\n\nモデルを小さくするか、ページを再読み込みしてもう一度お試しください。' }];
+        });
+      }
     } finally {
       await ocrWorker?.terminate().catch(() => {});
       activeRequestRef.current = null;
