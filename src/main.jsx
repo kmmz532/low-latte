@@ -1,4 +1,4 @@
-import React, { Component, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Component, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createRoot, createPortal } from 'react-dom/client';
 import './style.css';
 import { parseToolCall, executeTool, TOOL_DEFINITIONS } from './tools.js';
@@ -177,6 +177,7 @@ function Icon({ name, className = '' }) { return <i className={`fa-solid ${name}
 function HelpTip({ children, label = '説明を表示' }) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState(null);
+  const tooltipId = useId();
   const triggerRef = useRef(null);
   const contentRef = useRef(null);
   useEffect(() => {
@@ -188,7 +189,8 @@ function HelpTip({ children, label = '説明を表示' }) {
       const height = contentRef.current?.offsetHeight || 120;
       const above = anchor.top >= height + 14;
       const left = Math.max(12, Math.min(anchor.left + anchor.width / 2 - width / 2, window.innerWidth - width - 12));
-      setPosition({ left, width, top: above ? Math.max(12, anchor.top - height - 9) : Math.min(window.innerHeight - height - 12, anchor.bottom + 9) });
+      const nextPosition = { left, width, top: above ? Math.max(12, anchor.top - height - 9) : Math.min(window.innerHeight - height - 12, anchor.bottom + 9) };
+      setPosition(current => current && current.left === nextPosition.left && current.width === nextPosition.width && current.top === nextPosition.top ? current : nextPosition);
     };
     updatePosition();
     window.addEventListener('resize', updatePosition);
@@ -205,14 +207,14 @@ function HelpTip({ children, label = '説明を表示' }) {
       document.removeEventListener('pointerdown', closeOutside);
       document.removeEventListener('keydown', closeEscape);
     };
-  }, [open]);
+  }, [open, position]);
   return <span className={'help-tip' + (open ? ' is-open' : '')}>
-    <button ref={triggerRef} type="button" className="help-tip-trigger" aria-label={label} aria-expanded={open} aria-describedby={open ? 'lumo-help-tooltip' : undefined}
+    <button ref={triggerRef} type="button" className="help-tip-trigger" aria-label={label} aria-expanded={open} aria-describedby={open ? tooltipId : undefined}
       onClick={() => setOpen(value => !value)}>
       <Icon name="fa-question" />
     </button>
     {open && position && createPortal(
-      <span ref={contentRef} id="lumo-help-tooltip" role="tooltip" className="help-tip-content is-portaled"
+      <span ref={contentRef} id={tooltipId} role="tooltip" className="help-tip-content is-portaled"
         style={{ position: 'fixed', left: position.left, top: position.top, width: position.width, zIndex: 10000 }}>
         {children}
       </span>,
