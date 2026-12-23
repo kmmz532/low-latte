@@ -396,14 +396,14 @@ function App() {
                   if (imageBlob) pageText = await recognize(imageBlob);
                   throwIfAborted(controller.signal);
                 }
-                if (pageText) pages.push('[ページ ' + pageNumber + ']\\n' + pageText);
+                if (pageText) pages.push('[ページ ' + pageNumber + ']\n' + pageText);
               } finally {
                 page.cleanup();
               }
             }
-            content = pages.join('\\n\\n');
+            content = pages.join('\n\n');
             if (!content) throw new Error(file.name + ': PDFから文字を抽出できませんでした。');
-            if (ocrPages === 10 && pdf.numPages > 10) content += '\\n\\n（OCRは最大10ページまで実行しました）';
+            if (ocrPages === 10 && pdf.numPages > 10) content += '\n\n（OCRは最大10ページまで実行しました）';
           } finally {
             try {
               if (pdf) await pdf.destroy();
