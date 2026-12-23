@@ -28,7 +28,7 @@ if (!existsSync(v4SourceDir)) {
   throw new Error('Transformers.js v4のdistが見つかりません: ' + v4SourceDir);
 }
 const v4Files = readdirSync(v4SourceDir).filter(file =>
-  /^ort-wasm.*\\.(?:mjs|wasm)$/.test(file)
+  /^ort-wasm.*\.(?:mjs|wasm)$/.test(file)
 );
 if (!v4Files.some(file => file.endsWith('.mjs')) || !v4Files.some(file => file.endsWith('.wasm'))) {
   throw new Error('Transformers.js v4付属のONNX Runtime WASMファイルが見つかりません: ' + v4SourceDir);
