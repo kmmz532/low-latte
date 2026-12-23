@@ -83,6 +83,7 @@ function App() {
   const [chatInput, setChatInput] = useState('');
   const [chatPlusOpen, setChatPlusOpen] = useState(false);
   const [chatAttachments, setChatAttachments] = useState([]);
+  const chatAttachmentsRef = useRef([]);
   const [voiceListening, setVoiceListening] = useState(false);
   const chatFileInputRef = useRef(null);
   const recognitionRef = useRef(null);
@@ -110,6 +111,24 @@ function App() {
   const workerRequestIdRef = useRef(0);
   const activeTaskBase = TASKS.find(t => t.id === active);
   const activeTask = activeTaskBase ? { ...activeTaskBase, model: selectedModels[activeTaskBase.id] || activeTaskBase.model } : null;
+
+  useEffect(() => { chatAttachmentsRef.current = chatAttachments; }, [chatAttachments]);
+
+  useEffect(() => () => {
+    workerRef.current?.terminate();
+    workerRef.current = null;
+    for (const pending of pendingWorkerRequestsRef.current.values()) {
+      clearTimeout(pending.timeoutId);
+      pending.reject(new DOMException('画面を終了したため処理を停止しました。', 'AbortError'));
+    }
+    pendingWorkerRequestsRef.current.clear();
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    streamRef.current = null;
+    recognitionRef.current?.stop();
+    for (const item of chatAttachmentsRef.current) {
+      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+    }
+  }, []);
 
   useEffect(() => { window.__LUMO_MARK_READY__?.(); }, []);
 
