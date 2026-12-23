@@ -49,6 +49,8 @@ function App() {
   const [modelQuery, setModelQuery] = useState('');
   const [modelGroup, setModelGroup] = useState('すべて');
   const [device, setDevice] = useState('確認中');
+  const [runtimeStatus, setRuntimeStatus] = useState('GPUの利用可否を確認しています');
+  const [preferredDevice, setPreferredDevice] = useState('wasm');
   const [history, setHistory] = useState([]);
   const [messages, setMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
@@ -68,8 +70,22 @@ function App() {
   const activeTask = activeTaskBase ? { ...activeTaskBase, model: selectedModels[activeTaskBase.id] || activeTaskBase.model } : null;
 
   useEffect(() => {
-    const gpu = !!navigator.gpu;
-    setDevice(gpu ? 'WebGPU対応' : 'WASM');
+    let cancelled = false;
+    async function detectRuntime() {
+      if (!navigator.gpu) {
+        if (!cancelled) { setDevice('WASM'); setPreferredDevice('wasm'); setRuntimeStatus('WebGPU非対応のためWASMで実行します'); }
+        return;
+      }
+      try {
+        const adapter = await navigator.gpu.requestAdapter();
+        if (!adapter) throw new Error('WebGPU adapter unavailable');
+        if (!cancelled) { setDevice('WebGPU'); setPreferredDevice('webgpu'); setRuntimeStatus('WebGPUを利用できます。モデルごとに実行環境を判定します'); }
+      } catch {
+        if (!cancelled) { setDevice('WASM'); setPreferredDevice('wasm'); setRuntimeStatus('GPU adapterを取得できないためWASMで実行します'); }
+      }
+    }
+    detectRuntime();
+    return () => { cancelled = true; };
   }, []);
 
   const filteredTasks = useMemo(() => TASKS.filter(t =>
@@ -84,16 +100,32 @@ function App() {
     setLoadingModels(prev => prev.includes(task.id) ? prev : [...prev, task.id]);
     setProgress({ status: 'モデルを準備しています', value: 0 });
     try {
-      const modelPipeline = task.id === 'audio-speech' && task.model.includes('Kokoro')
-        ? await KokoroTTS.from_pretrained(task.model, { dtype: 'q8', device: navigator.gpu ? 'webgpu' : 'wasm' })
-        : await pipeline(task.task, task.model, {
-        device: navigator.gpu ? 'webgpu' : 'wasm',
-        dtype: task.id === 'chat' ? 'q4' : 'q8',
-        progress_callback: p => {
-          if (p.status === 'progress') setProgress({ status: 'モデルをダウンロード中', value: Math.round(p.progress || 0) });
-          else setProgress({ status: p.status === 'ready' ? 'モデル準備完了' : 'モデルを準備しています', value: p.status === 'ready' ? 100 : null });
-        }
-      });
+      const isKokoro = task.id === 'audio-speech' && task.model.includes('Kokoro');
+      const progress_callback = p => {
+        if (p.status === 'progress') setProgress({ status: 'モデルをダウンロード中', value: Math.round(p.progress || 0) });
+        else setProgress({ status: p.status === 'ready' ? 'モデル準備完了' : 'モデルを準備しています', value: p.status === 'ready' ? 100 : null });
+      };
+      const loadWithDevice = targetDevice => isKokoro
+        ? KokoroTTS.from_pretrained(task.model, { dtype: 'q8', device: targetDevice })
+        : pipeline(task.task, task.model, {
+          device: targetDevice,
+          dtype: task.id === 'chat' ? 'q4' : 'q8',
+          progress_callback
+        });
+      let actualDevice = preferredDevice;
+      let modelPipeline;
+      try {
+        modelPipeline = await loadWithDevice(actualDevice);
+      } catch (gpuError) {
+        const gpuFailure = actualDevice === 'webgpu' && /webgpu|gpu|adapter|device|unsupported|not supported|not implemented/i.test(String(gpuError?.message || gpuError));
+        if (!gpuFailure) throw gpuError;
+        setRuntimeStatus('WebGPUで初期化できなかったため、このモデルはWASMへ切り替えています');
+        setProgress({ status: 'GPUでの初期化に失敗。WASMへ切り替え中…', value: null });
+        actualDevice = 'wasm';
+        modelPipeline = await loadWithDevice(actualDevice);
+      }
+      setDevice(actualDevice === 'webgpu' ? 'WebGPU' : 'WASM');
+      setRuntimeStatus(`${task.name} は ${actualDevice.toUpperCase()} で実行します`);
       pipelineRef.current[pipelineKey] = modelPipeline;
       setLoadedModels(prev => prev.includes(pipelineKey) ? prev : [...prev, pipelineKey]);
       return modelPipeline;
@@ -185,7 +217,7 @@ function App() {
       <div className="nav-label">ツール</div>
       {TASKS.slice(1).map(t => <button key={t.id} className={`nav-item ${active === t.id ? 'active' : ''}`} onClick={() => openTask(t.id)}><Icon name={t.icon} />{t.name}{loadedModels.includes(t.id + ':' + (selectedModels[t.id] || t.model)) && <span className="loaded-dot" />}</button>)}
       <div className="sidebar-spacer" />
-      <div className="runtime-card"><div className="runtime-head"><span className="status-dot" />ブラウザAIエンジン</div><strong>{device}</strong><small>データは端末内で処理</small></div>
+      <div className="runtime-card"><div className="runtime-head"><span className="status-dot" />ブラウザAIエンジン</div><strong>{device}</strong><small>{runtimeStatus}</small></div>
       <div className="sidebar-footer"><span>low-latte</span><span>v1.0.0</span></div>
     </aside>
     <main className="main">
