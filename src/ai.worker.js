@@ -11,6 +11,30 @@ if (env.backends?.onnx) {
 const pipelines = new Map();
 let activeRequestId = null;
 const workerConsole = { ...console };
+function emitRuntimeLog(requestId, type, detail) {
+  try {
+    self.postMessage({
+      type: 'runtime-log',
+      requestId,
+      entry: { at: new Date().toISOString(), type, detail }
+    });
+  } catch {}
+}
+function getOnnxRuntimeInfo() {
+  const onnx = env.backends?.onnx;
+  let supportedDevices = null;
+  try { supportedDevices = onnx?.getSupportedDevices?.() || null; } catch (error) {
+    supportedDevices = { error: String(error) };
+  }
+  return {
+    transformersVersion: env.version || null,
+    onnxVersions: onnx?.versions ? { ...onnx.versions } : null,
+    supportedDevices,
+    logLevel: onnx?.logLevel || null,
+    debug: onnx?.debug ?? null,
+    wasmThreads: onnx?.wasm?.numThreads ?? null
+  };
+}
 for (const level of ['error', 'warn', 'info', 'debug']) {
   const original = console[level]?.bind(console) || (() => {});
   console[level] = (...args) => {
@@ -105,6 +129,7 @@ function createModelLoadError(task, webgpuError, wasmError, phase, loadContext =
     wasm: describeRuntimeError(wasmError),
     userAgent: self.navigator?.userAgent || 'unknown',
     environment: {
+      runtime: getOnnxRuntimeInfo(),
       platform: self.navigator?.platform || 'unknown',
       maxTouchPoints: self.navigator?.maxTouchPoints ?? null,
       hardwareConcurrency: self.navigator?.hardwareConcurrency ?? null,
@@ -198,9 +223,14 @@ async function getPipeline(task, requestId, preferredDevice) {
   const emitPhase = (stage, status, extra = {}) => self.postMessage({ requestId, type: 'phase', stage, status, ...extra });
   const create = async device => {
     emitPhase('loading', 'ランタイムを初期化しています', { device });
+    const dtype = isPlamoTranslate ? 'q4f16' : task.id === 'chat' ? (MODEL_DTYPES[task.model] || 'q4') : 'q8';
+    emitRuntimeLog(requestId, 'onnx.pipeline.create.start', {
+      model: task.model, task: task.task, device, dtype,
+      runtime: getOnnxRuntimeInfo()
+    });
     const options = {
       device,
-      dtype: isPlamoTranslate ? 'q4f16' : task.id === 'chat' ? (MODEL_DTYPES[task.model] || 'q4') : 'q8',
+      dtype,
       progress_callback: progress => {
         lastProgress = progress ? {
           status: progress.status || null,
@@ -222,12 +252,27 @@ async function getPipeline(task, requestId, preferredDevice) {
         self.postMessage({ requestId, type: 'progress', progress, stage: phase, device });
       }
     };
-    if (isPlamoTranslate) {
-      // PLaMoのONNX変換版はTransformers.js v4向けのため、既存モデル群のv3とは分離して読み込む。
-      const { pipeline: pipelineV4 } = await import('@huggingface/transformers-v4');
-      return pipelineV4('text-generation', task.model, options);
+    try {
+      let instance;
+      if (isPlamoTranslate) {
+        // PLaMoのONNX変換版はTransformers.js v4向けのため、既存モデル群のv3とは分離して読み込む。
+        const { pipeline: pipelineV4 } = await import('@huggingface/transformers-v4');
+        instance = await pipelineV4('text-generation', task.model, options);
+      } else {
+        instance = await pipeline(task.task, task.model, options);
+      }
+      emitRuntimeLog(requestId, 'onnx.pipeline.create.success', {
+        model: task.model, device, elapsedMs: Date.now() - loadContext.startedAt,
+        runtime: getOnnxRuntimeInfo()
+      });
+      return instance;
+    } catch (error) {
+      emitRuntimeLog(requestId, 'onnx.pipeline.create.failure', {
+        model: task.model, device, elapsedMs: Date.now() - loadContext.startedAt,
+        error: describeRuntimeError(error), runtime: getOnnxRuntimeInfo()
+      });
+      throw error;
     }
-    return pipeline(task.task, task.model, options);
   };
   // モバイルでは新モデルを読み込む前に古いモデルを解放し、メモリの二重確保を防ぐ。
   while (pipelines.size >= MAX_CACHED_PIPELINES) await disposePipeline(pipelines.keys().next().value);
