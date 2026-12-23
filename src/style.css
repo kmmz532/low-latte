@@ -474,3 +474,21 @@
     }
   }
 }
+
+
+/* タッチ端末では横画面・大型端末でもフォーカス時の自動拡大を防ぐ */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  textarea,
+  select,
+  [contenteditable="true"],
+  .chat-composer textarea,
+  .input-area,
+  .tts-input-area textarea,
+  .chat-model-search input,
+  .model-search input,
+  .tool-toolbar-model select,
+  .model-row-select {
+    font-size: 16px !important;
+  }
+}
