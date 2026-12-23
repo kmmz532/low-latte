@@ -228,6 +228,8 @@ function App() {
   const activeTaskBase = TASKS.find(t => t.id === active);
   const activeTask = activeTaskBase ? { ...activeTaskBase, model: selectedModels[activeTaskBase.id] || activeTaskBase.model } : null;
 
+  useEffect(() => { window.__LUMO_MARK_READY__?.(); }, []);
+
   useEffect(() => {
     let cancelled = false;
     async function detectRuntime() {

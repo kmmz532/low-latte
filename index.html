@@ -22,47 +22,60 @@
   <div id="root"><div id="startup-fallback" style="min-height:100vh;display:grid;place-content:center;padding:24px;box-sizing:border-box;background:#0b0d12;color:#f2f2f5;font:14px/1.7 sans-serif;text-align:center"><strong style="font-size:22px">Lumo</strong><span>アプリを起動しています…</span></div></div>
   <script>
     (() => {
-      const showStartupError = (message) => {
-        let panel = document.getElementById('lumo-startup-error');
-        if (!panel) {
-          panel = document.createElement('section');
-          panel.id = 'lumo-startup-error';
-          panel.setAttribute('role', 'alert');
-          panel.style.cssText = 'position:fixed;inset:0;z-index:2147483647;overflow:auto;box-sizing:border-box;padding:24px;background:#0b0d12;color:#f2f2f5;font:14px/1.65 sans-serif';
-          panel.innerHTML = '<div style="max-width:760px;margin:0 auto"><h1 style="font-size:22px">Lumoを起動できませんでした</h1><p>下のエラー内容をコピーして共有してください。</p><button id="lumo-copy-error" type="button" style="position:sticky;top:8px;padding:12px 18px;border:0;border-radius:10px;background:#8b7cff;color:white;font-size:16px;font-weight:700">エラー内容をコピー</button><span id="lumo-copy-status" aria-live="polite" style="display:block;min-height:24px;margin-top:8px"></span><pre id="lumo-error-detail" style="white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;touch-action:pan-y;padding:16px;border:1px solid #59404a;border-radius:10px;background:#17131a;color:#ffd0d5;font:12px/1.55 monospace"></pre><button id="lumo-reload" type="button" style="margin-top:12px;padding:12px 18px;border:1px solid #777;border-radius:10px;background:transparent;color:white;font-size:15px">ページを再読み込み</button></div>';
-          document.body.appendChild(panel);
-          panel.querySelector('#lumo-copy-error').addEventListener('click', async () => {
-            const value = panel.querySelector('#lumo-error-detail').textContent;
-            const status = panel.querySelector('#lumo-copy-status');
-            try {
-              if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(value);
-              else {
-                const field = document.createElement('textarea');
-                field.value = value; field.setAttribute('readonly', '');
-                field.style.cssText = 'position:fixed;left:-9999px;top:0;font-size:16px';
-                panel.appendChild(field); field.focus(); field.select();
-                const copied = document.execCommand('copy'); field.remove();
-                if (!copied) throw new Error('コピーできませんでした。エラー欄を長押ししてコピーしてください。');
-              }
-              status.textContent = 'コピーしました。';
-            } catch (error) { status.textContent = error.message + ' エラー欄を長押ししてコピーできます。'; }
-          });
-          panel.querySelector('#lumo-reload').addEventListener('click', () => location.reload());
-        }
-        panel.querySelector('#lumo-error-detail').textContent = String(message || '原因を特定できませんでした');
+      const startedAt = Date.now(), events = [];
+      let appReady = false;
+      const record = (type, detail) => {
+        events.push({time:new Date().toISOString(),type,detail:String(detail || '詳細なし')});
+        if(events.length>40) events.shift();
       };
-      window.addEventListener('error', (event) => {
-        if (event.error || event.message) showStartupError(event.error?.stack || event.message);
-      });
-      window.addEventListener('unhandledrejection', (event) => showStartupError(event.reason?.stack || event.reason));
-      window.addEventListener('error', (event) => {
-        if (event.error || event.message) showStartupError(event.error?.stack || event.message);
-      }, true);
-      window.setTimeout(() => {
-        const fallback = document.getElementById('startup-fallback');
-        if (fallback) showStartupError('JavaScriptの起動が完了しませんでした。キャッシュまたは読み込みパスを確認してください。');
-      }, 12000);
+      const diagnostics = () => JSON.stringify({
+        url:location.href,baseURI:document.baseURI,readyState:document.readyState,
+        online:navigator.onLine,serviceWorker:!!navigator.serviceWorker?.controller,
+        elapsedMs:Date.now()-startedAt,appReady,
+        scripts:[...document.scripts].map(s=>({src:s.src||'[inline]',type:s.type||'classic'})),
+        resources:performance.getEntriesByType('resource').filter(r=>/\.(m?js|css)(\?|$)/i.test(r.name)||/assets\//.test(r.name)).slice(-30).map(r=>({url:r.name,duration:Math.round(r.duration),bytes:r.transferSize||0})),
+        events
+      },null,2);
+      const show = reason => {
+        let panel=document.getElementById('lumo-startup-error');
+        if(!panel){
+          panel=document.createElement('section');panel.id='lumo-startup-error';panel.setAttribute('role','alert');
+          panel.style.cssText='position:fixed;inset:0;z-index:2147483647;overflow:auto;box-sizing:border-box;padding:20px;background:#0b0d12;color:#f2f2f5;font:14px/1.65 sans-serif';
+          panel.innerHTML='<div style="max-width:800px;margin:0 auto"><h1 style="font-size:21px">Lumoを起動できませんでした</h1><p id="lumo-error-reason"></p><button id="lumo-copy-error" type="button" style="position:sticky;top:8px;padding:12px 18px;border:0;border-radius:10px;background:#8b7cff;color:white;font-size:16px;font-weight:700">診断ログをコピー</button><span id="lumo-copy-status" aria-live="polite"></span><pre id="lumo-error-detail" style="white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;touch-action:pan-y;padding:14px;border:1px solid #59404a;border-radius:10px;background:#17131a;color:#ffd0d5;font:11px/1.5 monospace"></pre><button id="lumo-reload" type="button" style="padding:12px 18px;border:1px solid #777;border-radius:10px;background:transparent;color:white">再読み込み</button></div>';
+          document.body.appendChild(panel);
+          panel.querySelector('#lumo-copy-error').addEventListener('click',async()=>{
+            const value=panel.querySelector('#lumo-error-detail').textContent,status=panel.querySelector('#lumo-copy-status');
+            try{
+              if(navigator.clipboard&&window.isSecureContext) await navigator.clipboard.writeText(value);
+              else{const field=document.createElement('textarea');field.value=value;field.setAttribute('readonly','');field.style.cssText='position:fixed;left:-9999px;top:0;font-size:16px';panel.appendChild(field);field.focus();field.select();const ok=document.execCommand('copy');field.remove();if(!ok)throw new Error('コピーできませんでした');}
+              status.textContent='コピーしました。';
+            }catch(error){status.textContent=error.message+' エラー欄を長押ししてコピーしてください。';}
+          });
+          panel.querySelector('#lumo-reload').addEventListener('click',()=>location.reload());
+        }
+        panel.querySelector('#lumo-error-reason').textContent=reason;
+        panel.querySelector('#lumo-error-detail').textContent=diagnostics();
+      };
+      window.__LUMO_MARK_READY__=()=>{
+        appReady=true;
+        document.getElementById('startup-fallback')?.remove();
+        document.getElementById('lumo-startup-error')?.remove();
+      };
+      window.addEventListener('error',event=>{
+        if(event.target&&event.target!==window){
+          const target=event.target;record('resource-error',target.src||target.href||target.outerHTML||target.tagName);
+          if(target.tagName==='SCRIPT'||target.tagName==='LINK')show('JavaScriptまたはCSSファイルの読み込みに失敗しました。');
+          return;
+        }
+        record('javascript-error',event.error?.stack||event.message||'不明なJavaScriptエラー');
+        show('JavaScriptの実行中にエラーが発生しました。');
+      },true);
+      window.addEventListener('unhandledrejection',event=>{record('unhandled-rejection',event.reason?.stack||event.reason);show('未処理の非同期エラーが発生しました。');});
+      const originalError=console.error.bind(console);
+      console.error=(...args)=>{record('console.error',args.map(v=>v?.stack||(typeof v==='string'?v:JSON.stringify(v))).join(' '));originalError(...args);};
+      setTimeout(()=>{if(!appReady)show('12秒以内にアプリの起動完了通知がありませんでした。診断情報を確認してください。');},12000);
     })();
+  </script>
   </script>
   <script type="module" src="./src/main.jsx"></script>
 </body>
