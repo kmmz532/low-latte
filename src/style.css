@@ -552,3 +552,6 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]) {
 .message-error-details summary{cursor:pointer;color:#b9b0ff}
 .message-error-details pre{max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border-radius:8px;background:#0c0f16;color:#cbd2e1;font:10px/1.5 ui-monospace,monospace}
 @media(max-width:720px){.chat-error-banner{margin:0 2px 6px;font-size:11px;padding:9px 10px}}
+
+/* モデル一覧では容量をヘルプチップなしで常時表示 */
+.chat-model-option-main .chat-model-option-size{display:block;color:#c6cbe0;font-size:9px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
