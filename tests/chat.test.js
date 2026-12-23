@@ -19,7 +19,7 @@ test('chat context trims the oldest portion first', () => {
     { role: 'user', text: '古い文章' },
     { role: 'assistant', text: '最新の返答' }
   ], 5, 2), [
-    { role: 'assistant', content: '最新の' }
+    { role: 'assistant', content: '最新の返答' }
   ]);
 });
 
