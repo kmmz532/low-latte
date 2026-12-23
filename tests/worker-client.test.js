@@ -64,3 +64,19 @@ test('messageerror時に要求を失敗させる', async () => {
   worker.onmessageerror();
   await assert.rejects(pending, /データ通信/);
 });
+
+test('Worker生成に失敗した場合は要求をrejectする', async () => {
+  const client = new WorkerClient({ createWorker: () => { throw new Error('worker unavailable'); } });
+  await assert.rejects(client.request('infer', task), /worker unavailable/);
+  assert.equal(client.pending.size, 0);
+});
+
+test('応答タイムアウト時にWorkerと全要求を解放する', async () => {
+  const worker = new FakeWorker();
+  const client = new WorkerClient({ createWorker: () => worker, timeoutMs: 5 });
+  const pending = client.request('infer', task);
+  await assert.rejects(pending, /10分間ありませんでした/);
+  assert.equal(worker.terminated, true);
+  assert.equal(client.pending.size, 0);
+  client.dispose();
+});
