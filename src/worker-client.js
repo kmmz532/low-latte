@@ -43,7 +43,7 @@ export class WorkerClient {
       if (error) this.settle(message.requestId, error);
       return;
     }
-    if (message.type === 'progress' || message.type === 'loaded') {
+    if (message.type === 'progress' || message.type === 'phase' || message.type === 'loaded') {
       const error = this.notify(this.onMessage, message, pending);
       if (error) {
         this.settle(message.requestId, error);
