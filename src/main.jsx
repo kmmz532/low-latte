@@ -38,7 +38,10 @@ async function copyText(text) {
 const LUMO_RUNTIME_LOG_LIMIT = 80;
 const lumoRuntimeLogs = [];
 function recordLumoRuntimeLog(type, detail) {
-  const entry = { at: new Date().toISOString(), type, detail: String(detail ?? '').slice(0, 3000) };
+  let serialized;
+  try { serialized = typeof detail === 'string' ? detail : JSON.stringify(detail); }
+  catch { serialized = String(detail); }
+  const entry = { at: new Date().toISOString(), type, detail: String(serialized ?? '').slice(0, 3000) };
   lumoRuntimeLogs.push(entry);
   if (lumoRuntimeLogs.length > LUMO_RUNTIME_LOG_LIMIT) lumoRuntimeLogs.shift();
 }
