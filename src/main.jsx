@@ -80,7 +80,7 @@ function App() {
         }
       });
       pipelineRef.current[pipelineKey] = modelPipeline;
-      setLoadedModels(prev => prev.includes(task.id) ? prev : [...prev, task.id]);
+      setLoadedModels(prev => prev.includes(pipelineKey) ? prev : [...prev, pipelineKey]);
       return modelPipeline;
     } catch (e) {
       delete pipelineRef.current[pipelineKey];
@@ -143,7 +143,7 @@ function App() {
       <button className={`nav-item ${active === 'chat' ? 'active' : ''}`} onClick={() => openTask('chat')}><Icon name="fa-comments" />AIチャット <span className="nav-badge">AI</span></button>
       <button className="nav-item" onClick={() => {setActive('models');setSidebarOpen(false);}}><Icon name="fa-cubes" />モデルライブラリ</button>
       <div className="nav-label">ツール</div>
-      {TASKS.slice(1).map(t => <button key={t.id} className={`nav-item ${active === t.id ? 'active' : ''}`} onClick={() => openTask(t.id)}><Icon name={t.icon} />{t.name}{loadedModels.includes(t.id) && <span className="loaded-dot" />}</button>)}
+      {TASKS.slice(1).map(t => <button key={t.id} className={`nav-item ${active === t.id ? 'active' : ''}`} onClick={() => openTask(t.id)}><Icon name={t.icon} />{t.name}{loadedModels.includes(t.id + ':' + (selectedModels[t.id] || t.model)) && <span className="loaded-dot" />}</button>)}
       <div className="sidebar-spacer" />
       <div className="runtime-card"><div className="runtime-head"><span className="status-dot" />ブラウザAIエンジン</div><strong>{device}</strong><small>データは端末内で処理</small></div>
       <div className="sidebar-footer"><span>low-latte</span><span>v1.0.0</span></div>
