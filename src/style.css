@@ -541,3 +541,7 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]) {
 /* 生成中は入力欄内の送信ボタンを停止ボタンとして表示 */
 .send-button.is-loading{background:#b84f60;color:#fff;opacity:1}
 .send-button.is-loading:active{background:#963d4c}
+
+
+.translate-language-label{display:flex;align-items:center;gap:12px;margin-bottom:12px;font-size:14px;font-weight:600;color:var(--text-secondary,#aeb4c2)}
+.translate-language-select{min-width:160px;max-width:100%;padding:10px 12px;border:1px solid var(--border,#343947);border-radius:10px;background:var(--surface,#171b25);color:inherit;font:inherit}
