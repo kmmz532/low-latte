@@ -122,7 +122,8 @@ function describeRuntimeError(error, depth = 0) {
   };
 }
 
-function createModelLoadError(task, webgpuError, wasmError, phase, loadContext = {}, attemptedBackends) {
+function createModelLoadError(task, webgpuError, wasmError, phase, loadContext = {}, attemptedBackends, runtimeEnv = env, runtimeName = 'transformers-v3') {
+  const runtimeInfo = getOnnxRuntimeInfo(runtimeEnv, runtimeName);
   const diagnostic = {
     model: task.model,
     task: task.id,
@@ -133,7 +134,7 @@ function createModelLoadError(task, webgpuError, wasmError, phase, loadContext =
     wasm: describeRuntimeError(wasmError),
     userAgent: self.navigator?.userAgent || 'unknown',
     environment: {
-      runtime: getOnnxRuntimeInfo(),
+      runtime: runtimeInfo,
       platform: self.navigator?.platform || 'unknown',
       maxTouchPoints: self.navigator?.maxTouchPoints ?? null,
       hardwareConcurrency: self.navigator?.hardwareConcurrency ?? null,
@@ -143,9 +144,9 @@ function createModelLoadError(task, webgpuError, wasmError, phase, loadContext =
       webAssembly: typeof WebAssembly !== 'undefined',
       webgpuAvailable: Boolean(self.navigator?.gpu),
       wasmRuntime: {
-        mjs: env.backends?.onnx?.wasm?.wasmPaths?.mjs || null,
-        wasm: env.backends?.onnx?.wasm?.wasmPaths?.wasm || null,
-        numThreads: env.backends?.onnx?.wasm?.numThreads ?? null
+        mjs: runtimeEnv.backends?.onnx?.wasm?.wasmPaths?.mjs || null,
+        wasm: runtimeEnv.backends?.onnx?.wasm?.wasmPaths?.wasm || null,
+        numThreads: runtimeEnv.backends?.onnx?.wasm?.numThreads ?? null
       },
       online: self.navigator?.onLine ?? null
     }
@@ -227,6 +228,9 @@ async function getPipeline(task, requestId, preferredDevice) {
     startedAt: Date.now()
   };
   const emitPhase = (stage, status, extra = {}) => self.postMessage({ requestId, type: 'phase', stage, status, ...extra });
+  let activeRuntimeEnv = env;
+  let activeRuntimeName = 'transformers-v3';
+  loadContext.attempts = [];
   const create = async device => {
     emitPhase('loading', 'ランタイムを初期化しています', { device });
     const dtype = isPlamoTranslate
@@ -235,7 +239,9 @@ async function getPipeline(task, requestId, preferredDevice) {
         ? (device === 'wasm' && !isLfm25Japanese ? 'q4' : 'q4f16')
         : task.id === 'chat' ? (MODEL_DTYPES[task.model] || 'q4') : 'q8';
     let runtimeEnv = env;
-    let runtimeName = 'transformers-v3';
+    let runtimeName = (isPlamoTranslate || isLfm25) ? 'transformers-v4' : 'transformers-v3';
+    const attempt = { device, dtype, runtimeName, startedAt: Date.now() };
+    loadContext.attempts.push(attempt);
     emitRuntimeLog(requestId, 'onnx.pipeline.create.start', {
       model: task.model, task: task.task, device, dtype,
       runtime: getOnnxRuntimeInfo(runtimeEnv, runtimeName)
@@ -272,6 +278,8 @@ async function getPipeline(task, requestId, preferredDevice) {
         const transformersV4 = await import('@huggingface/transformers-v4');
         runtimeEnv = transformersV4.env;
         runtimeName = 'transformers-v4';
+        activeRuntimeEnv = runtimeEnv;
+        activeRuntimeName = runtimeName;
         runtimeEnv.allowLocalModels = false;
         runtimeEnv.useBrowserCache = true;
         runtimeEnv.useWasmCache = true;
@@ -286,6 +294,7 @@ async function getPipeline(task, requestId, preferredDevice) {
           dtype,
           model: task.model
         });
+        attempt.runtime = getOnnxRuntimeInfo(runtimeEnv, runtimeName);
         instance = await transformersV4.pipeline(
           isPlamoTranslate ? 'text-generation' : task.task,
           task.model,
@@ -294,15 +303,21 @@ async function getPipeline(task, requestId, preferredDevice) {
       } else {
         instance = await pipeline(task.task, task.model, options);
       }
+      attempt.elapsedMs = Date.now() - attempt.startedAt;
+      attempt.status = 'success';
       emitRuntimeLog(requestId, 'onnx.pipeline.create.success', {
-        model: task.model, device, dtype, elapsedMs: Date.now() - loadContext.startedAt,
+        model: task.model, device, dtype, elapsedMs: attempt.elapsedMs,
         runtime: getOnnxRuntimeInfo(runtimeEnv, runtimeName)
       });
       return instance;
     } catch (error) {
+      attempt.elapsedMs = Date.now() - attempt.startedAt;
+      attempt.status = 'failure';
+      attempt.error = describeRuntimeError(error);
+      attempt.runtime = getOnnxRuntimeInfo(runtimeEnv, runtimeName);
       emitRuntimeLog(requestId, 'onnx.pipeline.create.failure', {
-        model: task.model, device, elapsedMs: Date.now() - loadContext.startedAt,
-        error: describeRuntimeError(error), runtime: getOnnxRuntimeInfo(runtimeEnv, runtimeName)
+        model: task.model, device, dtype, elapsedMs: attempt.elapsedMs,
+        error: attempt.error, runtime: attempt.runtime
       });
       throw error;
     }
@@ -327,7 +342,7 @@ async function getPipeline(task, requestId, preferredDevice) {
           failedDevice: device,
           lastProgress,
           elapsedMs: Date.now() - loadContext.startedAt
-        }, ['webgpu']);
+        }, ['webgpu'], activeRuntimeEnv, activeRuntimeName);
       }
       try {
         instance = await create(device);
@@ -338,7 +353,7 @@ async function getPipeline(task, requestId, preferredDevice) {
           lastProgress,
           elapsedMs: Date.now() - loadContext.startedAt,
           fallbackDtype: isLfm25 ? 'q4' : loadContext.dtype
-        }, ['webgpu', 'wasm']);
+        }, ['webgpu', 'wasm'], activeRuntimeEnv, activeRuntimeName);
       }
     } else {
       throw createModelLoadError(task, null, error, phase, {
@@ -346,7 +361,7 @@ async function getPipeline(task, requestId, preferredDevice) {
         failedDevice: device,
         lastProgress,
         elapsedMs: Date.now() - loadContext.startedAt
-      });
+      }, [device], activeRuntimeEnv, activeRuntimeName);
     }
   }
   const entry = { instance, device };
