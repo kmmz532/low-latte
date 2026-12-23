@@ -536,3 +536,8 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]) {
 .settings-dialog select {
   font-size: 16px;
 }
+
+
+/* 生成中は入力欄内の送信ボタンを停止ボタンとして表示 */
+.send-button.is-loading{background:#b84f60;color:#fff;opacity:1}
+.send-button.is-loading:active{background:#963d4c}
