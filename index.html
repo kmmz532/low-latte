@@ -19,7 +19,25 @@
   <title>Lumo — AI Workspace</title>
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root"><div id="startup-fallback" style="min-height:100vh;display:grid;place-content:center;padding:24px;box-sizing:border-box;background:#0b0d12;color:#f2f2f5;font:14px/1.7 sans-serif;text-align:center"><strong style="font-size:22px">Lumo</strong><span>アプリを起動しています…</span></div></div>
+  <script>
+    (() => {
+      const showStartupError = (message) => {
+        const fallback = document.getElementById('startup-fallback');
+        if (!fallback) return;
+        fallback.innerHTML = '<strong style="font-size:22px">Lumoを起動できませんでした</strong><span>ページを再読み込みしてください。</span><pre id="startup-error" style="max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;color:#ffb8c0"></pre>';
+        document.getElementById('startup-error').textContent = String(message || '原因を特定できませんでした');
+      };
+      window.addEventListener('error', (event) => {
+        if (event.error || event.message) showStartupError(event.error?.stack || event.message);
+      });
+      window.addEventListener('unhandledrejection', (event) => showStartupError(event.reason?.stack || event.reason));
+      window.setTimeout(() => {
+        const fallback = document.getElementById('startup-fallback');
+        if (fallback) showStartupError('JavaScriptの起動が完了しませんでした。キャッシュまたは読み込みパスを確認してください。');
+      }, 12000);
+    })();
+  </script>
   <script type="module" src="./src/main.jsx"></script>
 </body>
 </html>

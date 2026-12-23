@@ -319,4 +319,4 @@ class AppErrorBoundary extends Component {
 }
 
 const rootElement = document.getElementById('root');
-if (rootElement) createRoot(rootElement).render(<AppErrorBoundary><App /></AppErrorBoundary>);
+if (rootElement) { rootElement.replaceChildren(); createRoot(rootElement).render(<AppErrorBoundary><App /></AppErrorBoundary>); }
