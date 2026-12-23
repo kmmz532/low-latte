@@ -696,9 +696,9 @@ function App() {
         setMessages(prev => {
           const last = prev[prev.length - 1];
           if (last?.role === 'assistant' && !last.text) {
-            return [...prev.slice(0, -1), { ...last, text: '回答を生成できませんでした。\n\n' + detail + '\n\n詳しい原因は「技術的な診断情報」を確認してください。', diagnostic }];
+            return [...prev.slice(0, -1), { ...last, text: '回答を生成できませんでした。\n\n' + userFacingDetail + '\n\n詳しい原因は「技術的な診断情報」を確認してください。', diagnostic, recoveryModel }];
           }
-          return [...prev, { role: 'assistant', text: '回答を生成できませんでした。\n\n' + detail + '\n\n詳しい原因は「技術的な診断情報」を確認してください。', diagnostic }];
+          return [...prev, { role: 'assistant', text: '回答を生成できませんでした。\n\n' + userFacingDetail + '\n\n詳しい原因は「技術的な診断情報」を確認してください。', diagnostic, recoveryModel }];
         });
       }
     } finally {
