@@ -19,6 +19,7 @@ export const MODEL_OPTIONS = {
   {id:'onnx-community/SmolLM-135M-Instruct-ONNX',label:'SmolLM 135M（超軽量・実験）'},
   {id:'Xenova/OpenELM-270M-Instruct',label:'OpenELM 270M（超軽量・珍しい）'},
   {id:'onnx-community/LFM2.5-350M-ONNX',label:'Liquid LFM2.5 350M（推奨・日本語対応）'},
+  {id:'LiquidAI/LFM2.5-1.2B-JP-202606-ONNX',label:'Liquid LFM2.5 1.2B JP（日本語特化・744MB・WebGPU）'},
   {id:'onnx-community/SmolLM2-360M-Instruct',label:'SmolLM2 360M（軽量）'},
   {id:'onnx-community/Qwen2.5-0.5B-Instruct',label:'Qwen2.5 0.5B（軽量・日本語向け）'},
   {id:'onnx-community/Qwen3-0.6B-ONNX',label:'Qwen3 0.6B（軽量・新世代）'},
@@ -82,7 +83,8 @@ export function getModelDetails(modelId) {
   const catalog = {
     'onnx-community/SmolLM-135M-Instruct-ONNX': {country:'アメリカ',developer:'Hugging Face',focus:'超軽量。短い質問や簡単な文章生成向け。',description:'メモリを抑えて動かしたい端末向けの小型モデル。複雑な指示には不向き。'},
     'Xenova/OpenELM-270M-Instruct': {country:'アメリカ',developer:'Apple',focus:'研究・軽量推論',description:'Appleが公開した効率重視の小型言語モデル。実験的な用途にも。'},
-    'onnx-community/LFM2.5-350M-ONNX': {country:'アメリカ',developer:'Liquid AI',focus:'エッジ向け・日本語を含む9言語',description:'350Mパラメータの端末向けモデル。Q4のONNX重みは約294MB。Transformers.jsでの利用例が公開されています。端末ごとの実行可否は異なります。'},
+    'onnx-community/LFM2.5-350M-ONNX': {country:'アメリカ',developer:'Liquid AI',focus:'エッジ向け・日本語を含む9言語',description:'350Mパラメータの端末向けモデル。WebGPU向けQ4F16は約255MB、CPU fallback向けQ4は約294MB。Transformers.js v4で実行します。'},
+    'LiquidAI/LFM2.5-1.2B-JP-202606-ONNX': {country:'アメリカ',developer:'Liquid AI',focus:'日本語特化・汎用チャット',description:'日本語向けに調整された1.17Bモデル。WebGPU向けQ4F16は約744MB。CPU向けQ4F32は約1.2GBのため自動WASM fallbackは行いません。Transformers.js v4が必要です。'},
     'onnx-community/SmolLM2-360M-Instruct': {country:'フランス',developer:'Hugging Face',focus:'軽量・日常的な指示',description:'小型ながら要約や簡単な会話などを狙ったモデル。'},
     'onnx-community/Qwen2.5-0.5B-Instruct': {country:'中国',developer:'Alibaba Cloud（Qwenチーム）',focus:'軽量・多言語',description:'小型Qwen。日本語を含む多言語の簡単な会話や指示に。'},
     'onnx-community/Qwen3-0.6B-ONNX': {country:'中国',developer:'Alibaba Cloud（Qwenチーム）',focus:'軽量・推論',description:'Qwen3世代の小型モデル。短い質問や推論タスクを試したい場合に。'},
@@ -103,7 +105,7 @@ export function getModelDetails(modelId) {
   const params = match ? Number(match[1]) * (match[2].toUpperCase() === 'M' ? 0.001 : 1) : null;
   const estimate = params == null ? null : params * 0.72 + 0.08;
   const format = n => n >= 1 ? n.toFixed(1) + ' GB' : Math.round(n * 1024) + ' MB';
-  const size = modelId.includes('LFM2.5-350M') ? '約255 MB（Q4F16重み）' : modelId.includes('TinySwallow') ? '約1.06 GB' : estimate == null ? '要確認' : format(Math.max(0.08, estimate * 0.82)) + '〜' + format(estimate * 1.18);
+  const size = modelId.includes('LFM2.5-350M') ? '約255 MB（WebGPU Q4F16）/ 約294 MB（WASM Q4）' : modelId.includes('LFM2.5-1.2B-JP') ? '約744 MB（WebGPU Q4F16）' : modelId.includes('TinySwallow') ? '約1.06 GB' : estimate == null ? '要確認' : format(Math.max(0.08, estimate * 0.82)) + '〜' + format(estimate * 1.18);
   const quant = modelId.includes('q4f16') || modelId.includes('Qwen3-0.6B-ONNX') ? 'Q4 + FP16（設定）' : 'Q4（設定）';
   return { ...known, origin:known.country + '・' + known.developer, quant, size, estimateNote:'推定値。実際のダウンロード容量は配布ファイルにより異なります。' };
 }
@@ -158,7 +160,7 @@ export function getChatModelProfile(model) {
   const params = id.match(/(\d+(?:\.\d+)?)([BM])/i);
   const size = params ? Number(params[1]) * (params[2].toUpperCase() === 'M' ? 1 : 1000) : 9999;
   const tier = size <= 400 ? '超軽量' : size <= 1000 ? '軽量' : '標準';
-  const recommended = /LFM2\.5-350M|Qwen2\.5-0\.5B|sarashina2\.2|TinySwallow/i.test(id);
+  const recommended = /LFM2\.5-(?:350M|1\.2B-JP)|Qwen2\.5-0\.5B|sarashina2\.2|TinySwallow/i.test(id);
   const details = getModelDetails(id);
   return { tier, japanese, experimental, recommended, thinking: /^onnx-community\/Qwen3-/i.test(id), ...details };
 }
