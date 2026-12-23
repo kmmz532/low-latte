@@ -2,6 +2,11 @@ import { pipeline, env, TextStreamer } from '@huggingface/transformers';
 
 env.allowLocalModels = false;
 env.useBrowserCache = true;
+// ONNX Runtimeの内部ログを収集し、数値だけの例外でも原因を追えるようにする。
+if (env.backends?.onnx) {
+  env.backends.onnx.logLevel = 'verbose';
+  env.backends.onnx.debug = true;
+}
 
 const pipelines = new Map();
 let activeRequestId = null;
@@ -116,6 +121,18 @@ function createModelLoadError(task, webgpuError, wasmError, phase, loadContext =
       online: self.navigator?.onLine ?? null
     }
   };
+  const isNumericRuntimeFailure = [webgpuError, wasmError].filter(Boolean).some(error =>
+    typeof error === 'number' || (typeof error?.message === 'string' && /^\\d+$/.test(error.message))
+  );
+  if (isNumericRuntimeFailure && phase === 'loading') {
+    diagnostic.failure = {
+      category: 'onnx-runtime-initialization',
+      summary: 'モデルファイル取得後のONNX Runtime初期化中に数値例外が発生しました。',
+      likelyCauses: ['端末・ブラウザのメモリ確保制限', 'GPUまたはWASM実行環境とモデル演算の互換性'],
+      networkDownloadCompleted: lastProgress?.status === 'done',
+      certainty: '原因未確定'
+    };
+  }
   const summary = error => error
     ? (error.name || 'Error') + ': ' + (error.message || String(error)) + (error.code != null ? ' (code: ' + error.code + ')' : '')
     : 'not attempted';
@@ -160,6 +177,7 @@ async function getPipeline(task, requestId, preferredDevice) {
   const MODEL_DTYPES = {
     'onnx-community/Qwen3-0.6B-ONNX': 'q4f16',
     'onnx-community/Qwen3-0.6B-DQ-ONNX': 'q4f16',
+    'onnx-community/LFM2.5-350M-ONNX': 'q4',
     'onnx-community/Llama-3.2-1B-Instruct-q4f16': 'q4f16'
   };
   const isPlamoTranslate = task.id === 'translate' && task.model === 'RemydreScarlet/plamo-3-translate-0.8b-onnx';
@@ -263,11 +281,13 @@ async function handleMessage(message) {
         skip_prompt: true,
         callback_function: text => self.postMessage({ requestId, type: 'chunk', text })
       });
+      const isLfm25 = task.model === 'onnx-community/LFM2.5-350M-ONNX';
       const generated = await instance(data.messages, {
-        max_new_tokens: thinkingMode ? 384 : 220,
-        temperature: thinkingMode ? 0.6 : 0.7,
-        top_p: thinkingMode ? 0.95 : 0.8,
-        top_k: 20,
+        max_new_tokens: thinkingMode ? 384 : (isLfm25 ? 180 : 220),
+        temperature: thinkingMode ? 0.6 : (isLfm25 ? 0.1 : 0.7),
+        top_p: thinkingMode ? 0.95 : (isLfm25 ? 1 : 0.8),
+        top_k: isLfm25 ? 50 : 20,
+        repetition_penalty: isLfm25 ? 1.05 : 1,
         do_sample: true,
         tokenizer_encode_kwargs: supportsThinking ? { enable_thinking: thinkingMode } : undefined,
         ...(streamer ? { streamer } : {})
