@@ -11,7 +11,6 @@ export class WorkerClient {
 
   ensureWorker() {
     if (this.worker) return this.worker;
-    if (typeof Worker === 'undefined') throw new Error('このブラウザではWeb Workerを利用できません。');
     const worker = this.createWorker();
     worker.onmessage = event => this.handleMessage(event.data || {});
     worker.onerror = event => {
