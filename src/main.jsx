@@ -362,6 +362,8 @@ function App() {
         } else if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
           setProgress({ status: (index + 1) + '/' + attachments.length + ': PDFを解析しています', value: null });
           const loadingTask = getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+          const abortPdfLoading = () => { loadingTask.destroy().catch(() => {}); };
+          controller.signal.addEventListener('abort', abortPdfLoading, { once: true });
           let pdf = null;
           try {
             pdf = await loadingTask.promise;
@@ -405,6 +407,7 @@ function App() {
             if (!content) throw new Error(file.name + ': PDFから文字を抽出できませんでした。');
             if (ocrPages === 10 && pdf.numPages > 10) content += '\n\n（OCRは最大10ページまで実行しました）';
           } finally {
+            controller.signal.removeEventListener('abort', abortPdfLoading);
             try {
               if (pdf) await pdf.destroy();
               else await loadingTask.destroy();
