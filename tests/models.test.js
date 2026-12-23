@@ -35,7 +35,8 @@ test('PLaMo 3 Translate is available as an experimental translation model', () =
   assert.match(details.focus, /53言語/);
 });
 
-\ntest('LFM2.5 is marked as experimental and does not show a misleading tiny download estimate', () => {
+
+test('LFM2.5 is marked as experimental and does not show a misleading tiny download estimate', () => {
   const model = MODEL_OPTIONS.chat.find(item => item.id === 'onnx-community/LFM2.5-350M-ONNX');
   const profile = getChatModelProfile(model);
   assert.equal(profile.japanese, true);
