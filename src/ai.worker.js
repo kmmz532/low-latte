@@ -177,7 +177,7 @@ async function getPipeline(task, requestId, preferredDevice) {
   const MODEL_DTYPES = {
     'onnx-community/Qwen3-0.6B-ONNX': 'q4f16',
     'onnx-community/Qwen3-0.6B-DQ-ONNX': 'q4f16',
-    'onnx-community/LFM2.5-350M-ONNX': 'q4',
+    'onnx-community/LFM2.5-350M-ONNX': 'q4f16',
     'onnx-community/Llama-3.2-1B-Instruct-q4f16': 'q4f16'
   };
   const isPlamoTranslate = task.id === 'translate' && task.model === 'RemydreScarlet/plamo-3-translate-0.8b-onnx';
