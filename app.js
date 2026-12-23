@@ -312,7 +312,6 @@ function renderTableEmpty() {
   selectedTable = null;
   tableViewRequestId++;
   $('data-card').hidden = true;
-  $('clear-table-selection').hidden = true;
   $('data-title').textContent = 'データ';
   $('data-meta').textContent = '';
 
@@ -383,7 +382,6 @@ async function loadTable(name) {
   selectedTable = name;
   const requestId = ++tableViewRequestId;
   $('data-card').hidden = false;
-  $('clear-table-selection').hidden = false;
   $('data-title').textContent = name;
   $('data-meta').textContent = '読み込み中…';
   $('table-data').replaceChildren();
@@ -418,8 +416,6 @@ async function showTable(name) {
   }
   await loadTable(name);
 }
-
-$('clear-table-selection').addEventListener('click', clearTableSelection);
 
 async function renderSchema() {
   if (!dbReady) return;
