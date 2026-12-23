@@ -16,27 +16,49 @@ const TASKS = [
 
 const MODEL_OPTIONS = {
  chat: [
-  {id:'onnx-community/Qwen2.5-0.5B-Instruct',label:'Qwen2.5 0.5B（軽量）'},
   {id:'onnx-community/SmolLM2-360M-Instruct',label:'SmolLM2 360M（超軽量）'},
-  {id:'onnx-community/Qwen2.5-1.5B-Instruct',label:'Qwen2.5 1.5B（高性能・大容量）'},
-  {id:'onnx-community/SmolLM2-1.7B-Instruct',label:'SmolLM2 1.7B（高性能・大容量）'}
+  {id:'onnx-community/Qwen2.5-0.5B-Instruct',label:'Qwen2.5 0.5B（軽量）'},
+  {id:'onnx-community/Qwen2.5-1.5B-Instruct',label:'Qwen2.5 1.5B（標準）'},
+  {id:'onnx-community/SmolLM2-1.7B-Instruct',label:'SmolLM2 1.7B（高性能）'},
+  {id:'onnx-community/Qwen2.5-3B-Instruct',label:'Qwen2.5 3B（高性能・大容量）'},
+  {id:'onnx-community/TinyLlama-1.1B-Chat-v1.0',label:'TinyLlama 1.1B（軽量チャット）'}
 ],
- summarize: [{id:'Xenova/distilbart-cnn-6-6',label:'DistilBART CNN'},{id:'Xenova/bart-large-cnn',label:'BART Large CNN'}],
- sentiment: [{id:'Xenova/distilbert-base-uncased-finetuned-sst-2-english',label:'DistilBERT SST-2 (英語)'},{id:'lxyuan/distilbert-base-multilingual-cased-sentiments-student',label:'Multilingual Sentiment'}],
+ summarize: [
+  {id:'Xenova/distilbart-cnn-6-6',label:'DistilBART CNN（軽量）'},
+  {id:'Xenova/distilbart-cnn-12-6',label:'DistilBART CNN 12-6'},
+  {id:'Xenova/bart-large-cnn',label:'BART Large CNN（大容量）'}
+],
+ sentiment: [
+  {id:'Xenova/distilbert-base-uncased-finetuned-sst-2-english',label:'DistilBERT SST-2（英語）'},
+  {id:'lxyuan/distilbert-base-multilingual-cased-sentiments-student',label:'Multilingual Sentiment'},
+  {id:'Xenova/bert-base-multilingual-uncased-sentiment',label:'BERT Multilingual 5段階評価'},
+  {id:'Xenova/twitter-roberta-base-sentiment-latest',label:'Twitter RoBERTa Sentiment'}
+],
  translate: [
   {id:'Xenova/opus-mt-ja-en',label:'OPUS-MT 日本語→英語'},
   {id:'Xenova/opus-mt-en-ja',label:'OPUS-MT 英語→日本語'}
 ],
- embedding: [{id:'Xenova/all-MiniLM-L6-v2',label:'MiniLM L6'},{id:'Xenova/multilingual-e5-small',label:'Multilingual E5 Small'}],
- 'image-classify': [{id:'Xenova/vit-base-patch16-224',label:'ViT Base'},{id:'Xenova/mobilenet_v4_conv_small',label:'MobileNet V4 Small'}],
+ embedding: [
+  {id:'Xenova/all-MiniLM-L6-v2',label:'MiniLM L6（軽量・英語）'},
+  {id:'Xenova/multilingual-e5-small',label:'Multilingual E5 Small（多言語）'},
+  {id:'Xenova/paraphrase-multilingual-MiniLM-L12-v2',label:'Multilingual MiniLM L12'},
+  {id:'Xenova/bge-small-en-v1.5',label:'BGE Small（英語検索向け）'}
+],
+ 'image-classify': [
+  {id:'Xenova/mobilenet_v4_conv_small',label:'MobileNet V4 Small（軽量）'},
+  {id:'Xenova/vit-base-patch16-224',label:'ViT Base'},
+  {id:'Xenova/convnext-tiny-224',label:'ConvNeXt Tiny'},
+  {id:'Xenova/resnet-50',label:'ResNet-50'}
+],
  'image-caption': [
-  {id:'Xenova/vit-gpt2-image-captioning',label:'ViT-GPT2'},
+  {id:'Xenova/vit-gpt2-image-captioning',label:'ViT-GPT2（軽量）'},
   {id:'Xenova/blip-image-captioning-base',label:'BLIP Base'}
 ],
  'audio-transcribe': [
-  {id:'Xenova/whisper-tiny',label:'Whisper Tiny（軽量）'},
+  {id:'Xenova/whisper-tiny',label:'Whisper Tiny（超軽量）'},
   {id:'Xenova/whisper-base',label:'Whisper Base（標準）'},
-  {id:'Xenova/whisper-small',label:'Whisper Small（高精度・大容量）'}
+  {id:'Xenova/whisper-small',label:'Whisper Small（高精度）'},
+  {id:'Xenova/whisper-medium',label:'Whisper Medium（高精度・大容量）'}
 ],
  'audio-speech': [{id:'native-ja',label:'端末の日本語音声（追加モデル不要）'}]
 };
