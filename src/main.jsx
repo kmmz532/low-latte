@@ -116,6 +116,7 @@ function App() {
   useEffect(() => { chatAttachmentsRef.current = chatAttachments; }, [chatAttachments]);
 
   useEffect(() => () => {
+    operationAbortRef.current?.abort();
     workerClientRef.current?.dispose();
     workerClientRef.current = null;
     streamRef.current?.getTracks().forEach(track => track.stop());
