@@ -279,6 +279,7 @@ function App() {
     setProgress({ stage: 'loading', status: 'モデルを準備しています', value: null, startedAt: Date.now() });
     try {
       await workerRequest('load', task);
+      setProgress(previous => ({ ...(previous || {}), stage: 'complete', status: 'モデル準備完了', value: 100, finishedAt: Date.now() }));
     } finally {
       setLoadingModels(prev => prev.filter(id => id !== task.id));
     }
