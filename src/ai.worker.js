@@ -7,6 +7,43 @@ const pipelines = new Map();
 const isMobile = /Android|iPhone|iPad|iPod/i.test(self.navigator?.userAgent || '')
   || (self.navigator?.platform === 'MacIntel' && (self.navigator?.maxTouchPoints || 0) > 1);
 const MAX_CACHED_PIPELINES = isMobile ? 1 : 2;
+
+function describeRuntimeError(error) {
+  if (!error) return null;
+  return {
+    name: error.name || 'Error',
+    message: error.message || String(error),
+    code: error.code ?? null,
+    cause: error.cause ? {
+      name: error.cause.name || 'Error',
+      message: error.cause.message || String(error.cause),
+      code: error.cause.code ?? null
+    } : null,
+    stack: typeof error.stack === 'string' ? error.stack.split('\\n').slice(0, 8).join('\\n') : null
+  };
+}
+
+function createModelLoadError(task, webgpuError, wasmError, phase) {
+  const diagnostic = {
+    model: task.model,
+    task: task.id,
+    phase,
+    attemptedBackends: webgpuError ? ['webgpu', 'wasm'] : ['wasm'],
+    webgpu: describeRuntimeError(webgpuError),
+    wasm: describeRuntimeError(wasmError),
+    userAgent: self.navigator?.userAgent || 'unknown'
+  };
+  const summary = error => error
+    ? (error.name || 'Error') + ': ' + (error.message || String(error)) + (error.code != null ? ' (code: ' + error.code + ')' : '')
+    : 'not attempted';
+  const message = webgpuError
+    ? 'モデルを読み込めませんでした。WebGPU: ' + summary(webgpuError) + ' / WASM: ' + summary(wasmError)
+    : 'WASMでモデルを読み込めませんでした: ' + summary(wasmError);
+  const result = new Error(message);
+  result.code = wasmError?.code ?? webgpuError?.code ?? null;
+  result.diagnostic = diagnostic;
+  return result;
+}
 if (env.backends?.onnx?.wasm) {
   // ONNX RuntimeのWASMランタイムを同一オリジンから読み込み、CDN障害を回避する。
   env.backends.onnx.wasm.wasmPaths = {
@@ -43,11 +80,16 @@ async function getPipeline(task, requestId, preferredDevice) {
     'onnx-community/Llama-3.2-1B-Instruct-q4f16': 'q4f16'
   };
   const isPlamoTranslate = task.id === 'translate' && task.model === 'RemydreScarlet/plamo-3-translate-0.8b-onnx';
+  let phase = 'モデル・ランタイム初期化';
   const create = async device => {
     const options = {
       device,
       dtype: isPlamoTranslate ? 'q4f16' : task.id === 'chat' ? (MODEL_DTYPES[task.model] || 'q4') : 'q8',
-      progress_callback: progress => self.postMessage({ requestId, type: 'progress', progress })
+      progress_callback: progress => {
+        if (progress?.status === 'progress') phase = 'モデルファイル取得';
+        else if (progress?.status === 'initiate') phase = 'モデルファイル取得開始';
+        self.postMessage({ requestId, type: 'progress', progress });
+      }
     };
     if (isPlamoTranslate) {
       // PLaMoのONNX変換版はTransformers.js v4向けのため、既存モデル群のv3とは分離して読み込む。
@@ -63,14 +105,18 @@ async function getPipeline(task, requestId, preferredDevice) {
   try {
     instance = await create(device);
   } catch (error) {
-    // WebGPUの失敗理由は端末・ドライバーごとに異なるため、GPU選択時は理由を限定せずWASMへ退避。
-    if (device !== 'webgpu' || error?.name === 'AbortError') throw error;
-    device = 'wasm';
-    try {
-      instance = await create(device);
-    } catch (fallbackError) {
-      const detail = fallbackError?.message || String(fallbackError);
-      throw new Error('WebGPUとWASMの両方でモデルを読み込めませんでした。端末のメモリ不足、モデル形式、ブラウザ互換性を確認してください。 (WASM: ' + detail + ')');
+    if (error?.name === 'AbortError') throw error;
+    const webgpuError = device === 'webgpu' ? error : null;
+    if (device === 'webgpu') {
+      // WebGPU失敗時はWASMも試し、両方の原因を診断情報として保持する。
+      device = 'wasm';
+      try {
+        instance = await create(device);
+      } catch (wasmError) {
+        throw createModelLoadError(task, webgpuError, wasmError, phase);
+      }
+    } else {
+      throw createModelLoadError(task, null, error, phase);
     }
   }
   const entry = { instance, device };
@@ -149,7 +195,8 @@ async function handleMessage(message) {
       type: 'error',
       error: code != null ? `${detail} (code: ${code})` : detail,
       errorName: error?.name || 'Error',
-      errorCode: code ?? null
+      errorCode: code ?? null,
+      diagnostic: error?.diagnostic || null
     });
   }
 }
