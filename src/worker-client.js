@@ -57,6 +57,7 @@ export class WorkerClient {
       const error = new Error(message.error || 'Workerで処理に失敗しました。');
       if (message.errorName) error.name = message.errorName;
       if (message.errorCode != null) error.code = message.errorCode;
+      if (message.diagnostic) error.diagnostic = message.diagnostic;
       this.settle(message.requestId, error);
     }
   }
