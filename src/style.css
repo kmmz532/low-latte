@@ -89,3 +89,5 @@
 /* Local tool controls */
 .tool-toggle{display:inline-flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid #343a4a;border-radius:8px;background:#171b26;color:#aeb6c8;font-size:10px;white-space:nowrap;cursor:pointer}.tool-toggle input{accent-color:#9181ff;width:14px;height:14px;margin:0}.model-details{max-width:100%}.model-details span{overflow-wrap:anywhere}
 @media(max-width:720px){.tool-toggle{align-self:flex-start}.chat-heading-actions{gap:8px}.chat-heading-actions .chat-clear{margin-left:auto}}
+
+.tool-model-details{display:flex;flex-direction:column;gap:5px;max-width:420px;color:#9ca5b7;font-size:9px;line-height:1.55}.tool-model-details span{overflow-wrap:anywhere}@media(max-width:720px){.tool-model-details{max-width:100%;flex-basis:100%}}

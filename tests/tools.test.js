@@ -17,6 +17,8 @@ test('tool parser accepts only one registered tool call', () => {
   assert.deepEqual(parseToolCall('<tool_call>{"name":"datetime","arguments":{}}</tool_call>'), { name: 'datetime', arguments: {} });
   assert.equal(parseToolCall('<tool_call>{"name":"arbitrary","arguments":{}}</tool_call>'), null);
   assert.equal(parseToolCall('hello'), null);
+  assert.equal(parseToolCall('計算します。<tool_call>{"name":"datetime","arguments":{}}</tool_call>'), null);
+  assert.equal(parseToolCall('<tool_call>{"name":"datetime","arguments":{}}</tool_call><tool_call>{"name":"datetime","arguments":{}}</tool_call>'), null);
 });
 
 test('datetime tool returns local and ISO time metadata', async () => {

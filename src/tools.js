@@ -80,7 +80,7 @@ function calculate(source) {
 export function parseToolCall(text) {
   if (typeof text !== 'string') return null;
   const matches = [...text.matchAll(/<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/g)];
-  if (matches.length !== 1) return null;
+  if (matches.length !== 1 || matches[0][0] !== text.trim()) return null;
   try {
     const call = JSON.parse(matches[0][1]);
     if (!call || typeof call !== 'object' || Array.isArray(call) || !Object.hasOwn(TOOL_REGISTRY, call.name)) return null;
