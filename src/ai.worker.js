@@ -92,11 +92,12 @@ async function handleMessage(message) {
         ...(streamer ? { streamer } : {})
       });
       const content = generated[0]?.generated_text;
-      const rawAnswer = Array.isArray(content) ? content.at(-1)?.content || '' : String(content || '');
+      const lastMessage = Array.isArray(content) ? content.at(-1) : null;
+      const rawAnswer = lastMessage?.content || String(content || '');
       const thinkMatch = thinkingMode ? rawAnswer.match(/<think>([\s\S]*?)<\/think>/i) : null;
       result = {
         answer: thinkMatch ? rawAnswer.replace(thinkMatch[0], '').trim() : rawAnswer.replace(/<\/?think>/gi, '').trim(),
-        thinking: thinkMatch ? thinkMatch[1].trim() : ''
+        thinking: lastMessage?.reasoning_content || (thinkMatch ? thinkMatch[1].trim() : '')
       };
     } else if (task.id === 'image-classify' || task.id === 'image-caption') {
       const url = URL.createObjectURL(data.image);
