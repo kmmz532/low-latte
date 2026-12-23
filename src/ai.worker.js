@@ -10,8 +10,8 @@ const MAX_CACHED_PIPELINES = isMobile ? 1 : 2;
 if (env.backends?.onnx?.wasm) {
   // ONNX RuntimeのWASMランタイムを同一オリジンから読み込み、CDN障害を回避する。
   env.backends.onnx.wasm.wasmPaths = {
-    mjs: new URL('../onnx-runtime/ort-wasm-simd-threaded.jsep.mjs', import.meta.url).href,
-    wasm: new URL('../onnx-runtime/ort-wasm-simd-threaded.jsep.wasm', import.meta.url).href
+    mjs: new URL('../onnx-runtime/ort-wasm-simd-threaded.jsep.mjs', self.location.href).href,
+    wasm: new URL('../onnx-runtime/ort-wasm-simd-threaded.jsep.wasm', self.location.href).href
   };
   if (isMobile) env.backends.onnx.wasm.numThreads = 1;
 }
