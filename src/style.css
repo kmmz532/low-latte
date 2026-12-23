@@ -407,3 +407,12 @@
  .chat-plus-menu{bottom:calc(100% + 9px)}
  .chat-composer textarea{min-width:0;flex:1}
 }
+
+
+/* 複数添付プレビュー */
+.chat-attachments{display:flex;flex-wrap:wrap;gap:6px;width:100%;padding:2px 0 6px;min-width:0}
+.chat-attachment-chip{display:inline-flex;align-items:center;gap:7px;max-width:min(100%,260px);min-width:0;padding:5px 8px;border:1px solid var(--border-color,rgba(255,255,255,.12));border-radius:10px;background:var(--surface-2,rgba(255,255,255,.04));font-size:12px;color:var(--text-primary,#eee)}
+.chat-attachment-chip>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-attachment-chip>img{width:28px;height:28px;object-fit:cover;border-radius:6px}
+.chat-attachment-chip>button{display:grid;place-items:center;flex:0 0 22px;width:22px;height:22px;border:0;background:transparent;color:inherit;cursor:pointer}
+.chat-composer{flex-wrap:wrap}

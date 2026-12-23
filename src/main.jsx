@@ -248,7 +248,7 @@ function App() {
   const [messages, setMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
   const [chatPlusOpen, setChatPlusOpen] = useState(false);
-  const [chatAttachment, setChatAttachment] = useState(null);
+  const [chatAttachments, setChatAttachments] = useState([]);
   const [voiceListening, setVoiceListening] = useState(false);
   const chatFileInputRef = useRef(null);
   const recognitionRef = useRef(null);
@@ -450,43 +450,91 @@ function App() {
   }
 
   async function sendChat() {
-    const attachment = chatAttachment;
+    const attachments = chatAttachments;
     const typedText = chatInput.trim();
-    if ((!typedText && !attachment) || loading) return;
-    if (attachment && attachment.size > (attachment.type.startsWith('image/') ? 8 : 5) * 1024 * 1024) { setError('添付ファイルの上限は画像8MB、その他5MBです。'); return; }
-    const attachmentName = attachment?.name || '';
+    if ((!typedText && !attachments.length) || loading) return;
+    const totalSize = attachments.reduce((sum, item) => sum + item.file.size, 0);
+    if (attachments.length > 5) { setError('添付は一度に5ファイルまでです。'); return; }
+    if (totalSize > 20 * 1024 * 1024) { setError('添付ファイルの合計は20MB以下にしてください。'); return; }
+    for (const { file } of attachments) {
+      const limit = file.type.startsWith('image/') ? 8 : file.type === 'application/pdf' || /\.pdf$/i.test(file.name) ? 5 : 1;
+      if (file.size > limit * 1024 * 1024) { setError(file.name + ': ' + limit + 'MB以下にしてください。'); return; }
+    }
+    const attachmentNames = attachments.map(item => item.file.name);
     setChatInput('');
-    setChatAttachment(null);
-    setMessages(prev => [...prev, { role: 'user', text: [typedText, attachment ? '📎 ' + attachmentName : ''].filter(Boolean).join('\\n') }]);
+    setChatAttachments([]);
+    attachments.forEach(item => { if (item.previewUrl) URL.revokeObjectURL(item.previewUrl); });
+    setMessages(prev => [...prev, { role: 'user', text: [typedText, ...attachmentNames.map(name => '📎 ' + name)].filter(Boolean).join('\n') }]);
     setLoading(true); setError('');
+    let ocrWorker = null;
     try {
-      let attachmentContent = '';
-      if (attachment?.type.startsWith('image/')) {
-        setProgress({ status: '画像を説明しています', value: null });
-        const imageTask = { ...TASKS.find(item => item.id === 'image-caption'), model: selectedModels['image-caption'] || TASKS.find(item => item.id === 'image-caption').model };
-        const captionResult = await workerRequest('run', imageTask, { image: attachment });
-        const caption = Array.isArray(captionResult) ? captionResult[0]?.generated_text : captionResult?.generated_text || captionResult?.[0]?.generated_text || '';
-        if (!caption) throw new Error('画像の説明を生成できませんでした。');
-        attachmentContent = `【画像のAI説明】\\n${caption}\\n※画像そのものではなく、画像説明モデルが生成した内容をチャットモデルに渡しています。`;
-      } else if (attachment?.type === 'application/pdf' || /\\.pdf$/i.test(attachment?.name || '')) {
-        setProgress({ status: 'PDFからテキストを抽出しています', value: null });
-        const pdf = await getDocument({ data: new Uint8Array(await attachment.arrayBuffer()) }).promise;
-        if (pdf.numPages > 20) throw new Error('PDFは20ページまで対応しています。必要なページに分けてください。');
-        const pages = [];
-        for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
-          const page = await pdf.getPage(pageNumber);
-          const content = await page.getTextContent();
-          const pageText = content.items.map(item => item.str || '').join(' ').trim();
-          if (pageText) pages.push(`[ページ ${pageNumber}]\\n${pageText}`);
+      const extracted = [];
+      const recognize = async blob => {
+        if (!ocrWorker) {
+          setProgress({ status: 'OCRエンジンを準備しています（初回は言語データを取得します）', value: null });
+          const { createWorker } = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.esm.min.js');
+          ocrWorker = await createWorker('jpn+eng', 1, {
+            workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',
+            corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.1',
+            langPath: 'https://tessdata.projectnaptha.com/4.0.0'
+          });
         }
-        attachmentContent = pages.join('\\n\\n').slice(0, 50000);
-        if (!attachmentContent) throw new Error('PDFから文字を抽出できませんでした。スキャン画像のみのPDFは現在未対応です。');
-        if (pages.join('\\n\\n').length > 50000) attachmentContent += '\\n\\n（文字数上限のため、以降を省略しました）';
-      } else if (attachment) {
-        if (attachment.size > 1024 * 1024) throw new Error('テキストファイルは1MB以下にしてください。');
-        attachmentContent = await attachment.text();
+        const result = await ocrWorker.recognize(blob);
+        return result.data.text.trim();
+      };
+      for (let index = 0; index < attachments.length; index++) {
+        const file = attachments[index].file;
+        const prefix = '【添付ファイル: ' + file.name + '】';
+        let content = '';
+        if (file.type.startsWith('image/')) {
+          setProgress({ status: (index + 1) + '/' + attachments.length + ': 画像を解析しています', value: null });
+          const [ocrText, captionResult] = await Promise.all([
+            recognize(file),
+            workerRequest('run', { ...TASKS.find(item => item.id === 'image-caption'), model: selectedModels['image-caption'] || TASKS.find(item => item.id === 'image-caption').model }, { image: file })
+          ]);
+          const caption = Array.isArray(captionResult) ? captionResult[0]?.generated_text : captionResult?.generated_text || captionResult?.[0]?.generated_text || '';
+          content = [
+            ocrText ? '【画像内の文字】\n' + ocrText : '【画像内の文字】検出できませんでした。',
+            caption ? '【画像のAI説明】\n' + caption : ''
+          ].filter(Boolean).join('\n\n');
+          if (!content) throw new Error(file.name + ': 画像を解析できませんでした。');
+        } else if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+          setProgress({ status: (index + 1) + '/' + attachments.length + ': PDFを解析しています', value: null });
+          const pdf = await getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+          if (pdf.numPages > 20) throw new Error(file.name + ': PDFは20ページまで対応しています。');
+          const pages = [];
+          let ocrPages = 0;
+          for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+            const page = await pdf.getPage(pageNumber);
+            const textContent = await page.getTextContent();
+            let pageText = textContent.items.map(item => item.str || '').join(' ').trim();
+            if (!pageText && ocrPages < 10) {
+              ocrPages++;
+              const viewport = page.getViewport({ scale: 1.5 });
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.ceil(viewport.width);
+              canvas.height = Math.ceil(viewport.height);
+              const context = canvas.getContext('2d', { willReadFrequently: true });
+              await page.render({ canvasContext: context, viewport }).promise;
+              const imageBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+              if (imageBlob) pageText = await recognize(imageBlob);
+              canvas.width = 0;
+              canvas.height = 0;
+            }
+            if (pageText) pages.push('[ページ ' + pageNumber + ']\n' + pageText);
+            page.cleanup();
+          }
+          content = pages.join('\n\n');
+          if (!content) throw new Error(file.name + ': PDFから文字を抽出できませんでした。');
+          if (ocrPages === 10 && pdf.numPages > 10) content += '\n\n（OCRは最大10ページまで実行しました）';
+        } else {
+          content = await file.text();
+        }
+        extracted.push(prefix + '\n' + content);
       }
-      const text = [typedText, attachment ? `【添付ファイル: ${attachmentName}】\\n${attachmentContent}` : ''].filter(Boolean).join('\\n\\n');
+      const combinedContent = extracted.join('\n\n');
+      const attachmentContent = combinedContent.slice(0, 50000) + (combinedContent.length > 50000 ? '\n\n（文字数上限のため、以降を省略しました）' : '');
+      const text = [typedText, attachmentContent].filter(Boolean).join('\n\n');
       const task = { ...TASKS[0], model: selectedModels.chat || TASKS[0].model };
       const conversation = [...messages, { role: 'user', text }];
       const toolGuide = toolsEnabled
@@ -511,7 +559,7 @@ function App() {
         if (call) {
           const toolResult = await executeTool(call);
           setMessages(prev => prev.map((message, index) => index === assistantIndex
-            ? { ...message, text: `ローカルツール「${call.name}」を実行しました。結果を整理しています…` }
+            ? { ...message, text: 'ローカルツール「' + call.name + '」を実行しました。結果を整理しています…' }
             : message));
           const followup = [
             ...prompt,
@@ -531,14 +579,19 @@ function App() {
       }
     } catch (e) {
       if (e?.name !== 'AbortError') setError(e?.message || 'チャットを実行できませんでした。');
-    } finally { activeRequestRef.current = null; setLoading(false); }
+    } finally {
+      await ocrWorker?.terminate().catch(() => {});
+      activeRequestRef.current = null;
+      setProgress(null);
+      setLoading(false);
+    }
   }
 
   function clearChat() {
     if (loading) return;
     setMessages([]);
     setChatInput('');
-    setChatAttachment(null);
+    setChatAttachments([]);
     setChatPlusOpen(false);
     setError('');
   }
@@ -577,7 +630,20 @@ function App() {
             {chatPlusOpen && <><button className="chat-plus-backdrop" aria-label="メニューを閉じる" onClick={() => setChatPlusOpen(false)}/><div className="chat-plus-menu" role="menu">
               <button type="button" role="menuitem" onClick={() => {setToolsEnabled(value => !value);setChatPlusOpen(false);}}><Icon name="fa-wrench"/><span>ローカルツール</span><small>{toolsEnabled ? 'ON' : 'OFF'}</small></button>
               <button type="button" role="menuitem" onClick={() => chatFileInputRef.current?.click()}><Icon name="fa-paperclip"/><span>画像・PDF・ファイルを添付</span></button>
-              <input ref={chatFileInputRef} type="file" accept=".txt,.md,.csv,.json,.log,.pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,text/plain,text/markdown,text/csv,application/json,application/pdf,image/*" hidden onChange={e => {const file=e.target.files?.[0];if(file)setChatAttachment(file);e.target.value='';setChatPlusOpen(false);}}/>
+              <input ref={chatFileInputRef} type="file" multiple accept=".txt,.md,.csv,.json,.log,.pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,text/plain,text/markdown,text/csv,application/json,application/pdf,image/*" hidden onChange={e => {
+                const incoming = Array.from(e.target.files || []);
+                setChatAttachments(current => {
+                  const unique = incoming.filter(file => !current.some(item => item.file.name === file.name && item.file.size === file.size && item.file.lastModified === file.lastModified));
+                  const accepted = unique.filter(file => file.type.startsWith('image/') || file.type === 'application/pdf' || /\.(txt|md|csv|json|log)$/i.test(file.name));
+                  const rejected = unique.filter(file => !accepted.includes(file));
+                  if (rejected.length) setError('対応していないファイル形式があります。');
+                  if (current.length + accepted.length > 5) { setError('添付は一度に5ファイルまでです。'); return current; }
+                  if ([...current.map(item => item.file), ...accepted].reduce((sum, file) => sum + file.size, 0) > 20 * 1024 * 1024) { setError('添付ファイルの合計は20MB以下にしてください。'); return current; }
+                  return [...current, ...accepted.map(file => ({ file, previewUrl: file.type.startsWith('image/') ? URL.createObjectURL(file) : '' }))];
+                });
+                e.target.value = '';
+                setChatPlusOpen(false);
+              }}/>
             </div></>}
           </div>
           <textarea value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyDown={e => {if(e.key === 'Enter' && !e.shiftKey){e.preventDefault();sendChat();}}} placeholder="メッセージを入力..." rows="1"/>
@@ -593,8 +659,8 @@ function App() {
             recognitionRef.current = recognition;
             try { recognition.start(); setVoiceListening(true); setError(''); } catch(error) { setVoiceListening(false); setError(error.message); }
           }}><Icon name={voiceListening ? 'fa-stop' : 'fa-microphone'}/></button>
-          <button className="send-button" disabled={(!chatInput.trim() && !chatAttachment) || loading} onClick={sendChat} aria-label="送信"><Icon name="fa-arrow-up"/></button>
-          {chatAttachment && <button type="button" className="chat-attachment-chip" onClick={() => setChatAttachment(null)} title="添付を解除"><Icon name={chatAttachment.type.startsWith("image/") ? "fa-image" : chatAttachment.type === "application/pdf" || /\\.pdf$/i.test(chatAttachment.name) ? "fa-file-pdf" : "fa-file-lines"}/>{chatAttachment.name}<Icon name="fa-xmark"/></button>}
+          <button className="send-button" disabled={(!chatInput.trim() && !chatAttachments.length) || loading} onClick={sendChat} aria-label="送信"><Icon name="fa-arrow-up"/></button>
+          {chatAttachments.length > 0 && <div className="chat-attachments" aria-label="添付ファイル">{chatAttachments.map(({ file, previewUrl }, index) => <div className="chat-attachment-chip" key={file.name + file.size + file.lastModified}>{previewUrl && <img src={previewUrl} alt=""/>}<Icon name={file.type.startsWith('image/') ? 'fa-image' : file.type === 'application/pdf' || /\.pdf$/i.test(file.name) ? 'fa-file-pdf' : 'fa-file-lines'}/><span>{file.name}</span><button type="button" onClick={() => setChatAttachments(current => { const removed = current[index]; if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl); return current.filter((_, itemIndex) => itemIndex !== index); })} aria-label={file.name + 'を削除'}><Icon name="fa-xmark"/></button></div>)}</div>}
         </div>{loading && <button className="secondary-button chat-cancel" onClick={cancelCurrentOperation}><Icon name="fa-stop"/> 生成を停止</button>}</div>{error && <div className="error-box">{error}</div>}</section>}
       {settingsOpen && <div className="settings-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setSettingsOpen(false); }}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title"><div className="settings-title"><div><span className="eyebrow muted-eyebrow">PREFERENCES</span><h2 id="settings-title">設定</h2></div><button className="icon-button" onClick={() => setSettingsOpen(false)} aria-label="閉じる"><Icon name="fa-xmark"/></button></div><div className="settings-section"><strong>AIの実行環境</strong><p>モデルを実行する環境を選択します。</p><div className="settings-options"><label><input type="radio" name="runtime" checked={preferredDevice === 'auto'} onChange={() => setPreferredDevice('auto')}/> 自動 <small>利用可能な環境を自動選択</small></label><label><input type="radio" name="runtime" checked={preferredDevice === 'webgpu'} onChange={() => setPreferredDevice('webgpu')}/> WebGPU <small>対応GPUで高速に実行</small></label><label><input type="radio" name="runtime" checked={preferredDevice === 'wasm'} onChange={() => setPreferredDevice('wasm')}/> WASM <small>GPUを使わずCPUで実行</small></label></div><div className="settings-current"><span>現在の検出状態</span><strong>{device}</strong><small>{runtimeStatus}</small></div></div><div className="settings-section"><strong>チャットのコンテキスト</strong><p>過去の会話からモデルに渡す量を調整します。画面上の履歴は消えません。</p><label className="settings-field">直近のメッセージ数<select value={chatMessageLimit} onChange={e => setChatMessageLimit(Number(e.target.value))}><option value={4}>4件</option><option value={8}>8件</option><option value={12}>12件</option><option value={16}>16件</option></select></label><label className="settings-field">文字数上限<select value={chatContextLimit} onChange={e => setChatContextLimit(Number(e.target.value))}><option value={3000}>約3,000文字</option><option value={6000}>約6,000文字</option><option value={9000}>約9,000文字</option><option value={12000}>約12,000文字</option></select></label></div><div className="settings-footer"><span>設定はこのブラウザに保存されます。</span><button className="primary-button" onClick={() => setSettingsOpen(false)}>完了</button></div></section></div>}
     </main>
