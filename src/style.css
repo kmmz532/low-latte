@@ -492,3 +492,47 @@
     font-size: 16px !important;
   }
 }
+
+
+/* iOS Safari / iPadOS と Android Chrome / WebView の入力・表示領域を統一 */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  min-height: 100%;
+}
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  overscroll-behavior-y: none;
+}
+/* iOS Safari はフォーカス時に16px未満のフォーム文字を自動拡大する */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  textarea,
+  select,
+  [contenteditable]:not([contenteditable="false"]) {
+    font-size: 16px !important;
+  }
+}
+/* Android Chrome/WebView、iPhone/iPad、タッチ対応端末を幅・向きに依存せず対象にする */
+@media (hover: none), (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  textarea,
+  select,
+  [contenteditable]:not([contenteditable="false"]) {
+    font-size: 16px !important;
+    max-width: 100%;
+  }
+  input[type="search"] { -webkit-appearance: none; appearance: none; }
+}
+/* キーボード表示中もフォーカス位置が画面端に隠れにくいようにする */
+input, textarea, select, [contenteditable]:not([contenteditable="false"]) {
+  scroll-margin-block: 16px;
+  -webkit-tap-highlight-color: transparent;
+}
+.chat-composer textarea,
+.tool-page textarea,
+.settings-dialog input,
+.settings-dialog select {
+  font-size: 16px;
+}
