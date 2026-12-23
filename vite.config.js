@@ -42,6 +42,16 @@ export default defineConfig({
             urlPattern: /^https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/font-awesome\/.*/i,
             handler: 'CacheFirst',
             options: { cacheName: 'lumo-icons', expiration: { maxEntries: 12, maxAgeSeconds: 31536000 } }
+          },
+          {
+            urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/npm\/(tesseract\.js@6\.0\.1|tesseract\.js-core@6\.0\.0)\/.*/i,
+            handler: 'CacheFirst',
+            options: { cacheName: 'lumo-ocr-engine', cacheableResponse: { statuses: [0, 200] }, expiration: { maxEntries: 24, maxAgeSeconds: 31536000 } }
+          },
+          {
+            urlPattern: /^https:\/\/tessdata\.projectnaptha\.com\/4\.0\.0\/.*/i,
+            handler: 'CacheFirst',
+            options: { cacheName: 'lumo-ocr-language', cacheableResponse: { statuses: [0, 200] }, expiration: { maxEntries: 8, maxAgeSeconds: 31536000 } }
           }
         ]
       }

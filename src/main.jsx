@@ -475,7 +475,7 @@ function App() {
           const { createWorker } = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.esm.min.js');
           ocrWorker = await createWorker('jpn+eng', 1, {
             workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',
-            corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.1',
+            corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0',
             langPath: 'https://tessdata.projectnaptha.com/4.0.0'
           });
         }
@@ -488,16 +488,18 @@ function App() {
         let content = '';
         if (file.type.startsWith('image/')) {
           setProgress({ status: (index + 1) + '/' + attachments.length + ': 画像を解析しています', value: null });
-          const [ocrText, captionResult] = await Promise.all([
+          const [ocrResult, captionResult] = await Promise.allSettled([
             recognize(file),
             workerRequest('run', { ...TASKS.find(item => item.id === 'image-caption'), model: selectedModels['image-caption'] || TASKS.find(item => item.id === 'image-caption').model }, { image: file })
           ]);
-          const caption = Array.isArray(captionResult) ? captionResult[0]?.generated_text : captionResult?.generated_text || captionResult?.[0]?.generated_text || '';
+          if (captionResult.status === 'rejected') throw captionResult.reason;
+          const ocrText = ocrResult.status === 'fulfilled' ? ocrResult.value : '';
+          const captionData = captionResult.value;
+          const caption = Array.isArray(captionData) ? captionData[0]?.generated_text : captionData?.generated_text || captionData?.[0]?.generated_text || '';
           content = [
-            ocrText ? '【画像内の文字】\n' + ocrText : '【画像内の文字】検出できませんでした。',
+            ocrText ? '【画像内の文字】\n' + ocrText : '【画像内の文字】検出できませんでした。' + (ocrResult.status === 'rejected' ? ' OCRライブラリを読み込めませんでした。' : ''),
             caption ? '【画像のAI説明】\n' + caption : ''
-          ].filter(Boolean).join('\n\n');
-          if (!content) throw new Error(file.name + ': 画像を解析できませんでした。');
+          ].filter(Boolean).join('\n\n');          if (!content) throw new Error(file.name + ': 画像を解析できませんでした。');
         } else if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
           setProgress({ status: (index + 1) + '/' + attachments.length + ': PDFを解析しています', value: null });
           const pdf = await getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
@@ -591,7 +593,7 @@ function App() {
     if (loading) return;
     setMessages([]);
     setChatInput('');
-    setChatAttachments([]);
+    setChatAttachments(current => { current.forEach(item => { if (item.previewUrl) URL.revokeObjectURL(item.previewUrl); }); return []; });
     setChatPlusOpen(false);
     setError('');
   }
