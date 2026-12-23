@@ -1,6 +1,10 @@
 import React, { Component, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createRoot, createPortal } from 'react-dom/client';
 import './style.css';
+import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+
+GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 import { parseToolCall, executeTool, TOOL_DEFINITIONS } from './tools.js';
 
 const TASKS = [
@@ -449,14 +453,40 @@ function App() {
     const attachment = chatAttachment;
     const typedText = chatInput.trim();
     if ((!typedText && !attachment) || loading) return;
-    if (attachment && attachment.size > 1024 * 1024) { setError('添付ファイルは1MB以下にしてください。'); return; }
+    if (attachment && attachment.size > (attachment.type.startsWith('image/') ? 8 : 5) * 1024 * 1024) { setError('添付ファイルの上限は画像8MB、その他5MBです。'); return; }
+    const attachmentName = attachment?.name || '';
     setChatInput('');
     setChatAttachment(null);
-    setMessages(prev => [...prev, { role: 'user', text: [typedText, attachment ? '📎 ' + attachment.name : ''].filter(Boolean).join('\\n') }]);
+    setMessages(prev => [...prev, { role: 'user', text: [typedText, attachment ? '📎 ' + attachmentName : ''].filter(Boolean).join('\\n') }]);
     setLoading(true); setError('');
     try {
-      const fileContent = attachment ? await attachment.text() : '';
-      const text = [typedText, attachment ? `【添付ファイル: ${attachment.name}】\\n${fileContent}` : ''].filter(Boolean).join('\\n\\n');
+      let attachmentContent = '';
+      if (attachment?.type.startsWith('image/')) {
+        setProgress({ status: '画像を説明しています', value: null });
+        const imageTask = { ...TASKS.find(item => item.id === 'image-caption'), model: selectedModels['image-caption'] || TASKS.find(item => item.id === 'image-caption').model };
+        const captionResult = await workerRequest('run', imageTask, { image: attachment });
+        const caption = Array.isArray(captionResult) ? captionResult[0]?.generated_text : captionResult?.generated_text || captionResult?.[0]?.generated_text || '';
+        if (!caption) throw new Error('画像の説明を生成できませんでした。');
+        attachmentContent = `【画像のAI説明】\\n${caption}\\n※画像そのものではなく、画像説明モデルが生成した内容をチャットモデルに渡しています。`;
+      } else if (attachment?.type === 'application/pdf' || /\\.pdf$/i.test(attachment?.name || '')) {
+        setProgress({ status: 'PDFからテキストを抽出しています', value: null });
+        const pdf = await getDocument({ data: new Uint8Array(await attachment.arrayBuffer()) }).promise;
+        if (pdf.numPages > 20) throw new Error('PDFは20ページまで対応しています。必要なページに分けてください。');
+        const pages = [];
+        for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+          const page = await pdf.getPage(pageNumber);
+          const content = await page.getTextContent();
+          const pageText = content.items.map(item => item.str || '').join(' ').trim();
+          if (pageText) pages.push(`[ページ ${pageNumber}]\\n${pageText}`);
+        }
+        attachmentContent = pages.join('\\n\\n').slice(0, 50000);
+        if (!attachmentContent) throw new Error('PDFから文字を抽出できませんでした。スキャン画像のみのPDFは現在未対応です。');
+        if (pages.join('\\n\\n').length > 50000) attachmentContent += '\\n\\n（文字数上限のため、以降を省略しました）';
+      } else if (attachment) {
+        if (attachment.size > 1024 * 1024) throw new Error('テキストファイルは1MB以下にしてください。');
+        attachmentContent = await attachment.text();
+      }
+      const text = [typedText, attachment ? `【添付ファイル: ${attachmentName}】\\n${attachmentContent}` : ''].filter(Boolean).join('\\n\\n');
       const task = { ...TASKS[0], model: selectedModels.chat || TASKS[0].model };
       const conversation = [...messages, { role: 'user', text }];
       const toolGuide = toolsEnabled
@@ -547,7 +577,7 @@ function App() {
             {chatPlusOpen && <><button className="chat-plus-backdrop" aria-label="メニューを閉じる" onClick={() => setChatPlusOpen(false)}/><div className="chat-plus-menu" role="menu">
               <button type="button" role="menuitem" onClick={() => {setToolsEnabled(value => !value);setChatPlusOpen(false);}}><Icon name="fa-wrench"/><span>ローカルツール</span><small>{toolsEnabled ? 'ON' : 'OFF'}</small></button>
               <button type="button" role="menuitem" onClick={() => chatFileInputRef.current?.click()}><Icon name="fa-paperclip"/><span>テキストファイルを添付</span></button>
-              <input ref={chatFileInputRef} type="file" accept=".txt,.md,.csv,.json,.log,text/plain,text/markdown,text/csv,application/json" hidden onChange={e => {const file=e.target.files?.[0];if(file)setChatAttachment(file);e.target.value='';setChatPlusOpen(false);}}/>
+              <input ref={chatFileInputRef} type="file" accept=".txt,.md,.csv,.json,.log,.pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,text/plain,text/markdown,text/csv,application/json,application/pdf,image/*" hidden onChange={e => {const file=e.target.files?.[0];if(file)setChatAttachment(file);e.target.value='';setChatPlusOpen(false);}}/>
             </div></>}
           </div>
           <textarea value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyDown={e => {if(e.key === 'Enter' && !e.shiftKey){e.preventDefault();sendChat();}}} placeholder="メッセージを入力..." rows="1"/>
