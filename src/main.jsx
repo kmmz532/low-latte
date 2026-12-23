@@ -131,7 +131,7 @@ function App() {
     if (!progress || progress.finishedAt) return;
     const timer = window.setInterval(() => setClockNow(Date.now()), 250);
     return () => window.clearInterval(timer);
-  }, [Boolean(progress)]);
+  }, [Boolean(progress), progress?.finishedAt]);
 
   useEffect(() => () => {
     operationAbortRef.current?.abort();
