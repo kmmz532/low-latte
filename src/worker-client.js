@@ -1,0 +1,95 @@
+export class WorkerClient {
+  constructor({ createWorker, onMessage = () => {}, onFailure = () => {}, timeoutMs = 10 * 60 * 1000 }) {
+    this.createWorker = createWorker;
+    this.onMessage = onMessage;
+    this.onFailure = onFailure;
+    this.timeoutMs = timeoutMs;
+    this.worker = null;
+    this.pending = new Map();
+    this.nextId = 0;
+  }
+
+  ensureWorker() {
+    if (this.worker) return this.worker;
+    if (typeof Worker === 'undefined') throw new Error('このブラウザではWeb Workerを利用できません。');
+    const worker = this.createWorker();
+    worker.onmessage = event => this.handleMessage(event.data || {});
+    worker.onerror = event => {
+      const location = event.filename ? ` (${event.filename}:${event.lineno || 0}:${event.colno || 0})` : '';
+      this.fail(new Error((event.message || 'AI Workerで予期しないエラーが発生しました。') + location), worker);
+    };
+    worker.onmessageerror = () => this.fail(new Error('AI Workerとのデータ通信に失敗しました。ページを再読み込みしてお試しください。'), worker);
+    this.worker = worker;
+    return worker;
+  }
+
+  handleMessage(message) {
+    if (message.type === 'unloaded') {
+      this.onMessage(message, null);
+      return;
+    }
+    const pending = this.pending.get(message.requestId);
+    if (!pending) return;
+    if (message.type === 'chunk') {
+      pending.onChunk?.(message.text || '');
+      return;
+    }
+    if (message.type === 'progress' || message.type === 'loaded') this.onMessage(message, pending);
+    if (message.type === 'loaded' && pending.action !== 'load') return;
+    if (message.type === 'loaded' || message.type === 'result') {
+      this.settle(message.requestId, null, message.type === 'loaded' ? message : message.result);
+    } else if (message.type === 'error') {
+      this.settle(message.requestId, new Error(message.error || 'Workerで処理に失敗しました。'));
+    }
+  }
+
+  settle(id, error, value) {
+    const item = this.pending.get(id);
+    if (!item) return;
+    clearTimeout(item.timeoutId);
+    this.pending.delete(id);
+    if (error) item.reject(error);
+    else item.resolve(value);
+  }
+
+  fail(error, worker = this.worker) {
+    for (const [id, item] of this.pending) {
+      clearTimeout(item.timeoutId);
+      item.reject(error);
+      this.pending.delete(id);
+    }
+    worker?.terminate();
+    if (this.worker === worker) this.worker = null;
+    this.onFailure(error);
+  }
+
+  request(action, task, data = {}, transfer = [], onChunk, preferredDevice) {
+    let worker;
+    try {
+      worker = this.ensureWorker();
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    const requestId = ++this.nextId;
+    return new Promise((resolve, reject) => {
+      const timeoutId = setTimeout(() => {
+        if (!this.pending.has(requestId)) return;
+        this.fail(new Error('AI処理の応答が10分間ありませんでした。モデルの読み込みやメモリ不足で停止した可能性があります。'));
+      }, this.timeoutMs);
+      this.pending.set(requestId, { resolve, reject, task, action, onChunk, timeoutId });
+      try {
+        worker.postMessage({ requestId, action, task, data, preferredDevice }, transfer);
+      } catch (error) {
+        this.settle(requestId, error);
+      }
+    });
+  }
+
+  cancel(message = '処理をキャンセルしました。') {
+    this.fail(new DOMException(message, 'AbortError'));
+  }
+
+  dispose() {
+    if (this.worker || this.pending.size) this.cancel('画面を終了したため処理を停止しました。');
+  }
+}
