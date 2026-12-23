@@ -30,6 +30,7 @@ export default defineConfig({
       },
       workbox: {
         cleanupOutdatedCaches: true,
+        globIgnores: ['**/assets/transformers-v4-*.js'],
         navigateFallback: 'index.html',
         globPatterns: ['**/*.{js,css,html,svg,webmanifest,woff2}'],
         runtimeCaching: [
@@ -58,5 +59,6 @@ export default defineConfig({
     })
   ],
   base: './',
+  worker: { format: 'es' },
   build: { target: 'es2022', sourcemap: true }
 });
