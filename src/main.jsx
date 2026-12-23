@@ -16,12 +16,22 @@ const TASKS = [
 
 const MODEL_OPTIONS = {
  chat: [
-  {id:'onnx-community/SmolLM2-360M-Instruct',label:'SmolLM2 360M（超軽量）'},
-  {id:'onnx-community/Qwen2.5-0.5B-Instruct',label:'Qwen2.5 0.5B（軽量）'},
+  {id:'onnx-community/SmolLM-135M-Instruct-ONNX',label:'SmolLM 135M（超軽量・実験）'},
+  {id:'Xenova/OpenELM-270M-Instruct',label:'OpenELM 270M（超軽量・珍しい）'},
+  {id:'onnx-community/LFM2.5-350M-ONNX',label:'Liquid LFM2.5 350M（軽量・多言語）'},
+  {id:'onnx-community/SmolLM2-360M-Instruct',label:'SmolLM2 360M（軽量）'},
+  {id:'onnx-community/Qwen2.5-0.5B-Instruct',label:'Qwen2.5 0.5B（軽量・日本語向け）'},
+  {id:'onnx-community/Qwen3-0.6B-ONNX',label:'Qwen3 0.6B（軽量・新世代）'},
+  {id:'onnx-community/Qwen3-0.6B-DQ-ONNX',label:'Qwen3 0.6B DQ（軽量・量子化）'},
+  {id:'onnx-community/Qwen3-0.6B-Instruct-ONNX',label:'Qwen3 0.6B Instruct（実験）'},
   {id:'onnx-community/Qwen2.5-1.5B-Instruct',label:'Qwen2.5 1.5B（標準）'},
-  {id:'onnx-community/SmolLM2-1.7B-Instruct',label:'SmolLM2 1.7B（高性能）'},
-  {id:'onnx-community/Qwen2.5-3B-Instruct',label:'Qwen2.5 3B（高性能・大容量）'},
-  {id:'onnx-community/TinyLlama-1.1B-Chat-v1.0',label:'TinyLlama 1.1B（軽量チャット）'}
+  {id:'onnx-community/SmolLM2-1.7B-Instruct',label:'SmolLM2 1.7B（標準）'},
+  {id:'onnx-community/Llama-3.2-1B-Instruct-q4f16',label:'Llama 3.2 1B（多言語・量子化）'},
+  {id:'onnx-community/granite-4.0-1b-ONNX-web',label:'IBM Granite 4.0 1B（多言語・珍しい）'},
+  {id:'onnx-community/Apertus-v1.1-1.5B-Instruct-ONNX',label:'Apertus 1.5B（多言語・研究向け）'},
+  {id:'onnx-community/LFM2-2.6B-ONNX',label:'Liquid LFM2 2.6B（高性能・大容量）'},
+  {id:'onnx-community/NuExtract-1.5-tiny-ONNX',label:'NuExtract Tiny（情報抽出特化）'},
+  {id:'onnx-community/Qwen2-0.5B-Instruct-ONNX',label:'Qwen2 0.5B（軽量・旧世代）'}
 ],
  summarize: [
   {id:'Xenova/distilbart-cnn-6-6',label:'DistilBART CNN（軽量）'},
