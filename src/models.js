@@ -156,5 +156,5 @@ export function getChatModelProfile(model) {
   const tier = size <= 400 ? '超軽量' : size <= 1000 ? '軽量' : '標準';
   const recommended = /Qwen3-0\.6B-DQ-ONNX|Qwen2\.5-0\.5B|sarashina2\.2|TinySwallow/i.test(id);
   const details = getModelDetails(id);
-  return { tier, japanese, experimental, recommended, thinking: /^onnx-community\\/Qwen3-/i.test(id), ...details };
+  return { tier, japanese, experimental, recommended, thinking: /^onnx-community\/Qwen3-/i.test(id), ...details };
 }
