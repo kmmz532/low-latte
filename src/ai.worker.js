@@ -122,7 +122,7 @@ function createModelLoadError(task, webgpuError, wasmError, phase, loadContext =
     }
   };
   const isNumericRuntimeFailure = [webgpuError, wasmError].filter(Boolean).some(error =>
-    typeof error === 'number' || (typeof error?.message === 'string' && /^\\d+$/.test(error.message))
+    typeof error === 'number' || (typeof error?.message === 'string' && /^\d+$/.test(error.message))
   );
   if (isNumericRuntimeFailure && phase === 'loading') {
     diagnostic.failure = {
