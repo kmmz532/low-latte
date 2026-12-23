@@ -82,7 +82,20 @@ export class WorkerClient {
       const error = new Error(message.error || 'Workerで処理に失敗しました。');
       if (message.errorName) error.name = message.errorName;
       if (message.errorCode != null) error.code = message.errorCode;
-      if (message.diagnostic) error.diagnostic = message.diagnostic;
+      error.diagnostic = {
+        ...(message.diagnostic || {}),
+        source: message.diagnostic?.source || 'ai-worker',
+        request: {
+          id: message.requestId,
+          action: pending.action,
+          task: { id: pending.task?.id || null, name: pending.task?.name || null, model: pending.task?.model || null },
+          lastEvent: pending.lastEvent || null
+        },
+        runtimeLogs: [
+          ...(Array.isArray(message.diagnostic?.runtimeLogs) ? message.diagnostic.runtimeLogs : []),
+          ...(pending.runtimeLogs || [])
+        ].slice(-80)
+      };
       this.settle(message.requestId, error);
     }
   }
