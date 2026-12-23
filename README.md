@@ -1,6 +1,6 @@
 # Lumo — AI Workspace
 
-Transformers.jsを使った、ブラウザ完結型のAI総合ワークスペースです。
+Transformers.jsを使った、ブラウザ完結型のAI総合ワークスペースです。Lumoは文章・画像・音声をひとつにまとめ、端末内でAIを動かすプライベートな作業空間です。
 
 ## 開発
 

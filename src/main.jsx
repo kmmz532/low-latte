@@ -274,7 +274,7 @@ function App() {
 
   return <div className="app-shell">
     <aside className={`sidebar ${sidebarOpen ? 'is-open' : ''}`}>
-      <div className="brand"><div className="brand-mark"><Icon name="fa-wand-magic-sparkles" /></div><div><strong>Lumo</strong><small>AI WORKSPACE</small></div></div>
+      <div className="brand"><div className="brand-mark"><img src="./lumo-icon.svg" alt="" /></div><div><strong>Lumo</strong><small>AI WORKSPACE</small></div></div>
       <button className={`nav-item ${active === 'home' ? 'active' : ''}`} onClick={() => {setActive('home');setSidebarOpen(false);}}><Icon name="fa-house" />ホーム</button>
       <div className="nav-label">ワークスペース</div>
       <button className={`nav-item ${active === 'chat' ? 'active' : ''}`} onClick={() => openTask('chat')}><Icon name="fa-comments" />AIチャット <span className="nav-badge">AI</span></button>
