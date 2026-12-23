@@ -123,7 +123,6 @@ function getTaskModelDetails(modelId, taskId) {
   };
   const profile = profiles[taskId] || { focus:'モデルカードを確認', description:'用途や対応言語は配布元のモデルカードで確認してください。' };
   const developer = modelId.startsWith('Xenova/') ? 'Xenova（Transformers.js向け配布）' : modelId.split('/')[0] || 'モデルカード参照';
-  if (taskId === 'audio-speech') { originalDeveloper = 'OS・ブラウザ標準音声エンジン'; country = '端末依存'; }
   let originalDeveloper = 'モデルカード参照';
   let country = '要確認';
   if (/opus-mt/.test(modelId)) { originalDeveloper = 'Helsinki-NLP'; country = 'フィンランド'; }
@@ -135,6 +134,7 @@ function getTaskModelDetails(modelId, taskId) {
   else if (/multilingual-e5/.test(modelId)) { originalDeveloper = 'Microsoft'; country = 'アメリカ'; }
   else if (/bge-small/.test(modelId)) { originalDeveloper = 'BAAI'; country = '中国'; }
   else if (/resnet-50/.test(modelId)) { originalDeveloper = 'Microsoft Research'; country = 'アメリカ'; }
+  if (taskId === 'audio-speech') { originalDeveloper = 'OS・ブラウザ標準音声エンジン'; country = '端末依存'; }
   const params = modelId.match(/(\d+(?:\.\d+)?)([BM])/i);
   const amount = params ? Number(params[1]) * (params[2].toUpperCase() === 'M' ? 0.001 : 1) : null;
   const size = taskId === 'audio-speech' ? '追加DLなし' : amount == null ? 'モデルカードで要確認' : '約' + (amount * 1.05 + 0.12).toFixed(2) + ' GB（概算）';
