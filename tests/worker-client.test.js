@@ -56,9 +56,17 @@ test('Worker異常終了時に全要求をrejectしてWorkerを破棄する', as
   const client = new WorkerClient({ createWorker: () => worker });
   const first = client.request('infer', task);
   const second = client.request('infer', task);
-  worker.onerror({ message: 'crashed' });
-  await assert.rejects(first, /crashed/);
-  await assert.rejects(second, /crashed/);
+  worker.emit({ type: 'phase', requestId: 1, stage: 'generating', status: 'AIが処理・生成しています', device: 'wasm' });
+  worker.onerror({ message: 'crashed', filename: 'ai.worker.js', lineno: 12, colno: 4 });
+  await assert.rejects(first, error => {
+    assert.match(error.message, /crashed/);
+    assert.equal(error.diagnostic.source, 'worker-client');
+    assert.equal(error.diagnostic.request.lastEvent.stage, 'generating');
+    assert.equal(error.diagnostic.request.task.model, 'test-model');
+    assert.equal(error.diagnostic.workerEvent.filename, 'ai.worker.js');
+    return true;
+  });
+  await assert.rejects(second, error => Boolean(error.diagnostic));
   assert.equal(worker.terminated, true);
   assert.equal(client.worker, null);
 });
