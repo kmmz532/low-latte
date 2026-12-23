@@ -31,7 +31,16 @@ function createModelLoadError(task, webgpuError, wasmError, phase) {
     attemptedBackends: webgpuError ? ['webgpu', 'wasm'] : ['wasm'],
     webgpu: describeRuntimeError(webgpuError),
     wasm: describeRuntimeError(wasmError),
-    userAgent: self.navigator?.userAgent || 'unknown'
+    userAgent: self.navigator?.userAgent || 'unknown',
+    environment: {
+      platform: self.navigator?.platform || 'unknown',
+      maxTouchPoints: self.navigator?.maxTouchPoints ?? null,
+      hardwareConcurrency: self.navigator?.hardwareConcurrency ?? null,
+      deviceMemory: self.navigator?.deviceMemory ?? null,
+      secureContext: self.isSecureContext ?? null,
+      crossOriginIsolated: self.crossOriginIsolated ?? null,
+      webAssembly: typeof WebAssembly !== 'undefined'
+    }
   };
   const summary = error => error
     ? (error.name || 'Error') + ': ' + (error.message || String(error)) + (error.code != null ? ' (code: ' + error.code + ')' : '')
