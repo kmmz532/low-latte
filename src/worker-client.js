@@ -50,6 +50,12 @@ export class WorkerClient {
     }
     const pending = this.pending.get(message.requestId);
     if (!pending) return;
+    if (message.type === 'runtime-log') {
+      pending.runtimeLogs ||= [];
+      pending.runtimeLogs.push(message.entry);
+      if (pending.runtimeLogs.length > 80) pending.runtimeLogs.shift();
+      return;
+    }
     pending.lastEvent = {
       type: message.type,
       stage: message.stage || null,
@@ -99,6 +105,7 @@ export class WorkerClient {
           source: 'worker-client',
           error: { name: error.name || 'Error', message: error.message || String(error), code: error.code ?? null },
           workerEvent: error.workerEvent || null,
+          runtimeLogs: item.runtimeLogs || [],
           request: {
             id,
             action: item.action,
@@ -138,7 +145,7 @@ export class WorkerClient {
         if (!this.pending.has(requestId)) return;
         this.fail(new Error('AI処理の応答が10分間ありませんでした。モデルの読み込みやメモリ不足で停止した可能性があります。'));
       }, this.timeoutMs);
-      this.pending.set(requestId, { resolve, reject, task, action, onChunk, timeoutId, lastEvent: null });
+      this.pending.set(requestId, { resolve, reject, task, action, onChunk, timeoutId, lastEvent: null, runtimeLogs: [] });
       try {
         worker.postMessage({ requestId, action, task, data, preferredDevice }, transfer);
       } catch (error) {
