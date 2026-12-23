@@ -78,3 +78,9 @@
   .model-details span{font-size:9px}
   .model-row .model-info{min-width:0}
 }
+
+.chat-model-backdrop{display:none}
+@media(max-width:720px){
+  .chat-model-backdrop{display:block;position:fixed;inset:0;z-index:29;border:0;background:#05070bbd;backdrop-filter:blur(3px)}
+  .chat-model-popover{z-index:30}
+}
