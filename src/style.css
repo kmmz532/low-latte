@@ -286,3 +286,11 @@
  .chat-empty-icon{width:46px;height:46px}
  .prompt-suggestions{margin-top:7px}
 }
+
+/* Help tips are portaled to the viewport so sticky navigation and clipping cannot cover them */
+.help-tip-content.is-portaled{display:block;position:fixed;max-height:min(60dvh,420px);overflow:auto;overscroll-behavior:contain;z-index:10000;pointer-events:auto}
+.help-tip:has(.help-tip-trigger[aria-expanded="true"]){z-index:10001}
+.help-tip-trigger{touch-action:manipulation}
+@media(max-width:720px){
+ .help-tip-content.is-portaled{width:min(300px,calc(100vw - 24px));font-size:12px;padding:12px 14px}
+}
