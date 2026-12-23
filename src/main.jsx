@@ -472,7 +472,7 @@ function App() {
           setMessages(prev => prev.map((message, index) => index === assistantIndex ? { ...message, text: first.answer || '回答を生成できませんでした。', thinking: first.thinking || '' } : message));
         }
       } else {
-        const result = await workerRequest('chat', task, { messages: prompt }, [], streamIntoMessage);
+        const result = await workerRequest('chat', task, { messages: prompt, thinkingMode: thinkingMode && selectedChatProfile.thinking }, [], streamIntoMessage);
         if (!streamedText) {
           const answer = typeof result?.answer === 'string' ? result.answer.trim() : '';
           setMessages(prev => prev.map((message, index) => index === assistantIndex
