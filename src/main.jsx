@@ -12,7 +12,19 @@ const TASKS = [
   { id: 'sentiment', name: '感情分析', desc: '文章のポジティブ・ネガティブを判定', icon: 'fa-face-smile', group: '文章AI', color: 'amber', model: 'Xenova/distilbert-base-uncased-finetuned-sst-2-english', task: 'sentiment-analysis' },
   { id: 'translate', name: '翻訳', desc: '日本語から英語へ翻訳', icon: 'fa-language', group: '文章AI', color: 'green', model: 'Xenova/opus-mt-ja-en', task: 'translation' },
   { id: 'embedding', name: '特徴量抽出', desc: '文章をベクトルに変換', icon: 'fa-vector-square', group: '解析', color: 'pink', model: 'Xenova/all-MiniLM-L6-v2', task: 'feature-extraction' },
+  { id: 'image-classify', name: '画像分類', desc: '画像に写っているものをAIが判定', icon: 'fa-camera', group: '画像AI', color: 'blue', model: 'Xenova/vit-base-patch16-224', task: 'image-classification' },
+  { id: 'image-caption', name: '画像説明', desc: '画像の内容を自然な文章で説明', icon: 'fa-image', group: '画像AI', color: 'pink', model: 'Xenova/vit-gpt2-image-captioning', task: 'image-to-text' },
 ];
+
+const MODEL_OPTIONS = {
+ chat: [{id:'onnx-community/Qwen2.5-0.5B-Instruct',label:'Qwen2.5 0.5B'},{id:'onnx-community/SmolLM2-360M-Instruct',label:'SmolLM2 360M'}],
+ summarize: [{id:'Xenova/distilbart-cnn-6-6',label:'DistilBART CNN'},{id:'Xenova/bart-large-cnn',label:'BART Large CNN'}],
+ sentiment: [{id:'Xenova/distilbert-base-uncased-finetuned-sst-2-english',label:'DistilBERT SST-2 (英語)'},{id:'lxyuan/distilbert-base-multilingual-cased-sentiments-student',label:'Multilingual Sentiment'}],
+ translate: [{id:'Xenova/opus-mt-ja-en',label:'OPUS-MT 日本語→英語'}],
+ embedding: [{id:'Xenova/all-MiniLM-L6-v2',label:'MiniLM L6'},{id:'Xenova/multilingual-e5-small',label:'Multilingual E5 Small'}],
+ 'image-classify': [{id:'Xenova/vit-base-patch16-224',label:'ViT Base'},{id:'Xenova/mobilenet_v4_conv_small',label:'MobileNet V4 Small'}],
+ 'image-caption': [{id:'Xenova/vit-gpt2-image-captioning',label:'ViT-GPT2'}]
+};
 
 const GROUPS = ['すべて', '生成AI', '文章AI', '解析', '画像AI', '音声AI'];
 
@@ -35,9 +47,13 @@ function App() {
   const [history, setHistory] = useState([]);
   const [messages, setMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
+  const [selectedModels, setSelectedModels] = useState({});
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const pipelineRef = useRef({});
-  const activeTask = TASKS.find(t => t.id === active);
+  const activeTaskBase = TASKS.find(t => t.id === active);
+  const activeTask = activeTaskBase ? { ...activeTaskBase, model: selectedModels[activeTaskBase.id] || activeTaskBase.model } : null;
 
   useEffect(() => {
     const gpu = !!navigator.gpu;
@@ -50,7 +66,8 @@ function App() {
   ), [modelGroup, modelQuery]);
 
   async function getPipeline(task) {
-    if (pipelineRef.current[task.id]) return pipelineRef.current[task.id];
+    const pipelineKey = task.id + ':' + task.model;
+    if (pipelineRef.current[pipelineKey]) return pipelineRef.current[pipelineKey];
     setLoadingModels(prev => prev.includes(task.id) ? prev : [...prev, task.id]);
     setProgress({ status: 'モデルを準備しています', value: 0 });
     try {
@@ -62,11 +79,11 @@ function App() {
           else setProgress({ status: p.status === 'ready' ? 'モデル準備完了' : 'モデルを準備しています', value: p.status === 'ready' ? 100 : null });
         }
       });
-      pipelineRef.current[task.id] = modelPipeline;
+      pipelineRef.current[pipelineKey] = modelPipeline;
       setLoadedModels(prev => prev.includes(task.id) ? prev : [...prev, task.id]);
       return modelPipeline;
     } catch (e) {
-      delete pipelineRef.current[task.id];
+      delete pipelineRef.current[pipelineKey];
       throw e;
     } finally {
       setLoadingModels(prev => prev.filter(id => id !== task.id));
@@ -74,12 +91,15 @@ function App() {
   }
 
   async function runTask() {
-    if (!activeTask || !input.trim() || loading) return;
+    if (!activeTask || loading) return;
+    const isImageTask = activeTask.group === '画像AI';
+    if (isImageTask ? !imageFile : !input.trim()) return;
     setLoading(true); setError(''); setOutput(null); setProgress({ status: '実行を準備しています', value: null });
     try {
       const runner = await getPipeline(activeTask);
       let result;
-      if (activeTask.id === 'summarize') result = await runner(input, { max_length: 130, min_length: 25 });
+      if (activeTask.id === 'image-classify' || activeTask.id === 'image-caption') result = await runner(imageFile);
+      else if (activeTask.id === 'summarize') result = await runner(input, { max_length: 130, min_length: 25 });
       else if (activeTask.id === 'translate') result = await runner(input);
       else if (activeTask.id === 'sentiment') result = await runner(input);
       else if (activeTask.id === 'embedding') {
@@ -87,7 +107,7 @@ function App() {
         result = { vector: Array.from(vector.data).slice(0, 16), dimensions: vector.dims?.at(-1) || vector.data.length };
       } else result = await runner(input, { max_new_tokens: 160 });
       setOutput(result);
-      setHistory(prev => [{ task: activeTask.name, input: input.slice(0, 64), at: new Date() }, ...prev].slice(0, 8));
+      setHistory(prev => [{ task: activeTask.name, input: isImageTask ? imageFile.name : input.slice(0, 64), at: new Date() }, ...prev].slice(0, 8));
       setProgress({ status: '完了', value: 100 });
     } catch (e) {
       setError(e?.message || '処理に失敗しました。モデルやブラウザの対応状況を確認してください。');
@@ -102,7 +122,7 @@ function App() {
     setMessages(prev => [...prev, { role: 'user', text }]);
     setLoading(true); setError('');
     try {
-      const task = TASKS[0];
+      const task = { ...TASKS[0], model: selectedModels.chat || TASKS[0].model };
       const runner = await getPipeline(task);
       const prompt = [{ role: 'system', content: 'あなたは親切で正確な日本語アシスタントです。' }, ...messages.slice(-8).map(m => ({ role: m.role, content: m.text })), { role: 'user', content: text }];
       const result = await runner(prompt, { max_new_tokens: 220, temperature: 0.7, do_sample: true });
@@ -113,7 +133,7 @@ function App() {
     finally { setLoading(false); }
   }
 
-  function openTask(id) { setActive(id); setOutput(null); setInput(''); setError(''); setProgress(null); setSidebarOpen(false); }
+  function openTask(id) { setActive(id); setOutput(null); setInput(''); setImageFile(null); setImagePreview(''); setError(''); setProgress(null); setSidebarOpen(false); }
 
   return <div className="app-shell">
     <aside className={`sidebar ${sidebarOpen ? 'is-open' : ''}`}>
