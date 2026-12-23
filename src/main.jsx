@@ -99,12 +99,12 @@ function App() {
         const worker = new Worker(new URL('./ai.worker.js', import.meta.url), { type: 'module' });
         worker.onmessage = event => {
           const message = event.data || {};
-          const pending = pendingWorkerRequestsRef.current.get(message.requestId);
-          if (!pending) return;
           if (message.type === 'unloaded') {
             setLoadedModels(prev => prev.filter(key => key !== message.pipelineKey));
             return;
           }
+          const pending = pendingWorkerRequestsRef.current.get(message.requestId);
+          if (!pending) return;
           if (message.type === 'chunk') {
             pending.onChunk?.(message.text || '');
             return;
