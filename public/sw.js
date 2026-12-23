@@ -1,6 +1,8 @@
 const VERSION = 'lumo-shell-v1';
-const APP_SHELL = [ './', './manifest.webmanifest', './lumo-icon.svg' ];
-const isModelAsset = url => /\\.(onnx|safetensors|bin|pt|pth|gguf)(?:$|\\?)/i.test(url.pathname) || /huggingface|hf\\.co/i.test(url.hostname);
+const APP_SHELL = ['./', './manifest.webmanifest', './lumo-icon.svg'];
+const isModelAsset = url =>
+  /\.(onnx|safetensors|bin|pt|pth|gguf)(?:$|\?)/i.test(url.pathname) ||
+  /huggingface|hf\.co/i.test(url.hostname);
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -40,7 +42,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  if (url.pathname.includes('/assets/') || /\\.(svg|webmanifest|png|ico|woff2?)$/i.test(url.pathname)) {
+  if (url.pathname.includes('/assets/') || /\.(svg|webmanifest|png|ico|woff2?)$/i.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(VERSION);
       const cached = await cache.match(request);
