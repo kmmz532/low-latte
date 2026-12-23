@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { WorkerClient } from '../src/worker-client.js';
+
+class FakeWorker {
+  terminated = false;
+  postMessage(message) { this.lastMessage = message; }
+  terminate() { this.terminated = true; }
+  emit(data) { this.onmessage?.({ data }); }
+}
+
+const task = { id: 'chat', name: 'チャット' };
+
+test('結果メッセージで要求を完了する', async () => {
+  const worker = new FakeWorker();
+  const client = new WorkerClient({ createWorker: () => worker });
+  const promise = client.request('infer', task, { input: 'hi' });
+  worker.emit({ type: 'result', requestId: 1, result: { answer: 'hello' } });
+  assert.deepEqual(await promise, { answer: 'hello' });
+  assert.equal(client.pending.size, 0);
+  client.dispose();
+});
+
+test('ロード要求はloadedで完了し推論要求はloaded後も待機する', async () => {
+  const worker = new FakeWorker();
+  const client = new WorkerClient({ createWorker: () => worker });
+  const loading = client.request('load', task);
+  worker.emit({ type: 'loaded', requestId: 1, device: 'wasm' });
+  assert.equal((await loading).device, 'wasm');
+  const inference = client.request('infer', task);
+  worker.emit({ type: 'loaded', requestId: 2, device: 'wasm' });
+  assert.equal(client.pending.size, 1);
+  worker.emit({ type: 'result', requestId: 2, result: 42 });
+  assert.equal(await inference, 42);
+  client.dispose();
+});
+
+test('Worker異常終了時に全要求をrejectしてWorkerを破棄する', async () => {
+  const worker = new FakeWorker();
+  const client = new WorkerClient({ createWorker: () => worker });
+  const first = client.request('infer', task);
+  const second = client.request('infer', task);
+  worker.onerror({ message: 'crashed' });
+  await assert.rejects(first, /crashed/);
+  await assert.rejects(second, /crashed/);
+  assert.equal(worker.terminated, true);
+  assert.equal(client.worker, null);
+});
+
+test('キャンセル時にWorkerと保留要求を解放する', async () => {
+  const worker = new FakeWorker();
+  const client = new WorkerClient({ createWorker: () => worker });
+  const pending = client.request('infer', task);
+  client.cancel();
+  await assert.rejects(pending, error => error.name === 'AbortError');
+  assert.equal(worker.terminated, true);
+  assert.equal(client.pending.size, 0);
+});
+
+test('messageerror時に要求を失敗させる', async () => {
+  const worker = new FakeWorker();
+  const client = new WorkerClient({ createWorker: () => worker });
+  const pending = client.request('infer', task);
+  worker.onmessageerror();
+  await assert.rejects(pending, /データ通信/);
+});
