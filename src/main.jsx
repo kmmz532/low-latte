@@ -109,6 +109,7 @@ function App() {
   const [chatMessageLimit, setChatMessageLimit] = useState(() => Number(localStorage.getItem('Lumo-chat-turns')) || 8);
   const workerClientRef = useRef(null);
   const activeRequestRef = useRef(null);
+  const operationAbortRef = useRef(null);
   const activeTaskBase = TASKS.find(t => t.id === active);
   const activeTask = activeTaskBase ? { ...activeTaskBase, model: selectedModels[activeTaskBase.id] || activeTaskBase.model } : null;
 
@@ -216,11 +217,16 @@ function App() {
 
   function cancelCurrentOperation() {
     if (activeRequestRef.current === 'chat') setMessages(prev => prev.filter(message => message.role !== 'assistant' || message.text));
-    if (!workerClientRef.current?.worker) return;
-    workerClientRef.current.cancel();
+    operationAbortRef.current?.abort();
+    if (workerClientRef.current?.worker) workerClientRef.current.cancel();
     activeRequestRef.current = null;
     setLoading(false);
-    setError('処理をキャンセルしました。必要なモデルは次回の実行時に再読み込みされます。');
+    setProgress(null);
+    setError('処理をキャンセルしました。');
+  }
+
+  function throwIfAborted(signal) {
+    if (signal?.aborted) throw new DOMException('処理をキャンセルしました。', 'AbortError');
   }
 
   async function loadModel(task) {
@@ -240,6 +246,8 @@ function App() {
     const isImageTask = activeTask.group === '画像AI';
     const isAudioTask = activeTask.group === '音声AI';
     if (isImageTask ? !imageFile : isAudioTask && activeTask.id === 'audio-transcribe' ? !audioFile : !input.trim()) return;
+    const controller = new AbortController();
+    operationAbortRef.current = controller;
     setLoading(true); setError(''); setOutput(null); setProgress({ status: '実行を準備しています', value: null });
     try {
       if (activeTask.id === 'audio-speech' && activeTask.model === 'native-ja') {
@@ -260,6 +268,7 @@ function App() {
           transfer = [data.audio.buffer];
         } finally { await context.close(); }
       }
+      throwIfAborted(controller.signal);
       activeRequestRef.current = 'infer';
       const result = await workerRequest('infer', activeTask, data, transfer);
       setOutput(result);
@@ -268,7 +277,11 @@ function App() {
     } catch (e) {
       if (e?.name !== 'AbortError') setError(e?.message || '処理に失敗しました。モデルやブラウザの対応状況を確認してください。');
       setProgress(null);
-    } finally { activeRequestRef.current = null; setLoading(false); }
+    } finally {
+      if (operationAbortRef.current === controller) operationAbortRef.current = null;
+      activeRequestRef.current = null;
+      setLoading(false);
+    }
   }
 
   async function sendChat() {
@@ -282,6 +295,8 @@ function App() {
     setChatAttachments([]);
     attachments.forEach(item => { if (item.previewUrl) URL.revokeObjectURL(item.previewUrl); });
     setMessages(prev => [...prev, { role: 'user', text: [typedText, ...attachmentNames.map(name => '📎 ' + name)].filter(Boolean).join('\n') }]);
+    const controller = new AbortController();
+    operationAbortRef.current = controller;
     setLoading(true); setError('');
     let ocrWorker = null;
     try {
@@ -300,6 +315,7 @@ function App() {
         return result.data.text.trim();
       };
       for (let index = 0; index < attachments.length; index++) {
+        throwIfAborted(controller.signal);
         const file = attachments[index].file;
         const prefix = '【添付ファイル: ' + file.name + '】';
         let content = '';
@@ -365,6 +381,7 @@ function App() {
         }
         extracted.push(prefix + '\n' + content);
       }
+      throwIfAborted(controller.signal);
       const combinedContent = extracted.join('\n\n');
       const attachmentContent = combinedContent.slice(0, 50000) + (combinedContent.length > 50000 ? '\n\n（文字数上限のため、以降を省略しました）' : '');
       const text = [typedText, attachmentContent].filter(Boolean).join('\n\n');
@@ -378,6 +395,7 @@ function App() {
         { role: 'system', content: 'あなたは親切で正確な日本語アシスタントです。簡潔で正確に回答してください。' + toolGuide },
         ...buildChatContext(conversation, chatContextLimit, chatMessageLimit)
       ];
+      throwIfAborted(controller.signal);
       activeRequestRef.current = 'chat';
       const assistantIndex = messages.length + 1;
       setMessages(prev => [...prev, { role: 'assistant', text: '' }]);
@@ -388,6 +406,7 @@ function App() {
       };
       if (toolsEnabled) {
         const first = await workerRequest('chat', task, { messages: prompt });
+        throwIfAborted(controller.signal);
         const call = parseToolCall(first.answer || '');
         if (call) {
           const approved = call.name !== 'github_commit_file' || window.confirm('GitHubへファイルを保存してコミットします。\\n\\nリポジトリ: ' + call.arguments.owner + '/' + call.arguments.repo + '\\nファイル: ' + call.arguments.path + '\\nブランチ: ' + (call.arguments.branch || '既定ブランチ') + '\\nコミット: ' + call.arguments.message + '\\n\\n--- 保存内容 ---\\n' + call.arguments.content + '\\n\\nこの内容で実行しますか？');
@@ -395,6 +414,7 @@ function App() {
             setMessages(prev => prev.map((message, index) => index === assistantIndex ? { ...message, text: 'GitHubへの変更はキャンセルしました。' } : message));
             return;
           }
+          throwIfAborted(controller.signal);
           const toolResult = await executeTool(call, { approved });
           setMessages(prev => prev.map((message, index) => index === assistantIndex
             ? { ...message, text: 'ローカルツール「' + call.name + '」を実行しました。結果を整理しています…' }
@@ -404,6 +424,7 @@ function App() {
             { role: 'assistant', content: first.answer },
             { role: 'user', content: '【ローカルツール実行結果】\n' + JSON.stringify(toolResult) + '\nこの結果を使って、ユーザーへの回答を日本語で簡潔に作成してください。ツールは追加実行しないでください。' }
           ];
+          throwIfAborted(controller.signal);
           const finalResult = await workerRequest('chat', task, { messages: followup }, [], streamIntoMessage);
           if (!streamedText && finalResult.answer) {
             setMessages(prev => prev.map((message, index) => index === assistantIndex ? { ...message, text: finalResult.answer } : message));
@@ -434,6 +455,7 @@ function App() {
       }
     } finally {
       await ocrWorker?.terminate().catch(() => {});
+      if (operationAbortRef.current === controller) operationAbortRef.current = null;
       activeRequestRef.current = null;
       setProgress(null);
       setLoading(false);
