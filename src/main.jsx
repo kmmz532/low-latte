@@ -9,6 +9,7 @@ GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 import { parseToolCall, executeTool, TOOL_DEFINITIONS } from './tools.js';
 import { startGitHubOAuth, completeGitHubOAuth, getGitHubProfile, disconnectGitHub, hasGitHubSession } from './github.js';
 import { buildChatContext } from './chat.js';
+import { validateChatAttachments, isMobileDevice, readTextAttachment } from './attachments.js';
 import { TASKS, MODEL_OPTIONS, GROUPS, getTaskModelDetails, getChatModelProfile } from './models.js';
 
 function Icon({ name, className = '' }) { return <i className={`fa-solid ${name} ${className}`} aria-hidden="true" />; }
@@ -356,13 +357,8 @@ function App() {
     const attachments = chatAttachments;
     const typedText = chatInput.trim();
     if ((!typedText && !attachments.length) || loading) return;
-    const totalSize = attachments.reduce((sum, item) => sum + item.file.size, 0);
-    if (attachments.length > 5) { setError('添付は一度に5ファイルまでです。'); return; }
-    if (totalSize > 20 * 1024 * 1024) { setError('添付ファイルの合計は20MB以下にしてください。'); return; }
-    for (const { file } of attachments) {
-      const limit = file.type.startsWith('image/') ? 8 : file.type === 'application/pdf' || /\.pdf$/i.test(file.name) ? 5 : 1;
-      if (file.size > limit * 1024 * 1024) { setError(file.name + ': ' + limit + 'MB以下にしてください。'); return; }
-    }
+    const attachmentError = validateChatAttachments(attachments);
+    if (attachmentError) { setError(attachmentError); return; }
     const attachmentNames = attachments.map(item => item.file.name);
     setChatInput('');
     setChatAttachments([]);
@@ -395,9 +391,7 @@ function App() {
           const captionModel = selectedModels['image-caption'] || captionTask.model;
           let ocrResult;
           let captionResult;
-          const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
-            || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-          if (isMobileDevice) {
+          if (isMobileDevice(navigator)) {
             // モバイルではOCRと画像説明モデルを同時に動かさず、メモリ使用量を抑える。
             ocrResult = (await Promise.allSettled([recognize(file)]))[0];
             await ocrWorker?.terminate().catch(() => {});
@@ -449,7 +443,7 @@ function App() {
           if (!content) throw new Error(file.name + ': PDFから文字を抽出できませんでした。');
           if (ocrPages === 10 && pdf.numPages > 10) content += '\n\n（OCRは最大10ページまで実行しました）';
         } else {
-          content = await file.text();
+          content = await readTextAttachment(file);
         }
         extracted.push(prefix + '\n' + content);
       }
