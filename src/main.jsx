@@ -28,6 +28,22 @@ const MODEL_OPTIONS = {
 
 const GROUPS = ['すべて', '生成AI', '文章AI', '解析', '画像AI', '音声AI'];
 
+const CHAT_CONTEXT_LIMIT = 6000;
+const CHAT_MESSAGE_LIMIT = 8;
+
+function buildChatContext(messages) {
+  let remaining = CHAT_CONTEXT_LIMIT;
+  const selected = [];
+  for (const message of messages.slice(-CHAT_MESSAGE_LIMIT).reverse()) {
+    if (remaining <= 0) break;
+    const content = String(message.text || '');
+    const kept = content.length > remaining ? content.slice(-remaining) : content;
+    if (kept) selected.push({ role: message.role, content: kept });
+    remaining -= kept.length;
+  }
+  return selected.reverse();
+}
+
 function Icon({ name, className = '' }) { return <i className={`fa-solid ${name} ${className}`} aria-hidden="true" />; }
 
 function App() {
@@ -224,7 +240,11 @@ function App() {
     setLoading(true); setError('');
     try {
       const task = { ...TASKS[0], model: selectedModels.chat || TASKS[0].model };
-      const prompt = [{ role: 'system', content: 'あなたは親切で正確な日本語アシスタントです。' }, ...messages.slice(-8).map(m => ({ role: m.role, content: m.text })), { role: 'user', content: text }];
+      const conversation = [...messages, { role: 'user', text }];
+      const prompt = [
+        { role: 'system', content: 'あなたは親切で正確な日本語アシスタントです。簡潔で正確に回答してください。' },
+        ...buildChatContext(conversation)
+      ];
       activeRequestRef.current = 'chat';
       const assistantIndex = messages.length + 1;
       let streamedText = '';
@@ -236,6 +256,13 @@ function App() {
       if (!streamedText && result.answer) setMessages(prev => prev.map((message, index) => index === assistantIndex ? { ...message, text: result.answer } : message));
     } catch (e) { if (e?.name !== 'AbortError') setError(e?.message || 'チャットを実行できませんでした。'); }
     finally { activeRequestRef.current = null; setLoading(false); }
+  }
+
+  function clearChat() {
+    if (loading) return;
+    setMessages([]);
+    setChatInput('');
+    setError('');
   }
 
   function openTask(id) { setActive(id); setOutput(null); setInput(''); setImageFile(null); setImagePreview(''); setAudioFile(null); setAudioPreview('');  setError(''); setProgress(null); setSidebarOpen(false); }
@@ -266,7 +293,7 @@ function App() {
         {(progress || error || output) && <div className="result-panel"><div className="result-heading"><strong><Icon name="fa-wand-magic-sparkles"/> 結果</strong>{output && <button className="text-link" onClick={() => navigator.clipboard?.writeText(JSON.stringify(output,null,2))}><Icon name="fa-copy"/> コピー</button>}</div>{progress && <div className="progress-wrap"><div className="progress-label"><span>{progress.status}</span><span>{progress.value == null ? '' : progress.value + '%'}</span></div><div className="progress-track"><span style={{width: progress.value == null ? '35%' : progress.value + '%'}} /></div></div>}{error && <div className="error-box">{error}</div>}{output?.mode === 'native-ja' && <div className="generated-audio"><button className="primary-button" onClick={()=>{const utterance=new SpeechSynthesisUtterance(output.text);utterance.lang='ja-JP';speechSynthesis.cancel();speechSynthesis.speak(utterance);}}><Icon name="fa-volume-high"/> 読み上げる</button><button className="secondary-button" onClick={()=>speechSynthesis.cancel()}>停止</button></div>}{output?.text && output.mode !== 'generated-audio' && output.mode !== 'native-ja' && <pre className="output">{output.text}</pre>}{output && !output.text && <pre className="output">{JSON.stringify(output,null,2)}</pre>}</div>}
         <div className="model-footnote"><Icon name="fa-circle-info"/> 使用モデル: {activeTask.model === 'native-ja' ? '端末・ブラウザ標準の日本語音声' : <a href={`https://huggingface.co/${activeTask.model}`} target="_blank" rel="noreferrer">{activeTask.model}</a>}</div>
       </section>}
-      {active === 'chat' && <section className="page chat-page"><div className="page-heading"><div><span className="eyebrow muted-eyebrow">LOCAL LANGUAGE MODEL</span><h1>AIチャット</h1><p>会話内容はこのブラウザ内で処理されます。</p></div><div className="tool-model-picker"><label>使用モデル<select value={selectedModels.chat || TASKS[0].model} onChange={e => setSelectedModels(prev => ({...prev,chat:e.target.value}))}>{MODEL_OPTIONS.chat.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label><span className="model-chip"><Icon name="fa-cube"/>{selectedModels.chat || TASKS[0].model}</span></div></div><div className="chat-window"><div className="chat-messages">{messages.length === 0 && <div className="chat-empty"><div className="chat-empty-icon"><Icon name="fa-comments"/></div><h2>何から始めますか？</h2><p>アイデア出し、文章作成、質問などを気軽にどうぞ。</p><div className="prompt-suggestions">{['アイデアを3つ提案して','Transformerモデルについて教えて','今日のタスクを整理したい'].map(s => <button key={s} onClick={() => setChatInput(s)}>{s}<Icon name="fa-arrow-up-right-from-square"/></button>)}</div></div>}{messages.map((m,i) => <div className={`message ${m.role}`} key={i}><div className="message-avatar"><Icon name={m.role === 'user' ? 'fa-user' : 'fa-wand-magic-sparkles'}/></div><div className="message-body"><span>{m.role === 'user' ? 'あなた' : 'low-latte AI'}</span><p>{m.text}</p></div></div>)}{loading && <div className="message assistant"><div className="message-avatar"><Icon name="fa-wand-magic-sparkles"/></div><div className="message-body"><span>low-latte AI</span><p className="typing">考えています<span>.</span><span>.</span><span>.</span></p></div></div>}</div><div className="chat-composer"><textarea value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyDown={e => {if(e.key === 'Enter' && !e.shiftKey){e.preventDefault();sendChat();}}} placeholder="メッセージを入力..." rows="1"/><button className="send-button" disabled={!chatInput.trim() || loading} onClick={sendChat} aria-label="送信"><Icon name="fa-arrow-up"/></button></div>{loading && <button className="secondary-button chat-cancel" onClick={cancelCurrentOperation}><Icon name="fa-stop"/> 生成を停止</button>}<div className="chat-disclaimer">AIの回答は不正確な場合があります。初回はモデルのダウンロードに時間がかかります。</div></div>{error && <div className="error-box">{error}</div>}</section>}
+      {active === 'chat' && <section className="page chat-page"><div className="page-heading"><div><span className="eyebrow muted-eyebrow">LOCAL LANGUAGE MODEL</span><h1>AIチャット</h1><p>会話内容はこのブラウザ内で処理されます。</p></div><div className="chat-heading-actions"><div className="tool-model-picker"><label>使用モデル<select value={selectedModels.chat || TASKS[0].model} onChange={e => setSelectedModels(prev => ({...prev,chat:e.target.value}))}>{MODEL_OPTIONS.chat.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label><span className="model-chip"><Icon name="fa-cube"/>{selectedModels.chat || TASKS[0].model}</span></div><button className="secondary-button chat-clear" onClick={clearChat} disabled={!messages.length || loading}><Icon name="fa-trash-can"/> 会話をクリア</button></div></div><div className="chat-window"><div className="chat-messages">{messages.length === 0 && <div className="chat-empty"><div className="chat-empty-icon"><Icon name="fa-comments"/></div><h2>何から始めますか？</h2><p>アイデア出し、文章作成、質問などを気軽にどうぞ。</p><div className="prompt-suggestions">{['アイデアを3つ提案して','Transformerモデルについて教えて','今日のタスクを整理したい'].map(s => <button key={s} onClick={() => setChatInput(s)}>{s}<Icon name="fa-arrow-up-right-from-square"/></button>)}</div></div>}{messages.map((m,i) => <div className={`message ${m.role}`} key={i}><div className="message-avatar"><Icon name={m.role === 'user' ? 'fa-user' : 'fa-wand-magic-sparkles'}/></div><div className="message-body"><span>{m.role === 'user' ? 'あなた' : 'low-latte AI'}</span><p>{m.text || (loading && m.role === 'assistant' ? '考えています...' : '')}</p></div></div>)}</div><div className="chat-composer"><textarea value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyDown={e => {if(e.key === 'Enter' && !e.shiftKey){e.preventDefault();sendChat();}}} placeholder="メッセージを入力..." rows="1"/><button className="send-button" disabled={!chatInput.trim() || loading} onClick={sendChat} aria-label="送信"><Icon name="fa-arrow-up"/></button></div>{loading && <button className="secondary-button chat-cancel" onClick={cancelCurrentOperation}><Icon name="fa-stop"/> 生成を停止</button>}<div className="chat-disclaimer">AIの回答は不正確な場合があります。初回はモデルのダウンロードに時間がかかります。</div></div>{error && <div className="error-box">{error}</div>}</section>}
     </main>
   </div>;
 }
