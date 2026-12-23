@@ -6,6 +6,8 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
+      strategies: 'generateSW',
+      filename: 'lumo-service-worker.js',
       registerType: 'autoUpdate',
       injectRegister: 'auto',
       includeAssets: ['lumo-icon.svg'],
@@ -27,6 +29,7 @@ export default defineConfig({
         ]
       },
       workbox: {
+        cleanupOutdatedCaches: true,
         navigateFallback: 'index.html',
         globPatterns: ['**/*.{js,css,html,svg,webmanifest,woff2}'],
         runtimeCaching: [
