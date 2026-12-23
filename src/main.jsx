@@ -522,12 +522,27 @@ function App() {
     } catch (e) {
       if (e?.name !== 'AbortError') {
         const detail = e?.message || '原因不明のエラー';
+        const diagnostic = e?.diagnostic || {
+          source: 'chat-main-thread',
+          error: { name: e?.name || 'Error', message: detail, code: e?.code ?? null, stack: typeof e?.stack === 'string' ? e.stack : null },
+          request: { task: 'chat', model: selectedChatModel.id, phase: progress?.stage || null, status: progress?.status || null },
+          environment: {
+            userAgent: navigator.userAgent || null,
+            platform: navigator.platform || null,
+            maxTouchPoints: navigator.maxTouchPoints ?? null,
+            hardwareConcurrency: navigator.hardwareConcurrency ?? null,
+            deviceMemory: navigator.deviceMemory ?? null,
+            secureContext: window.isSecureContext ?? null,
+            crossOriginIsolated: window.crossOriginIsolated ?? null,
+            webAssembly: typeof WebAssembly !== 'undefined'
+          }
+        };
         setMessages(prev => {
           const last = prev[prev.length - 1];
           if (last?.role === 'assistant' && !last.text) {
-            return [...prev.slice(0, -1), { ...last, text: '回答を生成できませんでした。\n\n' + detail + '\n\n詳しい原因は「技術的な診断情報」を確認してください。', diagnostic: e?.diagnostic || null }];
+            return [...prev.slice(0, -1), { ...last, text: '回答を生成できませんでした。\n\n' + detail + '\n\n詳しい原因は「技術的な診断情報」を確認してください。', diagnostic }];
           }
-          return [...prev, { role: 'assistant', text: '回答を生成できませんでした。\n\n' + detail + '\n\n詳しい原因は「技術的な診断情報」を確認してください。', diagnostic: e?.diagnostic || null }];
+          return [...prev, { role: 'assistant', text: '回答を生成できませんでした。\n\n' + detail + '\n\n詳しい原因は「技術的な診断情報」を確認してください。', diagnostic }];
         });
       }
     } finally {
