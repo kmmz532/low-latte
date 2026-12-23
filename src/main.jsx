@@ -8,6 +8,7 @@ import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 import { parseToolCall, executeTool, TOOL_DEFINITIONS } from './tools.js';
 import { startGitHubOAuth, completeGitHubOAuth, getGitHubProfile, disconnectGitHub, hasGitHubSession } from './github.js';
+import { buildChatContext } from './chat.js';
 
 const TASKS = [
   { id: 'chat', name: 'AIチャット', desc: 'ローカルモデルと自由に会話', icon: 'fa-comments', group: '生成AI', color: 'violet', model: 'onnx-community/Qwen3-0.6B-DQ-ONNX', task: 'text-generation', status: '準備中' },
@@ -164,19 +165,6 @@ function getChatModelProfile(model) {
   const recommended = /Qwen3-0\.6B-DQ-ONNX|Qwen2\.5-0\.5B|sarashina2\.2|TinySwallow/i.test(id);
   const details = getModelDetails(id);
   return { tier, japanese, experimental, recommended, ...details };
-}
-
-function buildChatContext(messages, contextLimit, messageLimit) {
-  let remaining = contextLimit;
-  const selected = [];
-  for (const message of messages.slice(-messageLimit).reverse()) {
-    if (remaining <= 0) break;
-    const content = String(message.text || '');
-    const kept = content.length > remaining ? content.slice(-remaining) : content;
-    if (kept) selected.push({ role: message.role, content: kept });
-    remaining -= kept.length;
-  }
-  return selected.reverse();
 }
 
 function Icon({ name, className = '' }) { return <i className={`fa-solid ${name} ${className}`} aria-hidden="true" />; }
