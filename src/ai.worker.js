@@ -19,7 +19,7 @@ function describeRuntimeError(error) {
       message: error.cause.message || String(error.cause),
       code: error.cause.code ?? null
     } : null,
-    stack: typeof error.stack === 'string' ? error.stack.split('\\n').slice(0, 8).join('\\n') : null
+    stack: typeof error.stack === 'string' ? error.stack.split('\n').slice(0, 8).join('\n') : null
   };
 }
 
