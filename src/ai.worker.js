@@ -1,4 +1,6 @@
 import { pipeline, env, TextStreamer } from '@huggingface/transformers';
+import ortWasmModuleUrl from '@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.mjs?url';
+import ortWasmBinaryUrl from '@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.wasm?url';
 
 env.allowLocalModels = false;
 env.useBrowserCache = true;
@@ -7,7 +9,14 @@ const pipelines = new Map();
 const isMobile = /Android|iPhone|iPad|iPod/i.test(self.navigator?.userAgent || '')
   || (self.navigator?.platform === 'MacIntel' && (self.navigator?.maxTouchPoints || 0) > 1);
 const MAX_CACHED_PIPELINES = isMobile ? 1 : 2;
-if (isMobile && env.backends?.onnx?.wasm) env.backends.onnx.wasm.numThreads = 1;
+if (env.backends?.onnx?.wasm) {
+  // CDNへの動的import失敗を避け、WASMランタイムをアプリと同じオリジンから配信する。
+  env.backends.onnx.wasm.wasmPaths = {
+    mjs: ortWasmModuleUrl,
+    wasm: ortWasmBinaryUrl
+  };
+  if (isMobile) env.backends.onnx.wasm.numThreads = 1;
+}
 
 async function disposePipeline(key) {
   const entry = pipelines.get(key);
