@@ -54,7 +54,10 @@ export class WorkerClient {
     if (message.type === 'loaded' || message.type === 'result') {
       this.settle(message.requestId, null, message.type === 'loaded' ? message : message.result);
     } else if (message.type === 'error') {
-      this.settle(message.requestId, new Error(message.error || 'Workerで処理に失敗しました。'));
+      const error = new Error(message.error || 'Workerで処理に失敗しました。');
+      if (message.errorName) error.name = message.errorName;
+      if (message.errorCode != null) error.code = message.errorCode;
+      this.settle(message.requestId, error);
     }
   }
 
