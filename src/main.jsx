@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Component, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { pipeline, env } from '@huggingface/transformers';
 import './style.css';
@@ -223,4 +223,19 @@ function App() {
   </div>;
 }
 
-createRoot(document.getElementById('root')).render(<App />);
+class AppErrorBoundary extends Component {
+  constructor(props) { super(props); this.state = { error: null }; }
+  static getDerivedStateFromError(error) { return { error }; }
+  componentDidCatch(error) { console.error('low-latte render error:', error); }
+  render() {
+    if (this.state.error) return <main style={{minHeight:'100vh',background:'#0b0d12',color:'#f2f2f5',padding:'32px',fontFamily:'sans-serif'}}>
+      <h1>low-latte の画面表示でエラーが発生しました</h1>
+      <p>ページを再読み込みしてください。解決しない場合は、次のエラー情報を開発者に共有してください。</p>
+      <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',padding:'16px',background:'#211820',borderRadius:'8px',color:'#ffb8c0'}}>{String(this.state.error?.stack || this.state.error)}</pre>
+    </main>;
+    return this.props.children;
+  }
+}
+
+const rootElement = document.getElementById('root');
+if (rootElement) createRoot(rootElement).render(<AppErrorBoundary><App /></AppErrorBoundary>);
