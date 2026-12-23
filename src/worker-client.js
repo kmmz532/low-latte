@@ -22,18 +22,34 @@ export class WorkerClient {
     return worker;
   }
 
+  notify(callback, ...args) {
+    try {
+      callback(...args);
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error : new Error(String(error));
+    }
+  }
+
   handleMessage(message) {
     if (message.type === 'unloaded') {
-      this.onMessage(message, null);
+      this.notify(this.onMessage, message, null);
       return;
     }
     const pending = this.pending.get(message.requestId);
     if (!pending) return;
     if (message.type === 'chunk') {
-      pending.onChunk?.(message.text || '');
+      const error = this.notify(pending.onChunk, message.text || '');
+      if (error) this.settle(message.requestId, error);
       return;
     }
-    if (message.type === 'progress' || message.type === 'loaded') this.onMessage(message, pending);
+    if (message.type === 'progress' || message.type === 'loaded') {
+      const error = this.notify(this.onMessage, message, pending);
+      if (error) {
+        this.settle(message.requestId, error);
+        return;
+      }
+    }
     if (message.type === 'loaded' && pending.action !== 'load') return;
     if (message.type === 'loaded' || message.type === 'result') {
       this.settle(message.requestId, null, message.type === 'loaded' ? message : message.result);
@@ -59,7 +75,7 @@ export class WorkerClient {
     }
     worker?.terminate();
     if (this.worker === worker) this.worker = null;
-    this.onFailure(error);
+    this.notify(this.onFailure, error);
   }
 
   request(action, task, data = {}, transfer = [], onChunk, preferredDevice) {
