@@ -1,4 +1,4 @@
-# low-latte — AI Workspace
+# Lumo — AI Workspace
 
 Transformers.jsを使った、ブラウザ完結型のAI総合ワークスペースです。
 

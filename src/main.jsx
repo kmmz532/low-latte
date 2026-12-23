@@ -58,7 +58,7 @@ function App() {
   const [modelGroup, setModelGroup] = useState('すべて');
   const [device, setDevice] = useState('確認中');
   const [runtimeStatus, setRuntimeStatus] = useState('GPUの利用可否を確認しています');
-  const [preferredDevice, setPreferredDevice] = useState(() => localStorage.getItem('low-latte-runtime') || 'auto');
+  const [preferredDevice, setPreferredDevice] = useState(() => localStorage.getItem('Lumo-runtime') || 'auto');
   const [history, setHistory] = useState([]);
   const [messages, setMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
@@ -72,8 +72,8 @@ function App() {
   const streamRef = useRef(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [chatContextLimit, setChatContextLimit] = useState(() => Number(localStorage.getItem('low-latte-chat-context')) || 6000);
-  const [chatMessageLimit, setChatMessageLimit] = useState(() => Number(localStorage.getItem('low-latte-chat-turns')) || 8);
+  const [chatContextLimit, setChatContextLimit] = useState(() => Number(localStorage.getItem('Lumo-chat-context')) || 6000);
+  const [chatMessageLimit, setChatMessageLimit] = useState(() => Number(localStorage.getItem('Lumo-chat-turns')) || 8);
   const workerRef = useRef(null);
   const pendingWorkerRequestsRef = useRef(new Map());
   const activeRequestRef = useRef(null);
@@ -100,9 +100,9 @@ function App() {
     return () => { cancelled = true; };
   }, []);
 
-  useEffect(() => { localStorage.setItem('low-latte-runtime', preferredDevice); }, [preferredDevice]);
-  useEffect(() => { localStorage.setItem('low-latte-chat-context', String(chatContextLimit)); }, [chatContextLimit]);
-  useEffect(() => { localStorage.setItem('low-latte-chat-turns', String(chatMessageLimit)); }, [chatMessageLimit]);
+  useEffect(() => { localStorage.setItem('Lumo-runtime', preferredDevice); }, [preferredDevice]);
+  useEffect(() => { localStorage.setItem('Lumo-chat-context', String(chatContextLimit)); }, [chatContextLimit]);
+  useEffect(() => { localStorage.setItem('Lumo-chat-turns', String(chatMessageLimit)); }, [chatMessageLimit]);
 
   const filteredTasks = useMemo(() => TASKS.filter(t =>
     (modelGroup === 'すべて' || t.group === modelGroup) &&
@@ -274,7 +274,7 @@ function App() {
 
   return <div className="app-shell">
     <aside className={`sidebar ${sidebarOpen ? 'is-open' : ''}`}>
-      <div className="brand"><div className="brand-mark"><Icon name="fa-wand-magic-sparkles" /></div><div><strong>low-latte</strong><small>AI WORKSPACE</small></div></div>
+      <div className="brand"><div className="brand-mark"><Icon name="fa-wand-magic-sparkles" /></div><div><strong>Lumo</strong><small>AI WORKSPACE</small></div></div>
       <button className={`nav-item ${active === 'home' ? 'active' : ''}`} onClick={() => {setActive('home');setSidebarOpen(false);}}><Icon name="fa-house" />ホーム</button>
       <div className="nav-label">ワークスペース</div>
       <button className={`nav-item ${active === 'chat' ? 'active' : ''}`} onClick={() => openTask('chat')}><Icon name="fa-comments" />AIチャット <span className="nav-badge">AI</span></button>
@@ -283,7 +283,7 @@ function App() {
       {TASKS.slice(1).map(t => <button key={t.id} className={`nav-item ${active === t.id ? 'active' : ''}`} onClick={() => openTask(t.id)}><Icon name={t.icon} />{t.name}{loadedModels.includes(t.id + ':' + (selectedModels[t.id] || t.model)) && <span className="loaded-dot" />}</button>)}
       <div className="sidebar-spacer" />
       <div className="runtime-card"><div className="runtime-head"><span className="status-dot" />ブラウザAIエンジン</div><strong>{device}</strong><small>{runtimeStatus}</small></div>
-      <div className="sidebar-footer"><span>low-latte</span><span>v1.0.0</span></div>
+      <div className="sidebar-footer"><span>Lumo</span><span>v1.0.0</span></div>
     </aside>
     <main className="main">
       <header className="topbar"><button className="mobile-menu" onClick={() => setSidebarOpen(v => !v)} aria-label="メニュー"><Icon name="fa-bars" /></button><div className="breadcrumb">ワークスペース <Icon name="fa-chevron-right" /> <strong>{active === 'home' ? 'ホーム' : active === 'models' ? 'モデルライブラリ' : activeTask?.name}</strong></div><div className="top-actions"><span className="privacy-pill"><Icon name="fa-shield-halved" /> ローカル処理</span><button className="avatar" title="設定" aria-label="設定を開く" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(true)}><Icon name="fa-sliders" /></button></div></header>
@@ -298,7 +298,7 @@ function App() {
         {(progress || error || output) && <div className="result-panel"><div className="result-heading"><strong><Icon name="fa-wand-magic-sparkles"/> 結果</strong>{output && <button className="text-link" onClick={() => navigator.clipboard?.writeText(JSON.stringify(output,null,2))}><Icon name="fa-copy"/> コピー</button>}</div>{progress && <div className="progress-wrap"><div className="progress-label"><span>{progress.status}</span><span>{progress.value == null ? '' : progress.value + '%'}</span></div><div className="progress-track"><span style={{width: progress.value == null ? '35%' : progress.value + '%'}} /></div></div>}{error && <div className="error-box">{error}</div>}{output?.mode === 'native-ja' && <div className="generated-audio"><button className="primary-button" onClick={()=>{const utterance=new SpeechSynthesisUtterance(output.text);utterance.lang='ja-JP';speechSynthesis.cancel();speechSynthesis.speak(utterance);}}><Icon name="fa-volume-high"/> 読み上げる</button><button className="secondary-button" onClick={()=>speechSynthesis.cancel()}>停止</button></div>}{output?.text && output.mode !== 'generated-audio' && output.mode !== 'native-ja' && <pre className="output">{output.text}</pre>}{output && !output.text && <pre className="output">{JSON.stringify(output,null,2)}</pre>}</div>}
         <div className="model-footnote"><Icon name="fa-circle-info"/> 使用モデル: {activeTask.model === 'native-ja' ? '端末・ブラウザ標準の日本語音声' : <a href={`https://huggingface.co/${activeTask.model}`} target="_blank" rel="noreferrer">{activeTask.model}</a>}</div>
       </section>}
-      {active === 'chat' && <section className="page chat-page"><div className="page-heading"><div><span className="eyebrow muted-eyebrow">LOCAL LANGUAGE MODEL</span><h1>AIチャット</h1><p>会話内容はこのブラウザ内で処理されます。</p></div><div className="chat-heading-actions"><div className="tool-model-picker"><label>使用モデル<select value={selectedModels.chat || TASKS[0].model} onChange={e => setSelectedModels(prev => ({...prev,chat:e.target.value}))}>{MODEL_OPTIONS.chat.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label><span className="model-chip"><Icon name="fa-cube"/>{selectedModels.chat || TASKS[0].model}</span></div><button className="secondary-button chat-clear" onClick={clearChat} disabled={!messages.length || loading}><Icon name="fa-trash-can"/> 会話をクリア</button></div></div><div className="chat-window"><div className="chat-messages">{messages.length === 0 && <div className="chat-empty"><div className="chat-empty-icon"><Icon name="fa-comments"/></div><h2>何から始めますか？</h2><p>アイデア出し、文章作成、質問などを気軽にどうぞ。</p><div className="prompt-suggestions">{['アイデアを3つ提案して','Transformerモデルについて教えて','今日のタスクを整理したい'].map(s => <button key={s} onClick={() => setChatInput(s)}>{s}<Icon name="fa-arrow-up-right-from-square"/></button>)}</div></div>}{messages.map((m,i) => <div className={`message ${m.role}`} key={i}><div className="message-avatar"><Icon name={m.role === 'user' ? 'fa-user' : 'fa-wand-magic-sparkles'}/></div><div className="message-body"><span>{m.role === 'user' ? 'あなた' : 'low-latte AI'}</span><p>{m.text || (loading && m.role === 'assistant' ? '考えています...' : '')}</p></div></div>)}</div><div className="chat-composer"><textarea value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyDown={e => {if(e.key === 'Enter' && !e.shiftKey){e.preventDefault();sendChat();}}} placeholder="メッセージを入力..." rows="1"/><button className="send-button" disabled={!chatInput.trim() || loading} onClick={sendChat} aria-label="送信"><Icon name="fa-arrow-up"/></button></div>{loading && <button className="secondary-button chat-cancel" onClick={cancelCurrentOperation}><Icon name="fa-stop"/> 生成を停止</button>}<div className="chat-disclaimer">AIの回答は不正確な場合があります。初回はモデルのダウンロードに時間がかかります。</div></div>{error && <div className="error-box">{error}</div>}</section>}
+      {active === 'chat' && <section className="page chat-page"><div className="page-heading"><div><span className="eyebrow muted-eyebrow">LOCAL LANGUAGE MODEL</span><h1>AIチャット</h1><p>会話内容はこのブラウザ内で処理されます。</p></div><div className="chat-heading-actions"><div className="tool-model-picker"><label>使用モデル<select value={selectedModels.chat || TASKS[0].model} onChange={e => setSelectedModels(prev => ({...prev,chat:e.target.value}))}>{MODEL_OPTIONS.chat.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label><span className="model-chip"><Icon name="fa-cube"/>{selectedModels.chat || TASKS[0].model}</span></div><button className="secondary-button chat-clear" onClick={clearChat} disabled={!messages.length || loading}><Icon name="fa-trash-can"/> 会話をクリア</button></div></div><div className="chat-window"><div className="chat-messages">{messages.length === 0 && <div className="chat-empty"><div className="chat-empty-icon"><Icon name="fa-comments"/></div><h2>何から始めますか？</h2><p>アイデア出し、文章作成、質問などを気軽にどうぞ。</p><div className="prompt-suggestions">{['アイデアを3つ提案して','Transformerモデルについて教えて','今日のタスクを整理したい'].map(s => <button key={s} onClick={() => setChatInput(s)}>{s}<Icon name="fa-arrow-up-right-from-square"/></button>)}</div></div>}{messages.map((m,i) => <div className={`message ${m.role}`} key={i}><div className="message-avatar"><Icon name={m.role === 'user' ? 'fa-user' : 'fa-wand-magic-sparkles'}/></div><div className="message-body"><span>{m.role === 'user' ? 'あなた' : 'Lumo AI'}</span><p>{m.text || (loading && m.role === 'assistant' ? '考えています...' : '')}</p></div></div>)}</div><div className="chat-composer"><textarea value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyDown={e => {if(e.key === 'Enter' && !e.shiftKey){e.preventDefault();sendChat();}}} placeholder="メッセージを入力..." rows="1"/><button className="send-button" disabled={!chatInput.trim() || loading} onClick={sendChat} aria-label="送信"><Icon name="fa-arrow-up"/></button></div>{loading && <button className="secondary-button chat-cancel" onClick={cancelCurrentOperation}><Icon name="fa-stop"/> 生成を停止</button>}<div className="chat-disclaimer">AIの回答は不正確な場合があります。初回はモデルのダウンロードに時間がかかります。</div></div>{error && <div className="error-box">{error}</div>}</section>}
       {settingsOpen && <div className="settings-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setSettingsOpen(false); }}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title"><div className="settings-title"><div><span className="eyebrow muted-eyebrow">PREFERENCES</span><h2 id="settings-title">設定</h2></div><button className="icon-button" onClick={() => setSettingsOpen(false)} aria-label="閉じる"><Icon name="fa-xmark"/></button></div><div className="settings-section"><strong>AIの実行環境</strong><p>モデルを実行する環境を選択します。</p><div className="settings-options"><label><input type="radio" name="runtime" checked={preferredDevice === 'auto'} onChange={() => setPreferredDevice('auto')}/> 自動 <small>利用可能な環境を自動選択</small></label><label><input type="radio" name="runtime" checked={preferredDevice === 'webgpu'} onChange={() => setPreferredDevice('webgpu')}/> WebGPU <small>対応GPUで高速に実行</small></label><label><input type="radio" name="runtime" checked={preferredDevice === 'wasm'} onChange={() => setPreferredDevice('wasm')}/> WASM <small>GPUを使わずCPUで実行</small></label></div><div className="settings-current"><span>現在の検出状態</span><strong>{device}</strong><small>{runtimeStatus}</small></div></div><div className="settings-section"><strong>チャットのコンテキスト</strong><p>過去の会話からモデルに渡す量を調整します。画面上の履歴は消えません。</p><label className="settings-field">直近のメッセージ数<select value={chatMessageLimit} onChange={e => setChatMessageLimit(Number(e.target.value))}><option value={4}>4件</option><option value={8}>8件</option><option value={12}>12件</option><option value={16}>16件</option></select></label><label className="settings-field">文字数上限<select value={chatContextLimit} onChange={e => setChatContextLimit(Number(e.target.value))}><option value={3000}>約3,000文字</option><option value={6000}>約6,000文字</option><option value={9000}>約9,000文字</option><option value={12000}>約12,000文字</option></select></label></div><div className="settings-footer"><span>設定はこのブラウザに保存されます。</span><button className="primary-button" onClick={() => setSettingsOpen(false)}>完了</button></div></section></div>}
     </main>
   </div>;
@@ -307,10 +307,10 @@ function App() {
 class AppErrorBoundary extends Component {
   constructor(props) { super(props); this.state = { error: null }; }
   static getDerivedStateFromError(error) { return { error }; }
-  componentDidCatch(error) { console.error('low-latte render error:', error); }
+  componentDidCatch(error) { console.error('Lumo render error:', error); }
   render() {
     if (this.state.error) return <main style={{minHeight:'100vh',background:'#0b0d12',color:'#f2f2f5',padding:'32px',fontFamily:'sans-serif'}}>
-      <h1>low-latte の画面表示でエラーが発生しました</h1>
+      <h1>Lumo の画面表示でエラーが発生しました</h1>
       <p>ページを再読み込みしてください。解決しない場合は、次のエラー情報を開発者に共有してください。</p>
       <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',padding:'16px',background:'#211820',borderRadius:'8px',color:'#ffb8c0'}}>{String(this.state.error?.stack || this.state.error)}</pre>
     </main>;
