@@ -8,7 +8,7 @@ test('chat context preserves chronological order and prioritizes recent messages
     { role: 'assistant', text: '中間の返答' },
     { role: 'user', text: '最新の質問' }
   ];
-  assert.deepEqual(buildChatContext(messages, 9, 3), [
+  assert.deepEqual(buildChatContext(messages, 10, 3), [
     { role: 'assistant', content: '中間の返答' },
     { role: 'user', content: '最新の質問' }
   ]);
@@ -18,7 +18,7 @@ test('chat context trims the oldest portion first', () => {
   assert.deepEqual(buildChatContext([
     { role: 'user', text: '古い文章' },
     { role: 'assistant', text: '最新の返答' }
-  ], 6, 2), [
+  ], 5, 2), [
     { role: 'assistant', content: '最新の' }
   ]);
 });

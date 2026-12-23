@@ -5,6 +5,8 @@
 export function buildChatContext(messages, contextLimit, messageLimit) {
   const limit = Math.max(0, Number(contextLimit) || 0);
   const count = Math.max(0, Number(messageLimit) || 0);
+  if (!limit || !count) return [];
+
   let remaining = limit;
   const selected = [];
 
