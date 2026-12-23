@@ -584,3 +584,8 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]) {
 .settings-model-row small{font-size:10px;color:var(--text-secondary,#9ca6ba)}
 .settings-model-row button{flex:none}
 @media(max-width:720px){.settings-model-row{align-items:flex-start}.settings-model-row strong{font-size:10px}}
+
+
+/* チャットのモデル復旧操作 */
+.message-recovery-actions{display:flex;flex-direction:column;align-items:flex-start;gap:7px;margin:12px 0;padding:11px;border:1px solid rgba(139,124,255,.35);border-radius:10px;background:rgba(139,124,255,.07)}
+.message-recovery-actions small{color:var(--text-secondary,#aab1c5);font-size:11px;line-height:1.5}
