@@ -7,6 +7,7 @@ import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 import { parseToolCall, executeTool, TOOL_DEFINITIONS } from './tools.js';
+import { startGitHubOAuth, completeGitHubOAuth, getGitHubProfile, disconnectGitHub, hasGitHubSession } from './github.js';
 
 const TASKS = [
   { id: 'chat', name: 'AIチャット', desc: 'ローカルモデルと自由に会話', icon: 'fa-comments', group: '生成AI', color: 'violet', model: 'onnx-community/Qwen3-0.6B-DQ-ONNX', task: 'text-generation', status: '準備中' },
@@ -258,6 +259,8 @@ function App() {
   const [chatModelQuery, setChatModelQuery] = useState('');
   const [chatModelFilter, setChatModelFilter] = useState('おすすめ');
   const [toolsEnabled, setToolsEnabled] = useState(() => localStorage.getItem('Lumo-tools-enabled') === 'true');
+  const [githubUser, setGithubUser] = useState(null);
+  const [githubStatus, setGithubStatus] = useState('');
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
   const [audioFile, setAudioFile] = useState(null);
@@ -277,6 +280,20 @@ function App() {
   const activeTask = activeTaskBase ? { ...activeTaskBase, model: selectedModels[activeTaskBase.id] || activeTaskBase.model } : null;
 
   useEffect(() => { window.__LUMO_MARK_READY__?.(); }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const callbackUser = await completeGitHubOAuth();
+        const user = callbackUser || (hasGitHubSession() ? await getGitHubProfile() : null);
+        if (!cancelled && user) { setGithubUser(user); setGithubStatus('接続済み'); }
+      } catch (error) {
+        if (!cancelled) setGithubStatus(error.message || 'GitHub連携に失敗しました。');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -541,8 +558,8 @@ function App() {
       const task = { ...TASKS[0], model: selectedModels.chat || TASKS[0].model };
       const conversation = [...messages, { role: 'user', text }];
       const toolGuide = toolsEnabled
-        ? '\n利用可能なローカルツール:\n' + TOOL_DEFINITIONS.map(tool => JSON.stringify(tool)).join('\n') +
-          '\nツールが必要な場合だけ、次の形式を1つだけ出力してください: <tool_call>{"name":"calculator","arguments":{"expression":"(12+3)*4"}}</tool_call> または <tool_call>{"name":"datetime","arguments":{}}</tool_call>。ツール要求を出したら他の文章を付けずに終了してください。ツールが不要なら通常どおり回答してください。'
+        ? '\n利用可能なツール:\n' + TOOL_DEFINITIONS.filter(tool => !tool.name.startsWith('github_') || githubUser).map(tool => JSON.stringify(tool)).join('\n') +
+          '\n必要な場合だけ <tool_call>{"name":"ツール名","arguments":{...}}</tool_call> の形式で1件だけ出力してください。ツール要求以外の文章は付けずに終了してください。github_commit_file は書き込み前に必ずユーザー確認が入ります。GitHub未接続ならGitHubツールは使用しないでください。不要なら通常回答してください。'
         : '';
       const prompt = [
         { role: 'system', content: 'あなたは親切で正確な日本語アシスタントです。簡潔で正確に回答してください。' + toolGuide },
@@ -560,7 +577,12 @@ function App() {
         const first = await workerRequest('chat', task, { messages: prompt });
         const call = parseToolCall(first.answer || '');
         if (call) {
-          const toolResult = await executeTool(call);
+          const approved = call.name !== 'github_commit_file' || window.confirm('GitHubへファイルを保存してコミットします。\\n\\n' + call.arguments.owner + '/' + call.arguments.repo + '\\n' + call.arguments.path + '\\n\\n実行しますか？');
+          if (!approved) {
+            setMessages(prev => prev.map((message, index) => index === assistantIndex ? { ...message, text: 'GitHubへの変更はキャンセルしました。' } : message));
+            return;
+          }
+          const toolResult = await executeTool(call, { approved });
           setMessages(prev => prev.map((message, index) => index === assistantIndex
             ? { ...message, text: 'ローカルツール「' + call.name + '」を実行しました。結果を整理しています…' }
             : message));
@@ -665,7 +687,7 @@ function App() {
           <button className="send-button" disabled={(!chatInput.trim() && !chatAttachments.length) || loading} onClick={sendChat} aria-label="送信"><Icon name="fa-arrow-up"/></button>
           {chatAttachments.length > 0 && <div className="chat-attachments" aria-label="添付ファイル">{chatAttachments.map(({ file, previewUrl }, index) => <div className="chat-attachment-chip" key={file.name + file.size + file.lastModified}>{previewUrl && <img src={previewUrl} alt=""/>}<Icon name={file.type.startsWith('image/') ? 'fa-image' : file.type === 'application/pdf' || /\.pdf$/i.test(file.name) ? 'fa-file-pdf' : 'fa-file-lines'}/><span>{file.name}</span><button type="button" onClick={() => setChatAttachments(current => { const removed = current[index]; if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl); return current.filter((_, itemIndex) => itemIndex !== index); })} aria-label={file.name + 'を削除'}><Icon name="fa-xmark"/></button></div>)}</div>}
         </div>{loading && <button className="secondary-button chat-cancel" onClick={cancelCurrentOperation}><Icon name="fa-stop"/> 生成を停止</button>}</div>{error && <div className="error-box">{error}</div>}</section>}
-      {settingsOpen && <div className="settings-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setSettingsOpen(false); }}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title"><div className="settings-title"><div><span className="eyebrow muted-eyebrow">PREFERENCES</span><h2 id="settings-title">設定</h2></div><button className="icon-button" onClick={() => setSettingsOpen(false)} aria-label="閉じる"><Icon name="fa-xmark"/></button></div><div className="settings-section"><strong>AIの実行環境</strong><p>モデルを実行する環境を選択します。</p><div className="settings-options"><label><input type="radio" name="runtime" checked={preferredDevice === 'auto'} onChange={() => setPreferredDevice('auto')}/> 自動 <small>利用可能な環境を自動選択</small></label><label><input type="radio" name="runtime" checked={preferredDevice === 'webgpu'} onChange={() => setPreferredDevice('webgpu')}/> WebGPU <small>対応GPUで高速に実行</small></label><label><input type="radio" name="runtime" checked={preferredDevice === 'wasm'} onChange={() => setPreferredDevice('wasm')}/> WASM <small>GPUを使わずCPUで実行</small></label></div><div className="settings-current"><span>現在の検出状態</span><strong>{device}</strong><small>{runtimeStatus}</small></div></div><div className="settings-section"><strong>チャットのコンテキスト</strong><p>過去の会話からモデルに渡す量を調整します。画面上の履歴は消えません。</p><label className="settings-field">直近のメッセージ数<select value={chatMessageLimit} onChange={e => setChatMessageLimit(Number(e.target.value))}><option value={4}>4件</option><option value={8}>8件</option><option value={12}>12件</option><option value={16}>16件</option></select></label><label className="settings-field">文字数上限<select value={chatContextLimit} onChange={e => setChatContextLimit(Number(e.target.value))}><option value={3000}>約3,000文字</option><option value={6000}>約6,000文字</option><option value={9000}>約9,000文字</option><option value={12000}>約12,000文字</option></select></label></div><div className="settings-footer"><span>設定はこのブラウザに保存されます。</span><button className="primary-button" onClick={() => setSettingsOpen(false)}>完了</button></div></section></div>}
+      {settingsOpen && <div className="settings-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setSettingsOpen(false); }}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title"><div className="settings-title"><div><span className="eyebrow muted-eyebrow">PREFERENCES</span><h2 id="settings-title">設定</h2></div><button className="icon-button" onClick={() => setSettingsOpen(false)} aria-label="閉じる"><Icon name="fa-xmark"/></button></div><div className="settings-section"><strong>AIの実行環境</strong><p>モデルを実行する環境を選択します。</p><div className="settings-options"><label><input type="radio" name="runtime" checked={preferredDevice === 'auto'} onChange={() => setPreferredDevice('auto')}/> 自動 <small>利用可能な環境を自動選択</small></label><label><input type="radio" name="runtime" checked={preferredDevice === 'webgpu'} onChange={() => setPreferredDevice('webgpu')}/> WebGPU <small>対応GPUで高速に実行</small></label><label><input type="radio" name="runtime" checked={preferredDevice === 'wasm'} onChange={() => setPreferredDevice('wasm')}/> WASM <small>GPUを使わずCPUで実行</small></label></div><div className="settings-current"><span>現在の検出状態</span><strong>{device}</strong><small>{runtimeStatus}</small></div></div><div className="settings-section"><strong>チャットのコンテキスト</strong><p>過去の会話からモデルに渡す量を調整します。画面上の履歴は消えません。</p><label className="settings-field">直近のメッセージ数<select value={chatMessageLimit} onChange={e => setChatMessageLimit(Number(e.target.value))}><option value={4}>4件</option><option value={8}>8件</option><option value={12}>12件</option><option value={16}>16件</option></select></label><label className="settings-field">文字数上限<select value={chatContextLimit} onChange={e => setChatContextLimit(Number(e.target.value))}><option value={3000}>約3,000文字</option><option value={6000}>約6,000文字</option><option value={9000}>約9,000文字</option><option value={12000}>約12,000文字</option></select></label></div><div className="settings-section"><strong>GitHub連携</strong><p>Blogitと同じGitHub OAuth App・認証中継を利用します。トークンはこのタブのセッション内だけに保持します。</p>{githubUser ? <div className="settings-current"><span>接続中</span><strong>{githubUser.login}</strong><button className="secondary-button" onClick={() => { disconnectGitHub(); setGithubUser(null); setGithubStatus('未接続'); }}>接続解除</button></div> : <button className="secondary-button" onClick={startGitHubOAuth}><Icon name="fa-brands fa-github"/> GitHubに接続</button>}{githubStatus && <small>{githubStatus}</small>}<small>リポジトリ閲覧・検索・ファイル読込に対応。ファイルの作成・更新は実行前に確認します。</small></div><div className="settings-footer"><span>設定はこのブラウザに保存されます。</span><button className="primary-button" onClick={() => setSettingsOpen(false)}>完了</button></div></section></div>}
     </main>
   </div>;
 }
