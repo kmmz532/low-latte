@@ -11,6 +11,22 @@ class FakeWorker {
 
 const task = { id: 'chat', name: 'チャット' };
 
+test('モデル処理フェーズ通知を呼び出し元へ転送し要求を維持する', async () => {
+  const worker = new FakeWorker();
+  const phases = [];
+  const client = new WorkerClient({
+    createWorker: () => worker,
+    onMessage: message => phases.push(message.stage)
+  });
+  const pending = client.request('infer', task);
+  worker.emit({ type: 'phase', requestId: 1, stage: 'download', status: 'モデルファイルをダウンロード中' });
+  assert.deepEqual(phases, ['download']);
+  assert.equal(client.pending.size, 1);
+  worker.emit({ type: 'result', requestId: 1, result: 'done' });
+  assert.equal(await pending, 'done');
+  client.dispose();
+});
+
 test('結果メッセージで要求を完了する', async () => {
   const worker = new FakeWorker();
   const client = new WorkerClient({ createWorker: () => worker });
