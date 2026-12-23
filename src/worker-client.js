@@ -15,9 +15,21 @@ export class WorkerClient {
     worker.onmessage = event => this.handleMessage(event.data || {});
     worker.onerror = event => {
       const location = event.filename ? ` (${event.filename}:${event.lineno || 0}:${event.colno || 0})` : '';
-      this.fail(new Error((event.message || 'AI Workerで予期しないエラーが発生しました。') + location), worker);
+      const error = new Error((event.message || 'AI Workerで予期しないエラーが発生しました。') + location);
+      error.workerEvent = {
+        type: 'error',
+        message: event.message || null,
+        filename: event.filename || null,
+        lineno: event.lineno || null,
+        colno: event.colno || null
+      };
+      this.fail(error, worker);
     };
-    worker.onmessageerror = () => this.fail(new Error('AI Workerとのデータ通信に失敗しました。ページを再読み込みしてお試しください。'), worker);
+    worker.onmessageerror = () => {
+      const error = new Error('AI Workerとのデータ通信に失敗しました。ページを再読み込みしてお試しください。');
+      error.workerEvent = { type: 'messageerror' };
+      this.fail(error, worker);
+    };
     this.worker = worker;
     return worker;
   }
@@ -38,6 +50,13 @@ export class WorkerClient {
     }
     const pending = this.pending.get(message.requestId);
     if (!pending) return;
+    pending.lastEvent = {
+      type: message.type,
+      stage: message.stage || null,
+      status: message.status || null,
+      device: message.device || null,
+      progressStatus: message.progress?.status || null
+    };
     if (message.type === 'chunk') {
       const error = this.notify(pending.onChunk, message.text || '');
       if (error) this.settle(message.requestId, error);
@@ -74,6 +93,30 @@ export class WorkerClient {
   fail(error, worker = this.worker) {
     for (const [id, item] of this.pending) {
       clearTimeout(item.timeoutId);
+      if (!error.diagnostic) {
+        const nav = globalThis.navigator;
+        error.diagnostic = {
+          source: 'worker-client',
+          error: { name: error.name || 'Error', message: error.message || String(error), code: error.code ?? null },
+          workerEvent: error.workerEvent || null,
+          request: {
+            id,
+            action: item.action,
+            task: { id: item.task?.id || null, name: item.task?.name || null, model: item.task?.model || null },
+            lastEvent: item.lastEvent || null
+          },
+          environment: {
+            userAgent: nav?.userAgent || null,
+            platform: nav?.platform || null,
+            maxTouchPoints: nav?.maxTouchPoints ?? null,
+            hardwareConcurrency: nav?.hardwareConcurrency ?? null,
+            deviceMemory: nav?.deviceMemory ?? null,
+            secureContext: globalThis.isSecureContext ?? null,
+            crossOriginIsolated: globalThis.crossOriginIsolated ?? null,
+            webAssembly: typeof WebAssembly !== 'undefined'
+          }
+        };
+      }
       item.reject(error);
       this.pending.delete(id);
     }
@@ -95,7 +138,7 @@ export class WorkerClient {
         if (!this.pending.has(requestId)) return;
         this.fail(new Error('AI処理の応答が10分間ありませんでした。モデルの読み込みやメモリ不足で停止した可能性があります。'));
       }, this.timeoutMs);
-      this.pending.set(requestId, { resolve, reject, task, action, onChunk, timeoutId });
+      this.pending.set(requestId, { resolve, reject, task, action, onChunk, timeoutId, lastEvent: null });
       try {
         worker.postMessage({ requestId, action, task, data, preferredDevice }, transfer);
       } catch (error) {
