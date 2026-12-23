@@ -11,13 +11,15 @@ test('task and model catalog has unique task and model identifiers', () => {
   assert.ok(GROUPS.includes('すべて'));
 });
 
-test('recommended mobile chat model is marked as Japanese and lightweight', () => {
-  const model = MODEL_OPTIONS.chat.find(item => item.id === 'onnx-community/Qwen3-0.6B-DQ-ONNX');
+test('recommended mobile chat model is the Japanese-capable edge model', () => {
+  assert.equal(TASKS.find(task => task.id === 'chat').model, 'onnx-community/LFM2.5-350M-ONNX');
+  const model = MODEL_OPTIONS.chat.find(item => item.id === 'onnx-community/LFM2.5-350M-ONNX');
   const profile = getChatModelProfile(model);
   assert.equal(profile.japanese, true);
   assert.equal(profile.recommended, true);
-  assert.equal(profile.tier, '軽量');
-  assert.match(getModelDetails(model.id).size, /MB/);
+  assert.equal(profile.experimental, false);
+  assert.equal(profile.tier, '超軽量');
+  assert.match(profile.description, /約294MB/);
 });
 
 test('task model details provide useful information for native speech', () => {
