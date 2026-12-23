@@ -38,10 +38,11 @@ test('PLaMo 3 Translate is available as an experimental translation model', () =
 });
 
 
-test('LFM2.5 is marked as experimental and does not show a misleading tiny download estimate', () => {
+test('LFM2.5 is a recommended Japanese-capable lightweight model', () => {
   const model = MODEL_OPTIONS.chat.find(item => item.id === 'onnx-community/LFM2.5-350M-ONNX');
   const profile = getChatModelProfile(model);
   assert.equal(profile.japanese, true);
-  assert.equal(profile.experimental, true);
-  assert.match(profile.size, /3\.24 GB/);
+  assert.equal(profile.experimental, false);
+  assert.equal(profile.recommended, true);
+  assert.match(profile.size, /294 MB/);
 });
