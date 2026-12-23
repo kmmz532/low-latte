@@ -294,11 +294,11 @@ async function getPipeline(task, requestId, preferredDevice) {
         runtimeEnv.allowLocalModels = false;
         runtimeEnv.useBrowserCache = true;
         runtimeEnv.useWasmCache = true;
-        if (runtimeEnv.backends?.onnx?.wasm) {
-          // v4はv3と別バージョンのONNX Runtimeを使うため、専用WASMを同一オリジンから読む。
-          runtimeEnv.backends.onnx.wasm.wasmPaths = new URL('../onnx-runtime-v4/', self.location.href).href;
-          if (isMobile) runtimeEnv.backends.onnx.wasm.numThreads = 1;
+        if (runtimeEnv.backends?.onnx?.wasm && isMobile) {
+          runtimeEnv.backends.onnx.wasm.numThreads = 1;
         }
+        // v4は同梱されたONNX Runtimeの既定CDNパスを使用する。
+        // v3用WASMを誤って流用するとABI不一致になるため、ここでは上書きしない。
         if (transformersV4.LogLevel) runtimeEnv.logLevel = transformersV4.LogLevel.DEBUG;
         emitRuntimeLog(requestId, 'runtime.selected', {
           runtimeName,
