@@ -80,15 +80,25 @@ async function getPipeline(task, requestId, preferredDevice) {
     'onnx-community/Llama-3.2-1B-Instruct-q4f16': 'q4f16'
   };
   const isPlamoTranslate = task.id === 'translate' && task.model === 'RemydreScarlet/plamo-3-translate-0.8b-onnx';
-  let phase = 'モデル・ランタイム初期化';
+  let phase = 'ランタイム初期化';
+  const emitPhase = (stage, status, extra = {}) => self.postMessage({ requestId, type: 'phase', stage, status, ...extra });
   const create = async device => {
+    emitPhase('loading', 'ランタイムを初期化しています', { device });
     const options = {
       device,
       dtype: isPlamoTranslate ? 'q4f16' : task.id === 'chat' ? (MODEL_DTYPES[task.model] || 'q4') : 'q8',
       progress_callback: progress => {
-        if (progress?.status === 'progress') phase = 'モデルファイル取得';
-        else if (progress?.status === 'initiate') phase = 'モデルファイル取得開始';
-        self.postMessage({ requestId, type: 'progress', progress });
+        if (progress?.status === 'progress' || progress?.status === 'initiate') {
+          phase = 'download';
+          emitPhase('download', progress.status === 'progress' ? 'モデルファイルをダウンロード中' : 'モデルファイルの取得を開始しています', { device });
+        } else if (progress?.status === 'done') {
+          phase = 'loading';
+          emitPhase('loading', 'モデルファイル取得完了・モデルを初期化中', { device });
+        } else if (progress?.status === 'ready') {
+          phase = 'ready';
+          emitPhase('ready', 'モデルの読み込みが完了しました', { device });
+        }
+        self.postMessage({ requestId, type: 'progress', progress, stage: phase, device });
       }
     };
     if (isPlamoTranslate) {
@@ -110,6 +120,7 @@ async function getPipeline(task, requestId, preferredDevice) {
     if (device === 'webgpu') {
       // WebGPU失敗時はWASMも試し、両方の原因を診断情報として保持する。
       device = 'wasm';
+      emitPhase('fallback', 'WebGPUに失敗したためWASMへ切り替えています', { device, previousDevice: 'webgpu', error: describeRuntimeError(error) });
       try {
         instance = await create(device);
       } catch (wasmError) {
@@ -136,6 +147,7 @@ async function handleMessage(message) {
     const pipelineKey = task.id + ':' + task.model;
     self.postMessage({ requestId, type: 'loaded', device, pipelineKey });
     if (action === 'load') return;
+    self.postMessage({ requestId, type: 'phase', stage: 'generating', status: 'AIが処理・生成しています', device });
     let result;
     if (action === 'chat') {
       const supportsThinking = /^onnx-community\/Qwen3-/i.test(task.model);
