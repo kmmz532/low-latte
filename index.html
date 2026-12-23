@@ -23,15 +23,41 @@
   <script>
     (() => {
       const showStartupError = (message) => {
-        const fallback = document.getElementById('startup-fallback');
-        if (!fallback) return;
-        fallback.innerHTML = '<strong style="font-size:22px">Lumoを起動できませんでした</strong><span>ページを再読み込みしてください。</span><pre id="startup-error" style="max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;color:#ffb8c0"></pre>';
-        document.getElementById('startup-error').textContent = String(message || '原因を特定できませんでした');
+        let panel = document.getElementById('lumo-startup-error');
+        if (!panel) {
+          panel = document.createElement('section');
+          panel.id = 'lumo-startup-error';
+          panel.setAttribute('role', 'alert');
+          panel.style.cssText = 'position:fixed;inset:0;z-index:2147483647;overflow:auto;box-sizing:border-box;padding:24px;background:#0b0d12;color:#f2f2f5;font:14px/1.65 sans-serif';
+          panel.innerHTML = '<div style="max-width:760px;margin:0 auto"><h1 style="font-size:22px">Lumoを起動できませんでした</h1><p>下のエラー内容をコピーして共有してください。</p><button id="lumo-copy-error" type="button" style="position:sticky;top:8px;padding:12px 18px;border:0;border-radius:10px;background:#8b7cff;color:white;font-size:16px;font-weight:700">エラー内容をコピー</button><span id="lumo-copy-status" aria-live="polite" style="display:block;min-height:24px;margin-top:8px"></span><pre id="lumo-error-detail" style="white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;touch-action:pan-y;padding:16px;border:1px solid #59404a;border-radius:10px;background:#17131a;color:#ffd0d5;font:12px/1.55 monospace"></pre><button id="lumo-reload" type="button" style="margin-top:12px;padding:12px 18px;border:1px solid #777;border-radius:10px;background:transparent;color:white;font-size:15px">ページを再読み込み</button></div>';
+          document.body.appendChild(panel);
+          panel.querySelector('#lumo-copy-error').addEventListener('click', async () => {
+            const value = panel.querySelector('#lumo-error-detail').textContent;
+            const status = panel.querySelector('#lumo-copy-status');
+            try {
+              if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(value);
+              else {
+                const field = document.createElement('textarea');
+                field.value = value; field.setAttribute('readonly', '');
+                field.style.cssText = 'position:fixed;left:-9999px;top:0;font-size:16px';
+                panel.appendChild(field); field.focus(); field.select();
+                const copied = document.execCommand('copy'); field.remove();
+                if (!copied) throw new Error('コピーできませんでした。エラー欄を長押ししてコピーしてください。');
+              }
+              status.textContent = 'コピーしました。';
+            } catch (error) { status.textContent = error.message + ' エラー欄を長押ししてコピーできます。'; }
+          });
+          panel.querySelector('#lumo-reload').addEventListener('click', () => location.reload());
+        }
+        panel.querySelector('#lumo-error-detail').textContent = String(message || '原因を特定できませんでした');
       };
       window.addEventListener('error', (event) => {
         if (event.error || event.message) showStartupError(event.error?.stack || event.message);
       });
       window.addEventListener('unhandledrejection', (event) => showStartupError(event.reason?.stack || event.reason));
+      window.addEventListener('error', (event) => {
+        if (event.error || event.message) showStartupError(event.error?.stack || event.message);
+      }, true);
       window.setTimeout(() => {
         const fallback = document.getElementById('startup-fallback');
         if (fallback) showStartupError('JavaScriptの起動が完了しませんでした。キャッシュまたは読み込みパスを確認してください。');

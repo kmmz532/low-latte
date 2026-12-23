@@ -15,14 +15,29 @@ const TASKS = [
 ];
 
 const MODEL_OPTIONS = {
- chat: [{id:'onnx-community/Qwen2.5-0.5B-Instruct',label:'Qwen2.5 0.5B'},{id:'onnx-community/SmolLM2-360M-Instruct',label:'SmolLM2 360M'}],
+ chat: [
+  {id:'onnx-community/Qwen2.5-0.5B-Instruct',label:'Qwen2.5 0.5B（軽量）'},
+  {id:'onnx-community/SmolLM2-360M-Instruct',label:'SmolLM2 360M（超軽量）'},
+  {id:'onnx-community/Qwen2.5-1.5B-Instruct',label:'Qwen2.5 1.5B（高性能・大容量）'},
+  {id:'onnx-community/SmolLM2-1.7B-Instruct',label:'SmolLM2 1.7B（高性能・大容量）'}
+],
  summarize: [{id:'Xenova/distilbart-cnn-6-6',label:'DistilBART CNN'},{id:'Xenova/bart-large-cnn',label:'BART Large CNN'}],
  sentiment: [{id:'Xenova/distilbert-base-uncased-finetuned-sst-2-english',label:'DistilBERT SST-2 (英語)'},{id:'lxyuan/distilbert-base-multilingual-cased-sentiments-student',label:'Multilingual Sentiment'}],
- translate: [{id:'Xenova/opus-mt-ja-en',label:'OPUS-MT 日本語→英語'}],
+ translate: [
+  {id:'Xenova/opus-mt-ja-en',label:'OPUS-MT 日本語→英語'},
+  {id:'Xenova/opus-mt-en-ja',label:'OPUS-MT 英語→日本語'}
+],
  embedding: [{id:'Xenova/all-MiniLM-L6-v2',label:'MiniLM L6'},{id:'Xenova/multilingual-e5-small',label:'Multilingual E5 Small'}],
  'image-classify': [{id:'Xenova/vit-base-patch16-224',label:'ViT Base'},{id:'Xenova/mobilenet_v4_conv_small',label:'MobileNet V4 Small'}],
- 'image-caption': [{id:'Xenova/vit-gpt2-image-captioning',label:'ViT-GPT2'}],
- 'audio-transcribe': [{id:'Xenova/whisper-tiny',label:'Whisper Tiny（軽量）'},{id:'Xenova/whisper-base',label:'Whisper Base（高精度）'}],
+ 'image-caption': [
+  {id:'Xenova/vit-gpt2-image-captioning',label:'ViT-GPT2'},
+  {id:'Xenova/blip-image-captioning-base',label:'BLIP Base'}
+],
+ 'audio-transcribe': [
+  {id:'Xenova/whisper-tiny',label:'Whisper Tiny（軽量）'},
+  {id:'Xenova/whisper-base',label:'Whisper Base（標準）'},
+  {id:'Xenova/whisper-small',label:'Whisper Small（高精度・大容量）'}
+],
  'audio-speech': [{id:'native-ja',label:'端末の日本語音声（追加モデル不要）'}]
 };
 
@@ -309,11 +324,30 @@ class AppErrorBoundary extends Component {
   static getDerivedStateFromError(error) { return { error }; }
   componentDidCatch(error) { console.error('Lumo render error:', error); }
   render() {
-    if (this.state.error) return <main style={{minHeight:'100vh',background:'#0b0d12',color:'#f2f2f5',padding:'32px',fontFamily:'sans-serif'}}>
-      <h1>Lumo の画面表示でエラーが発生しました</h1>
-      <p>ページを再読み込みしてください。解決しない場合は、次のエラー情報を開発者に共有してください。</p>
-      <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',padding:'16px',background:'#211820',borderRadius:'8px',color:'#ffb8c0'}}>{String(this.state.error?.stack || this.state.error)}</pre>
-    </main>;
+    if (this.state.error) {
+      const details = String(this.state.error?.stack || this.state.error);
+      const copy = async () => {
+        try {
+          if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(details);
+          else {
+            const field = document.createElement('textarea');
+            field.value = details; field.setAttribute('readonly', '');
+            field.style.cssText = 'position:fixed;left:-9999px;top:0;font-size:16px';
+            document.body.appendChild(field); field.focus(); field.select();
+            const ok = document.execCommand('copy'); field.remove();
+            if (!ok) throw new Error('コピーできませんでした');
+          }
+          alert('エラー内容をコピーしました。');
+        } catch { alert('コピーできません。エラー欄を長押ししてコピーしてください。'); }
+      };
+      return <main style={{minHeight:'100dvh',boxSizing:'border-box',background:'#0b0d12',color:'#f2f2f5',padding:'20px',fontFamily:'sans-serif',overflowY:'auto'}}>
+        <h1 style={{fontSize:'22px'}}>Lumo の画面表示でエラーが発生しました</h1>
+        <p>下のエラー内容をコピーして共有してください。</p>
+        <button onClick={copy} style={{position:'sticky',top:'8px',padding:'12px 18px',border:0,borderRadius:'10px',background:'#8b7cff',color:'white',fontSize:'16px',fontWeight:700}}>エラー内容をコピー</button>
+        <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',wordBreak:'break-word',userSelect:'text',WebkitUserSelect:'text',touchAction:'pan-y',padding:'16px',background:'#211820',borderRadius:'8px',color:'#ffb8c0',fontSize:'12px',lineHeight:1.55}}>{details}</pre>
+        <button onClick={() => location.reload()} style={{padding:'12px 18px',borderRadius:'10px',background:'transparent',border:'1px solid #777',color:'white'}}>ページを再読み込み</button>
+      </main>;
+    }
     return this.props.children;
   }
 }
