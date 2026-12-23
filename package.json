@@ -12,8 +12,7 @@
   "dependencies": {
     "@huggingface/transformers": "^3.7.2",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0",
-    "kokoro-js": "^1.2.1"
+    "react-dom": "^19.1.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.6.0",
