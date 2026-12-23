@@ -25,3 +25,12 @@ test('task model details provide useful information for native speech', () => {
   assert.equal(details.size, '追加DLなし');
   assert.equal(details.quant, '端末標準');
 });
+
+
+test('PLaMo 3 Translate is available as an experimental translation model', () => {
+  const model = MODEL_OPTIONS.translate.find(item => item.id === 'RemydreScarlet/plamo-3-translate-0.8b-onnx');
+  assert.ok(model);
+  const details = getTaskModelDetails(model.id, 'translate');
+  assert.equal(details.country, '日本');
+  assert.match(details.focus, /53言語/);
+});
