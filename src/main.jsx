@@ -1,10 +1,6 @@
 import React, { Component, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { pipeline, env } from '@huggingface/transformers';
 import './style.css';
-
-env.allowLocalModels = false;
-env.useBrowserCache = true;
 
 const TASKS = [
   { id: 'chat', name: 'AIチャット', desc: 'ローカルモデルと自由に会話', icon: 'fa-comments', group: '生成AI', color: 'violet', model: 'onnx-community/Qwen2.5-0.5B-Instruct', task: 'text-generation', status: '準備中' },
@@ -59,10 +55,12 @@ function App() {
   const [audioFile, setAudioFile] = useState(null);
   const [audioPreview, setAudioPreview] = useState('');
   const [recording, setRecording] = useState(false);
-      const recorderRef = useRef(null);
+  const recorderRef = useRef(null);
   const streamRef = useRef(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const pipelineRef = useRef({});
+  const workerRef = useRef(null);
+  const pendingWorkerRequestsRef = useRef(new Map());
+  const workerRequestIdRef = useRef(0);
   const activeTaskBase = TASKS.find(t => t.id === active);
   const activeTask = activeTaskBase ? { ...activeTaskBase, model: selectedModels[activeTaskBase.id] || activeTaskBase.model } : null;
 
@@ -90,42 +88,67 @@ function App() {
     (t.name + t.desc + t.model + t.task).toLowerCase().includes(modelQuery.toLowerCase())
   ), [modelGroup, modelQuery]);
 
-  async function getPipeline(task) {
-    const pipelineKey = task.id + ':' + task.model;
-    if (task.id === 'audio-speech' && task.model === 'native-ja') return null;
-    if (pipelineRef.current[pipelineKey]) return pipelineRef.current[pipelineKey];
+  function workerRequest(action, task, data = {}, transfer = []) {
+    return new Promise((resolve, reject) => {
+      if (typeof Worker === 'undefined') {
+        reject(new Error('このブラウザではWeb Workerを利用できません。'));
+        return;
+      }
+      if (!workerRef.current) {
+        const worker = new Worker(new URL('./ai.worker.js', import.meta.url), { type: 'module' });
+        worker.onmessage = event => {
+          const message = event.data || {};
+          const pending = pendingWorkerRequestsRef.current.get(message.requestId);
+          if (!pending) return;
+          if (message.type === 'progress') {
+            const p = message.progress || {};
+            setProgress({
+              status: p.status === 'progress' ? 'モデルをダウンロード中' : p.status === 'ready' ? 'モデル準備完了' : 'モデルを準備しています',
+              value: p.status === 'progress' ? Math.round(p.progress || 0) : p.status === 'ready' ? 100 : null
+            });
+            return;
+          }
+          if (message.type === 'loaded') {
+            setDevice(message.device === 'webgpu' ? 'WebGPU' : 'WASM');
+            setRuntimeStatus(`${pending.task.name} は ${message.device.toUpperCase()} で実行します`);
+            setLoadedModels(prev => prev.includes(message.pipelineKey) ? prev : [...prev, message.pipelineKey]);
+            pending.resolve(message);
+            pendingWorkerRequestsRef.current.delete(message.requestId);
+          } else if (message.type === 'result') {
+            pending.resolve(message.result);
+            pendingWorkerRequestsRef.current.delete(message.requestId);
+          } else if (message.type === 'error') {
+            pending.reject(new Error(message.error || 'Workerで処理に失敗しました。'));
+            pendingWorkerRequestsRef.current.delete(message.requestId);
+          }
+        };
+        worker.onerror = event => {
+          const error = new Error(event.message || 'AI Workerで予期しないエラーが発生しました。');
+          for (const item of pendingWorkerRequestsRef.current.values()) item.reject(error);
+          pendingWorkerRequestsRef.current.clear();
+          worker.terminate();
+          workerRef.current = null;
+        };
+        workerRef.current = worker;
+      }
+      const requestId = ++workerRequestIdRef.current;
+      pendingWorkerRequestsRef.current.set(requestId, { resolve, reject, task });
+      try {
+        workerRef.current.postMessage({ requestId, action, task, data, preferredDevice }, transfer);
+      } catch (error) {
+        pendingWorkerRequestsRef.current.delete(requestId);
+        reject(error);
+      }
+    });
+  }
+
+  async function loadModel(task) {
+    const key = task.id + ':' + task.model;
+    if (loadedModels.includes(key)) return;
     setLoadingModels(prev => prev.includes(task.id) ? prev : [...prev, task.id]);
     setProgress({ status: 'モデルを準備しています', value: 0 });
     try {
-      const progress_callback = p => {
-        if (p.status === 'progress') setProgress({ status: 'モデルをダウンロード中', value: Math.round(p.progress || 0) });
-        else setProgress({ status: p.status === 'ready' ? 'モデル準備完了' : 'モデルを準備しています', value: p.status === 'ready' ? 100 : null });
-      };
-      const loadWithDevice = targetDevice => pipeline(task.task, task.model, {
-          device: targetDevice,
-          dtype: task.id === 'chat' ? 'q4' : 'q8',
-          progress_callback
-        });
-      let actualDevice = preferredDevice;
-      let modelPipeline;
-      try {
-        modelPipeline = await loadWithDevice(actualDevice);
-      } catch (gpuError) {
-        const gpuFailure = actualDevice === 'webgpu' && /webgpu|gpu|adapter|device|unsupported|not supported|not implemented/i.test(String(gpuError?.message || gpuError));
-        if (!gpuFailure) throw gpuError;
-        setRuntimeStatus('WebGPUで初期化できなかったため、このモデルはWASMへ切り替えています');
-        setProgress({ status: 'GPUでの初期化に失敗。WASMへ切り替え中…', value: null });
-        actualDevice = 'wasm';
-        modelPipeline = await loadWithDevice(actualDevice);
-      }
-      setDevice(actualDevice === 'webgpu' ? 'WebGPU' : 'WASM');
-      setRuntimeStatus(`${task.name} は ${actualDevice.toUpperCase()} で実行します`);
-      pipelineRef.current[pipelineKey] = modelPipeline;
-      setLoadedModels(prev => prev.includes(pipelineKey) ? prev : [...prev, pipelineKey]);
-      return modelPipeline;
-    } catch (e) {
-      delete pipelineRef.current[pipelineKey];
-      throw e;
+      await workerRequest('load', task);
     } finally {
       setLoadingModels(prev => prev.filter(id => id !== task.id));
     }
@@ -138,31 +161,25 @@ function App() {
     if (isImageTask ? !imageFile : isAudioTask && activeTask.id === 'audio-transcribe' ? !audioFile : !input.trim()) return;
     setLoading(true); setError(''); setOutput(null); setProgress({ status: '実行を準備しています', value: null });
     try {
-      let runner;
-      let result;
       if (activeTask.id === 'audio-speech' && activeTask.model === 'native-ja') {
-        result = { mode: 'native-ja', text: input };
+        const result = { mode: 'native-ja', text: input };
         setOutput(result);
         setProgress({ status: '読み上げ準備完了', value: 100 });
         setHistory(prev => [{ task: activeTask.name, input: input.slice(0, 64), at: new Date() }, ...prev].slice(0, 8));
         return;
       }
-      runner = await getPipeline(activeTask);
-      if (activeTask.id === 'image-classify' || activeTask.id === 'image-caption') result = await runner(imagePreview);
-      else if (activeTask.id === 'audio-transcribe') {
+      let data = { input };
+      let transfer = [];
+      if (isImageTask) data.image = imageFile;
+      if (activeTask.id === 'audio-transcribe') {
         const context = new AudioContext({ sampleRate: 16000 });
         try {
           const decoded = await context.decodeAudioData(await audioFile.arrayBuffer());
-          result = await runner(decoded.getChannelData(0), { language: 'japanese', chunk_length_s: 30, stride_length_s: 5 });
+          data.audio = new Float32Array(decoded.getChannelData(0));
+          transfer = [data.audio.buffer];
         } finally { await context.close(); }
       }
-      else if (activeTask.id === 'summarize') result = await runner(input, { max_length: 130, min_length: 25 });
-      else if (activeTask.id === 'translate') result = await runner(input);
-      else if (activeTask.id === 'sentiment') result = await runner(input);
-      else if (activeTask.id === 'embedding') {
-        const vector = await runner(input, { pooling: 'mean', normalize: true });
-        result = { vector: Array.from(vector.data).slice(0, 16), dimensions: vector.dims?.at(-1) || vector.data.length };
-      } else result = await runner(input, { max_new_tokens: 160 });
+      const result = await workerRequest('infer', activeTask, data, transfer);
       setOutput(result);
       setHistory(prev => [{ task: activeTask.name, input: isImageTask ? imageFile.name : isAudioTask && activeTask.id === 'audio-transcribe' ? audioFile.name : input.slice(0, 64), at: new Date() }, ...prev].slice(0, 8));
       setProgress({ status: '完了', value: 100 });
@@ -180,12 +197,9 @@ function App() {
     setLoading(true); setError('');
     try {
       const task = { ...TASKS[0], model: selectedModels.chat || TASKS[0].model };
-      const runner = await getPipeline(task);
       const prompt = [{ role: 'system', content: 'あなたは親切で正確な日本語アシスタントです。' }, ...messages.slice(-8).map(m => ({ role: m.role, content: m.text })), { role: 'user', content: text }];
-      const result = await runner(prompt, { max_new_tokens: 220, temperature: 0.7, do_sample: true });
-      const generated = result[0]?.generated_text;
-      const answer = Array.isArray(generated) ? generated.at(-1)?.content : String(generated || '');
-      setMessages(prev => [...prev, { role: 'assistant', text: answer }]);
+      const result = await workerRequest('chat', task, { messages: prompt });
+      setMessages(prev => [...prev, { role: 'assistant', text: result.answer }]);
     } catch (e) { setError(e?.message || 'チャットを実行できませんでした。'); }
     finally { setLoading(false); }
   }
@@ -213,7 +227,7 @@ function App() {
         <div className="tool-grid">{TASKS.map(t => <button key={t.id} className="tool-card" onClick={() => openTask(t.id)}><div className={`tool-icon ${t.color}`}><Icon name={t.icon} /></div><div className="tool-card-title"><strong>{t.name}</strong>{loadedModels.includes(t.id + ':' + (selectedModels[t.id] || t.model)) && <span className="ready-tag">準備済み</span>}</div><p>{t.desc}</p><div className="tool-card-foot"><span>{t.group}</span><Icon name="fa-arrow-up-right-from-square" /></div></button>)}</div>
         <div className="bottom-grid"><div className="info-panel"><div className="info-icon"><Icon name="fa-lock" /></div><div><strong>プライバシーを、デフォルトに。</strong><p>入力したテキストやファイルはブラウザ内で処理。AIモデルも端末にキャッシュされます。</p></div></div><div className="info-panel"><div className="info-icon blue"><Icon name="fa-microchip" /></div><div><strong>オープンなAIモデル</strong><p>Hugging Face Hubで公開されているモデルを活用。必要なモデルだけを読み込みます。</p></div></div></div>
       </section>}
-      {active === 'models' && <section className="page"><div className="page-heading"><div><span className="eyebrow muted-eyebrow">MODEL HUB</span><h1>モデルライブラリ</h1><p>モデルを検索し、必要なものだけを読み込めます。</p></div><div className="model-summary"><strong>{TASKS.filter(t => loadedModels.includes(t.id + ':' + (selectedModels[t.id] || t.model))).length} <small>/ {TASKS.length}</small></strong><span>読み込み済み</span></div></div><div className="model-toolbar"><div className="model-search"><Icon name="fa-magnifying-glass"/><input value={modelQuery} onChange={e => setModelQuery(e.target.value)} placeholder="モデル名・用途・タスクで検索"/></div><div className="model-filters">{GROUPS.map(g => <button key={g} className={modelGroup === g ? 'selected' : ''} onClick={() => setModelGroup(g)}>{g}</button>)}</div></div><div className="model-list">{filteredTasks.map(t => <div className="model-row" key={t.id}><div className={`tool-icon small ${t.color}`}><Icon name={t.icon}/></div><div className="model-info"><strong>{t.name}</strong><select className="model-row-select" value={selectedModels[t.id] || t.model} onChange={e => setSelectedModels(prev => ({...prev,[t.id]:e.target.value}))}>{(MODEL_OPTIONS[t.id] || [{id:t.model,label:t.model}]).map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</select><code>{selectedModels[t.id] || t.model}</code><span className="model-task">{t.task}</span></div><span className={loadedModels.includes(t.id + ':' + (selectedModels[t.id] || t.model)) ? 'model-state ready' : loadingModels.includes(t.id) ? 'model-state loading' : 'model-state'}>{t.id === 'audio-speech' && (selectedModels[t.id] || t.model) === 'native-ja' ? '● 端末音声' : loadedModels.includes(t.id + ':' + (selectedModels[t.id] || t.model)) ? '● 読み込み済み' : loadingModels.includes(t.id) ? '準備中…' : '未読み込み'}</span><button className="secondary-button" disabled={loadingModels.includes(t.id) || (t.id === 'audio-speech' && (selectedModels[t.id] || t.model) === 'native-ja')} onClick={async () => {try {await getPipeline({...t,model:selectedModels[t.id] || t.model});} catch(e) {setError(e?.message || 'モデルの読み込みに失敗しました');} }}>{t.id === 'audio-speech' && (selectedModels[t.id] || t.model) === 'native-ja' ? '追加モデル不要' : loadingModels.includes(t.id) ? '読込中' : loadedModels.includes(t.id + ':' + (selectedModels[t.id] || t.model)) ? '準備済み' : '読み込む'}</button><button className="model-open" onClick={() => openTask(t.id)} aria-label={t.name + 'を開く'}><Icon name="fa-arrow-up-right-from-square"/></button></div>)}{filteredTasks.length === 0 && <div className="model-empty">該当するモデルがありません。</div>}</div><p className="model-note"><Icon name="fa-circle-info"/> モデルは初回読み込み時にHugging Faceから取得され、ブラウザキャッシュに保存されます。読み込み済み表示は現在のタブ内で有効です。</p>{error && <div className="error-box">{error}</div>}</section>}
+      {active === 'models' && <section className="page"><div className="page-heading"><div><span className="eyebrow muted-eyebrow">MODEL HUB</span><h1>モデルライブラリ</h1><p>モデルを検索し、必要なものだけを読み込めます。</p></div><div className="model-summary"><strong>{TASKS.filter(t => loadedModels.includes(t.id + ':' + (selectedModels[t.id] || t.model))).length} <small>/ {TASKS.length}</small></strong><span>読み込み済み</span></div></div><div className="model-toolbar"><div className="model-search"><Icon name="fa-magnifying-glass"/><input value={modelQuery} onChange={e => setModelQuery(e.target.value)} placeholder="モデル名・用途・タスクで検索"/></div><div className="model-filters">{GROUPS.map(g => <button key={g} className={modelGroup === g ? 'selected' : ''} onClick={() => setModelGroup(g)}>{g}</button>)}</div></div><div className="model-list">{filteredTasks.map(t => <div className="model-row" key={t.id}><div className={`tool-icon small ${t.color}`}><Icon name={t.icon}/></div><div className="model-info"><strong>{t.name}</strong><select className="model-row-select" value={selectedModels[t.id] || t.model} onChange={e => setSelectedModels(prev => ({...prev,[t.id]:e.target.value}))}>{(MODEL_OPTIONS[t.id] || [{id:t.model,label:t.model}]).map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</select><code>{selectedModels[t.id] || t.model}</code><span className="model-task">{t.task}</span></div><span className={loadedModels.includes(t.id + ':' + (selectedModels[t.id] || t.model)) ? 'model-state ready' : loadingModels.includes(t.id) ? 'model-state loading' : 'model-state'}>{t.id === 'audio-speech' && (selectedModels[t.id] || t.model) === 'native-ja' ? '● 端末音声' : loadedModels.includes(t.id + ':' + (selectedModels[t.id] || t.model)) ? '● 読み込み済み' : loadingModels.includes(t.id) ? '準備中…' : '未読み込み'}</span><button className="secondary-button" disabled={loadingModels.includes(t.id) || (t.id === 'audio-speech' && (selectedModels[t.id] || t.model) === 'native-ja')} onClick={async () => {try {await loadModel({...t,model:selectedModels[t.id] || t.model});} catch(e) {setError(e?.message || 'モデルの読み込みに失敗しました');} }}>{t.id === 'audio-speech' && (selectedModels[t.id] || t.model) === 'native-ja' ? '追加モデル不要' : loadingModels.includes(t.id) ? '読込中' : loadedModels.includes(t.id + ':' + (selectedModels[t.id] || t.model)) ? '準備済み' : '読み込む'}</button><button className="model-open" onClick={() => openTask(t.id)} aria-label={t.name + 'を開く'}><Icon name="fa-arrow-up-right-from-square"/></button></div>)}{filteredTasks.length === 0 && <div className="model-empty">該当するモデルがありません。</div>}</div><p className="model-note"><Icon name="fa-circle-info"/> モデルは初回読み込み時にHugging Faceから取得され、ブラウザキャッシュに保存されます。読み込み済み表示は現在のタブ内で有効です。</p>{error && <div className="error-box">{error}</div>}</section>}
       {activeTask && active !== 'home' && active !== 'models' && active !== 'chat' && <section className="page tool-page"><div className="page-heading"><div><span className="eyebrow muted-eyebrow">{activeTask.group.toUpperCase()} TOOL</span><h1>{activeTask.name}</h1><p>{activeTask.desc}</p></div><div className="tool-model-picker"><label>使用モデル<select value={activeTask.model} onChange={e => {setSelectedModels(prev => ({...prev,[activeTask.id]:e.target.value}));setOutput(null);}}>{(MODEL_OPTIONS[activeTask.id] || [{id:activeTask.model,label:activeTask.model}]).map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label><span className="model-chip"><Icon name="fa-cube"/>{activeTask.model}</span></div></div><div className="workbench"><div className="workbench-head"><div><strong><Icon name="fa-pen-to-square"/> 入力</strong><span>ブラウザ内で処理されます</span></div><button className="text-link" onClick={() => {setInput('');setOutput(null);setError('');}}>クリア</button></div>{activeTask.id === 'audio-transcribe' ? <div className="audio-input-area"><label className="image-dropzone"><Icon name="fa-file-audio"/><strong>{audioFile ? audioFile.name : '音声ファイルを選択'}</strong><span>WAV・MP3・M4A・WebMなど</span><input type="file" accept="audio/*" onChange={e => {const file=e.target.files?.[0];if(file){setAudioFile(file);setAudioPreview(URL.createObjectURL(file));setOutput(null);}}}/></label><div className="record-controls"><button className="secondary-button" disabled={recording} onClick={async () => {try {const stream=await navigator.mediaDevices.getUserMedia({audio:true});streamRef.current=stream;const recorder=new MediaRecorder(stream);recorderRef.current=recorder;const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType || 'audio/webm'});setAudioFile(blob);setAudioPreview(URL.createObjectURL(blob));stream.getTracks().forEach(t=>t.stop());streamRef.current=null;setRecording(false);};recorder.start();setRecording(true);}catch(e){setError('マイクを開始できませんでした。HTTPS接続とマイク権限を確認してください。 '+e.message);}}}><Icon name="fa-microphone"/> 録音開始</button><button className="secondary-button" disabled={!recording} onClick={()=>recorderRef.current?.stop()}><Icon name="fa-stop"/> 録音停止</button><span>{recording ? '録音中…' : 'マイク録音も利用できます'}</span></div>{audioPreview && <audio controls src={audioPreview} className="audio-player"/>}</div> : activeTask.id === 'audio-speech' ? <div className="tts-input-area"><textarea className="input-area" value={input} onChange={e => setInput(e.target.value)} placeholder="読み上げたい文章を入力してください..."/><p className="audio-note">端末・ブラウザに搭載された日本語音声を使用します。追加モデルのダウンロードは不要です。</p></div> : activeTask.group === '画像AI' ? <div className="image-input-area"><label className="image-dropzone"><Icon name="fa-cloud-arrow-up"/><strong>{imageFile ? imageFile.name : '画像を選択'}</strong><span>JPG・PNG・WebPに対応</span><input type="file" accept="image/*" onChange={e => {const file=e.target.files?.[0];if(file){setImageFile(file);setImagePreview(URL.createObjectURL(file));setOutput(null);}}}/></label>{imagePreview && <img className="image-preview" src={imagePreview} alt="選択した画像"/>}</div> : <textarea className="input-area" value={input} onChange={e => setInput(e.target.value)} placeholder="ここに文章を入力してください..." />}<div className="workbench-actions"><span className="char-count">{activeTask.id === 'audio-transcribe' ? (audioFile ? audioFile.name : '音声未選択') : input.length.toLocaleString() + ' 文字'}</span><button className="primary-button" disabled={(activeTask.group === '画像AI' ? !imageFile : activeTask.id === 'audio-transcribe' ? !audioFile : !input.trim()) || loading} onClick={runTask}>{loading ? <><Icon name="fa-spinner" className="spin"/> 処理中...</> : <><Icon name="fa-play"/> 実行する</>}</button></div></div>
         {(progress || error || output) && <div className="result-panel"><div className="result-heading"><strong><Icon name="fa-wand-magic-sparkles"/> 結果</strong>{output && <button className="text-link" onClick={() => navigator.clipboard?.writeText(JSON.stringify(output,null,2))}><Icon name="fa-copy"/> コピー</button>}</div>{progress && <div className="progress-wrap"><div className="progress-label"><span>{progress.status}</span><span>{progress.value == null ? '' : progress.value + '%'}</span></div><div className="progress-track"><span style={{width: progress.value == null ? '35%' : progress.value + '%'}} /></div></div>}{error && <div className="error-box">{error}</div>}{output?.mode === 'native-ja' && <div className="generated-audio"><button className="primary-button" onClick={()=>{const utterance=new SpeechSynthesisUtterance(output.text);utterance.lang='ja-JP';speechSynthesis.cancel();speechSynthesis.speak(utterance);}}><Icon name="fa-volume-high"/> 読み上げる</button><button className="secondary-button" onClick={()=>speechSynthesis.cancel()}>停止</button></div>}{output?.text && output.mode !== 'generated-audio' && output.mode !== 'native-ja' && <pre className="output">{output.text}</pre>}{output && !output.text && <pre className="output">{JSON.stringify(output,null,2)}</pre>}</div>}
         <div className="model-footnote"><Icon name="fa-circle-info"/> 使用モデル: {activeTask.model === 'native-ja' ? '端末・ブラウザ標準の日本語音声' : <a href={`https://huggingface.co/${activeTask.model}`} target="_blank" rel="noreferrer">{activeTask.model}</a>}</div>
