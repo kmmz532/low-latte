@@ -1,103 +1,34 @@
-const TOOL_REGISTRY = {
-  calculator: {
-    description: '安全な数式計算。四則演算、剰余、べき乗、括弧に対応。',
-    execute: ({ expression }) => ({ expression, value: calculate(expression) })
-  },
-  datetime: {
-    description: 'このブラウザ端末の現在日時とタイムゾーンを取得。',
-    execute: () => {
-      const now = new Date();
-      return {
-        iso: now.toISOString(),
-        local: now.toLocaleString('ja-JP', { dateStyle: 'full', timeStyle: 'long' }),
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || '不明',
-        offsetMinutes: -now.getTimezoneOffset()
-      };
-    }
-  }
+import {getGitHubProfile,listGitHubRepositories,getGitHubRepository,listGitHubFiles,readGitHubFile,searchGitHubCode,commitGitHubFile} from './github.js';
+const R={
+calculator:{description:'安全な数式計算。四則演算、剰余、べき乗、括弧。',execute:({expression})=>({expression,value:calculate(expression)})},
+datetime:{description:'現在日時、曜日、日付加算、日数差。',execute:calculateDate},
+unit_convert:{description:'長さ・重さ・温度・容量・データ量・速度の単位変換。',execute:convertUnit},
+github_me:{description:'接続中のGitHubアカウント情報。',execute:getGitHubProfile},
+github_repositories:{description:'アクセス可能なGitHubリポジトリ一覧。',execute:listGitHubRepositories},
+github_repo_info:{description:'GitHubリポジトリ情報。ownerとrepoを指定。',execute:({owner,repo})=>getGitHubRepository(owner,repo)},
+github_list_files:{description:'GitHubリポジトリのファイル一覧。owner、repo、任意でpathとbranch。',execute:({owner,repo,path='',branch=''})=>listGitHubFiles(owner,repo,path,branch)},
+github_read_file:{description:'GitHubリポジトリのテキストファイルを読む。owner、repo、path、任意でbranch。',execute:({owner,repo,path,branch=''})=>readGitHubFile(owner,repo,path,branch)},
+github_search_code:{description:'GitHubコード検索。queryと任意でrepo。',execute:({query,repo=''})=>searchGitHubCode(query,repo)},
+github_commit_file:{description:'GitHubファイル作成・更新とコミット。ユーザー確認必須。',write:true,execute:commitGitHubFile}
 };
-
-export const TOOL_DEFINITIONS = [
-  { name: 'calculator', description: TOOL_REGISTRY.calculator.description, parameters: { type: 'object', properties: { expression: { type: 'string', description: '計算する数式' } }, required: ['expression'], additionalProperties: false } },
-  { name: 'datetime', description: TOOL_REGISTRY.datetime.description, parameters: { type: 'object', properties: {}, additionalProperties: false } }
+const str=description=>({type:'string',description}),schema=(properties,required=[])=>({type:'object',properties,required,additionalProperties:false});
+export const TOOL_DEFINITIONS=[
+{name:'calculator',description:R.calculator.description,parameters:schema({expression:str('数式')},['expression'])},
+{name:'datetime',description:R.datetime.description,parameters:schema({operation:{type:'string',enum:['now','weekday','add_days','diff_days']},date:str('YYYY-MM-DD'),otherDate:str('比較対象日'),amount:{type:'number'}})},
+{name:'unit_convert',description:R.unit_convert.description,parameters:schema({value:{type:'number'},from:str('変換元単位'),to:str('変換先単位')},['value','from','to'])},
+{name:'github_me',description:R.github_me.description,parameters:schema({})},
+{name:'github_repositories',description:R.github_repositories.description,parameters:schema({})},
+{name:'github_repo_info',description:R.github_repo_info.description,parameters:schema({owner:str('所有者'),repo:str('リポジトリ名')},['owner','repo'])},
+{name:'github_list_files',description:R.github_list_files.description,parameters:schema({owner:str('所有者'),repo:str('リポジトリ名'),path:str('フォルダ'),branch:str('ブランチ')},['owner','repo'])},
+{name:'github_read_file',description:R.github_read_file.description,parameters:schema({owner:str('所有者'),repo:str('リポジトリ名'),path:str('ファイル'),branch:str('ブランチ')},['owner','repo','path'])},
+{name:'github_search_code',description:R.github_search_code.description,parameters:schema({query:str('検索語'),repo:str('owner/repo')},['query'])},
+{name:'github_commit_file',description:R.github_commit_file.description,parameters:schema({owner:str('所有者'),repo:str('リポジトリ名'),path:str('ファイル'),content:str('内容'),message:str('コミットメッセージ'),branch:str('ブランチ')},['owner','repo','path','content','message'])}
 ];
-
-function calculate(source) {
-  if (typeof source !== 'string' || !source.trim() || source.length > 160) throw new Error('数式は1〜160文字で入力してください。');
-  const compact = source.replace(/\s+/g, '');
-  const tokens = compact.match(/(?:\d+(?:\.\d*)?|\.\d+|[()+\-*/%^])/g) || [];
-  if (tokens.join('') !== compact) throw new Error('数式に使用できない文字が含まれています。');
-  let index = 0;
-  let operations = 0;
-  const peek = () => tokens[index];
-  const take = () => tokens[index++];
-  const count = value => { operations += 1; if (operations > 80 || !Number.isFinite(value) || Math.abs(value) > 1e15) throw new Error('計算量または数値の上限を超えました。'); return value; };
-  function primary() {
-    if (peek() === '(') {
-      take();
-      const value = expression();
-      if (take() !== ')') throw new Error('括弧の対応が正しくありません。');
-      return value;
-    }
-    const token = take();
-    if (token == null || !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(token)) throw new Error('数式の形式が正しくありません。');
-    return Number(token);
-  }
-  function power() {
-    const left = primary();
-    if (peek() === '^') { take(); return count(left ** unary()); }
-    return left;
-  }
-  function unary() {
-    if (peek() === '+') { take(); return unary(); }
-    if (peek() === '-') { take(); return count(-unary()); }
-    return power();
-  }
-  function term() {
-    let value = unary();
-    while (['*','/','%'].includes(peek())) {
-      const operator = take();
-      const right = unary();
-      if ((operator === '/' || operator === '%') && right === 0) throw new Error('0で割ることはできません。');
-      value = count(operator === '*' ? value * right : operator === '/' ? value / right : value % right);
-    }
-    return value;
-  }
-  function expression() {
-    let value = term();
-    while (peek() === '+' || peek() === '-') {
-      const operator = take();
-      const right = term();
-      value = count(operator === '+' ? value + right : value - right);
-    }
-    return value;
-  }
-  const result = expression();
-  if (index !== tokens.length) throw new Error('数式の末尾に不要な文字があります。');
-  return result;
-}
-
-export function parseToolCall(text) {
-  if (typeof text !== 'string') return null;
-  const matches = [...text.matchAll(/<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/g)];
-  if (matches.length !== 1 || matches[0][0] !== text.trim()) return null;
-  try {
-    const call = JSON.parse(matches[0][1]);
-    if (!call || typeof call !== 'object' || Array.isArray(call) || !Object.hasOwn(TOOL_REGISTRY, call.name)) return null;
-    if (!call.arguments || typeof call.arguments !== 'object' || Array.isArray(call.arguments)) return null;
-    return { name: call.name, arguments: call.arguments };
-  } catch {
-    return null;
-  }
-}
-
-export async function executeTool(call) {
-  if (!call || typeof call !== 'object' || !Object.hasOwn(TOOL_REGISTRY, call.name)) throw new Error('許可されていないツールです。');
-  const args = call.arguments || {};
-  if (call.name === 'calculator') {
-    if (Object.keys(args).length !== 1 || typeof args.expression !== 'string') throw new Error('計算機の引数が正しくありません。');
-  } else if (Object.keys(args).length !== 0) {
-    throw new Error('日時取得に不要な引数が指定されています。');
-  }
-  return TOOL_REGISTRY[call.name].execute(args);
-}
+function calculate(s){if(typeof s!=='string'||!s.trim()||s.length>160)throw Error('数式は1〜160文字で入力してください。');const c=s.replace(/\\s+/g,''),t=c.match(/(?:\\d+(?:\\.\\d*)?|\\.\\d+|[()+\\-*/%^])/g)||[];if(t.join('')!==c)throw Error('使用できない文字があります。');let i=0,n=0;const p=()=>t[i],take=()=>t[i++],safe=v=>{if(++n>80||!Number.isFinite(v)||Math.abs(v)>1e15)throw Error('計算上限を超えました。');return v;};function atom(){if(p()==='('){take();const v=expr();if(take()!==')')throw Error('括弧が正しくありません。');return v;}const x=take();if(x==null||!/^(?:\\d+(?:\\.\\d*)?|\\.\\d+)$/.test(x))throw Error('数式が正しくありません。');return Number(x);}function pow(){const a=atom();if(p()==='^'){take();return safe(a**unary());}return a;}function unary(){if(p()==='+'){take();return unary();}if(p()==='-'){take();return safe(-unary());}return pow();}function term(){let v=unary();while(['*','/','%'].includes(p())){const o=take(),b=unary();if((o==='/'||o==='%')&&b===0)throw Error('0で割ることはできません。');v=safe(o==='*'?v*b:o==='/'?v/b:v%b);}return v;}function expr(){let v=term();while(p()==='+'||p()==='-'){const o=take(),b=term();v=safe(o==='+'?v+b:v-b);}return v;}const v=expr();if(i!==t.length)throw Error('数式の末尾に不要な文字があります。');return v;}
+function parseDate(s){if(typeof s!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(s))throw Error('YYYY-MM-DD形式で指定してください。');const [y,m,d]=s.split('-').map(Number),v=new Date(y,m-1,d);if(v.getFullYear()!==y||v.getMonth()!==m-1||v.getDate()!==d)throw Error('存在しない日付です。');return v;}
+const dateText=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+function calculateDate(a={}){const op=a.operation||'now',n=new Date();if(op==='now')return{iso:n.toISOString(),local:n.toLocaleString('ja-JP',{dateStyle:'full',timeStyle:'long'}),date:dateText(n),weekday:new Intl.DateTimeFormat('ja-JP',{weekday:'long'}).format(n),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'不明',offsetMinutes:-n.getTimezoneOffset()};const d=parseDate(a.date);if(op==='weekday')return{date:a.date,weekday:new Intl.DateTimeFormat('ja-JP',{weekday:'long'}).format(d)};if(op==='add_days'){if(!Number.isInteger(a.amount)||Math.abs(a.amount)>100000)throw Error('加算日数は整数で指定してください。');d.setDate(d.getDate()+a.amount);return{date:dateText(d),weekday:new Intl.DateTimeFormat('ja-JP',{weekday:'long'}).format(d)};}if(op==='diff_days'){const e=parseDate(a.otherDate),utc=x=>Date.UTC(x.getFullYear(),x.getMonth(),x.getDate());return{from:a.date,to:a.otherDate,days:Math.round((utc(e)-utc(d))/86400000)};}throw Error('対応していない日付操作です。');}
+const U={length:{m:1,km:1000,cm:.01,mm:.001,mi:1609.344,ft:.3048,in:.0254},mass:{kg:1,g:.001,mg:.000001,lb:.45359237,oz:.028349523125},volume:{l:1,ml:.001,m3:1000,cup:.24,tbsp:.015,tsp:.005},data:{b:1,kb:1000,mb:1e6,gb:1e9,kib:1024,mib:1048576,gib:1073741824},speed:{'m/s':1,'km/h':1/3.6,mph:.44704}};
+function convertUnit({value,from,to}){if(!Number.isFinite(value)||Math.abs(value)>1e15)throw Error('数値が正しくありません。');const a=String(from).toLowerCase(),b=String(to).toLowerCase(),c=x=>['c','°c','celsius','℃'].includes(x),f=x=>['f','°f','fahrenheit','℉'].includes(x),k=x=>['k','kelvin'].includes(x);if(c(a)||f(a)||k(a)){const v=c(a)?value:f(a)?(value-32)*5/9:value-273.15,r=c(b)?v:f(b)?v*9/5+32:k(b)?v+273.15:null;if(r===null)throw Error('温度単位はC/F/Kを指定してください。');return{value,from,to,result:r};}for(const [group,map] of Object.entries(U))if(Object.hasOwn(map,a)&&Object.hasOwn(map,b))return{value,from,to,result:value*map[a]/map[b],group};throw Error('異なる種類、または未対応の単位です。');}
+export function parseToolCall(s){if(typeof s!=='string')return null;const m=[...s.matchAll(/<tool_call>\\s*([\\s\\S]*?)\\s*<\\/tool_call>/g)];if(m.length!==1||m[0][0]!==s.trim())return null;try{const c=JSON.parse(m[0][1]);if(!c||typeof c!=='object'||Array.isArray(c)||!Object.hasOwn(R,c.name)||!c.arguments||typeof c.arguments!=='object'||Array.isArray(c.arguments))return null;return{name:c.name,arguments:c.arguments};}catch{return null;}}
+export async function executeTool(c,{approved=false}={}){if(!c||typeof c!=='object'||!Object.hasOwn(R,c.name))throw Error('許可されていないツールです。');const a=c.arguments||{};if(c.name==='calculator'&&(Object.keys(a).length!==1||typeof a.expression!=='string'))throw Error('計算機の引数が正しくありません。');if(c.name==='datetime'&&Object.keys(a).some(k=>!['operation','date','otherDate','amount'].includes(k)))throw Error('日時の引数が正しくありません。');if(c.name==='unit_convert'&&(!Number.isFinite(a.value)||typeof a.from!=='string'||typeof a.to!=='string'))throw Error('単位変換の引数が正しくありません。');if(R[c.name].write&&!approved)throw Error('この操作にはユーザーの明示的な承認が必要です。');return R[c.name].execute(a);}
