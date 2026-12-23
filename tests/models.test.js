@@ -44,5 +44,5 @@ test('LFM2.5 is a recommended Japanese-capable lightweight model', () => {
   assert.equal(profile.japanese, true);
   assert.equal(profile.experimental, false);
   assert.equal(profile.recommended, true);
-  assert.match(profile.size, /294 MB/);
+  assert.match(profile.size, /255 MB/);
 });
