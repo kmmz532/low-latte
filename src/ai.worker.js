@@ -247,7 +247,7 @@ async function getPipeline(task, requestId, preferredDevice) {
     const dtype = isPlamoTranslate
       ? 'q4f16'
       : isLfm25
-        ? (device === 'wasm' && !isLfm25Japanese ? 'q4' : 'q4f16')
+        ? (device === 'wasm' && !isLfm25Japanese ? 'q4f32' : 'q4f16')
         : task.id === 'chat' ? (MODEL_DTYPES[task.model] || 'q4') : 'q8';
     let runtimeEnv = env;
     let runtimeName = (isPlamoTranslate || isLfm25) ? 'transformers-v4' : 'transformers-v3';
@@ -285,6 +285,7 @@ async function getPipeline(task, requestId, preferredDevice) {
       let instance;
       if (isPlamoTranslate || isLfm25) {
         // LFM2.5はTransformers.js v4のLFM2実装・ONNX演算子対応を使う。
+        // WASM fallbackではGatherBlockQuantizedを含まないQ4F32を選び、CPU EPの未対応演算を避ける。
         // PLaMoも既存v3とは分離してv4で実行する。
         const transformersV4 = await import('@huggingface/transformers-v4');
         runtimeEnv = transformersV4.env;
@@ -390,7 +391,7 @@ async function getPipeline(task, requestId, preferredDevice) {
           failedDevice: device,
           lastProgress,
           elapsedMs: Date.now() - loadContext.startedAt,
-          fallbackDtype: isLfm25 ? 'q4' : loadContext.dtype
+          fallbackDtype: isLfm25 ? 'q4f32' : loadContext.dtype
         }, ['webgpu', 'wasm'], activeRuntimeEnv, activeRuntimeName);
       }
     } else {
@@ -475,7 +476,7 @@ async function handleMessage(message) {
         emitRuntimeLog(requestId, 'onnx.generation.webgpu-device-lost', {
           error: describeRuntimeError(gpuError),
           fallback: 'wasm',
-          fallbackDtype: 'q4'
+          fallbackDtype: 'q4f32'
         });
         self.postMessage({
           requestId,
