@@ -540,10 +540,26 @@ function App() {
         let content = '';
         if (file.type.startsWith('image/')) {
           setProgress({ status: (index + 1) + '/' + attachments.length + ': 画像を解析しています', value: null });
-          const [ocrResult, captionResult] = await Promise.allSettled([
-            recognize(file),
-            workerRequest('run', { ...TASKS.find(item => item.id === 'image-caption'), model: selectedModels['image-caption'] || TASKS.find(item => item.id === 'image-caption').model }, { image: file })
-          ]);
+          const captionTask = TASKS.find(item => item.id === 'image-caption');
+          const captionModel = selectedModels['image-caption'] || captionTask.model;
+          let ocrResult;
+          let captionResult;
+          const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+            || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+          if (isMobileDevice) {
+            // モバイルではOCRと画像説明モデルを同時に動かさず、メモリ使用量を抑える。
+            ocrResult = (await Promise.allSettled([recognize(file)]))[0];
+            await ocrWorker?.terminate().catch(() => {});
+            ocrWorker = null;
+            captionResult = (await Promise.allSettled([
+              workerRequest('run', { ...captionTask, model: captionModel }, { image: file })
+            ]))[0];
+          } else {
+            [ocrResult, captionResult] = await Promise.allSettled([
+              recognize(file),
+              workerRequest('run', { ...captionTask, model: captionModel }, { image: file })
+            ]);
+          }
           if (captionResult.status === 'rejected') throw captionResult.reason;
           const ocrText = ocrResult.status === 'fulfilled' ? ocrResult.value : '';
           const captionData = captionResult.value;
