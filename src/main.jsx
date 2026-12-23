@@ -128,7 +128,7 @@ function App() {
 
   useEffect(() => { chatAttachmentsRef.current = chatAttachments; }, [chatAttachments]);
   useEffect(() => {
-    if (!progress) return;
+    if (!progress || progress.finishedAt) return;
     const timer = window.setInterval(() => setClockNow(Date.now()), 250);
     return () => window.clearInterval(timer);
   }, [Boolean(progress)]);
@@ -317,7 +317,7 @@ function App() {
       const result = await workerRequest('infer', activeTask, data, transfer);
       setOutput(result);
       setHistory(prev => [{ task: activeTask.name, input: isImageTask ? imageFile.name : isAudioTask && activeTask.id === 'audio-transcribe' ? audioFile.name : input.slice(0, 64), at: new Date() }, ...prev].slice(0, 8));
-      setProgress({ status: '完了', value: 100 });
+      setProgress(previous => ({ ...(previous || {}), stage: 'complete', status: '完了', value: 100, finishedAt: Date.now() }));
     } catch (e) {
       if (e?.name !== 'AbortError') setError(e?.message || '処理に失敗しました。モデルやブラウザの対応状況を確認してください。');
       setProgress(null);
