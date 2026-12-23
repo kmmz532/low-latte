@@ -688,7 +688,7 @@ function App() {
             && diagnostic?.webgpu?.thrownType === 'number'
             && diagnostic?.wasm?.thrownType === 'number');
         const userFacingDetail = isOnnxInitFailure
-          ? 'モデルのダウンロードは完了しましたが、端末内のAIエンジンがモデルを起動できませんでした。通信の問題ではなく、端末のメモリ制限またはGPU/WASMとの互換性が疑われます。軽量モデルへ切り替えて再試行できます。'
+          ? 'モデルファイルの取得は完了しましたが、ブラウザ用AIエンジンがONNXモデルを読み込めませんでした。通信エラーとは限りません。モデルの演算形式と実行エンジンの互換性、または端末メモリが原因の可能性があります。別の量子化形式で再試行します。'
           : detail;
         const recoveryModel = selectedChatModel.id === 'onnx-community/Qwen3-0.6B-DQ-ONNX'
           ? 'onnx-community/LFM2.5-350M-ONNX' : null;
