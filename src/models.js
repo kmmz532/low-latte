@@ -3,7 +3,7 @@
  * UIから分離して、モデル情報の変更を単体テストできるようにする。
  */
 export const TASKS = [
-  { id: 'chat', name: 'AIチャット', desc: 'ローカルモデルと自由に会話', icon: 'fa-comments', group: '生成AI', color: 'violet', model: 'onnx-community/Qwen3-0.6B-DQ-ONNX', task: 'text-generation', status: '準備中' },
+  { id: 'chat', name: 'AIチャット', desc: 'ローカルモデルと自由に会話', icon: 'fa-comments', group: '生成AI', color: 'violet', model: 'onnx-community/LFM2.5-350M-ONNX', task: 'text-generation', status: '準備中' },
   { id: 'summarize', name: '文章要約', desc: '長い文章を短く整理', icon: 'fa-align-left', group: '文章AI', color: 'blue', model: 'Xenova/distilbart-cnn-6-6', task: 'summarization' },
   { id: 'sentiment', name: '感情分析', desc: '文章のポジティブ・ネガティブを判定', icon: 'fa-face-smile', group: '文章AI', color: 'amber', model: 'Xenova/distilbert-base-uncased-finetuned-sst-2-english', task: 'sentiment-analysis' },
   { id: 'translate', name: '翻訳', desc: '日本語から英語へ翻訳', icon: 'fa-language', group: '文章AI', color: 'green', model: 'Xenova/opus-mt-ja-en', task: 'translation' },
@@ -22,7 +22,7 @@ export const MODEL_OPTIONS = {
   {id:'onnx-community/SmolLM2-360M-Instruct',label:'SmolLM2 360M（軽量）'},
   {id:'onnx-community/Qwen2.5-0.5B-Instruct',label:'Qwen2.5 0.5B（軽量・日本語向け）'},
   {id:'onnx-community/Qwen3-0.6B-ONNX',label:'Qwen3 0.6B（軽量・新世代）'},
-  {id:'onnx-community/Qwen3-0.6B-DQ-ONNX',label:'Qwen3 0.6B DQ（スマホ向け・日本語対応・推奨）'},
+  {id:'onnx-community/Qwen3-0.6B-DQ-ONNX',label:'Qwen3 0.6B DQ（スマホ向け・日本語対応・実験）'},
   {id:'onnx-community/Qwen3-0.6B-Instruct-ONNX',label:'Qwen3 0.6B Instruct（実験）'},
   {id:'onnx-community/Qwen2.5-1.5B-Instruct',label:'Qwen2.5 1.5B（標準）'},
   {id:'onnx-community/SmolLM2-1.7B-Instruct',label:'SmolLM2 1.7B（標準）'},
@@ -154,11 +154,11 @@ export function getTaskModelDetails(modelId, taskId) {
 export function getChatModelProfile(model) {
   const id = model.id;
   const japanese = /sarashina|tinyswallow|qwen|lfm2\.5/i.test(id);
-  const experimental = /Instruct-ONNX|DQ-ONNX|OpenELM|Apertus|granite|LFM2\.5/i.test(id);
+  const experimental = /Instruct-ONNX|DQ-ONNX|OpenELM|Apertus|granite/i.test(id);
   const params = id.match(/(\d+(?:\.\d+)?)([BM])/i);
   const size = params ? Number(params[1]) * (params[2].toUpperCase() === 'M' ? 1 : 1000) : 9999;
   const tier = size <= 400 ? '超軽量' : size <= 1000 ? '軽量' : '標準';
-  const recommended = /Qwen3-0\.6B-DQ-ONNX|Qwen2\.5-0\.5B|sarashina2\.2|TinySwallow/i.test(id);
+  const recommended = /LFM2\.5-350M|Qwen2\.5-0\.5B|sarashina2\.2|TinySwallow/i.test(id);
   const details = getModelDetails(id);
   return { tier, japanese, experimental, recommended, thinking: /^onnx-community\/Qwen3-/i.test(id), ...details };
 }
