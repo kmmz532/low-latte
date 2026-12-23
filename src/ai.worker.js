@@ -26,7 +26,7 @@ async function getPipeline(task, requestId, preferredDevice) {
     return cached;
   }
   const preferred = self.navigator?.gpu ? 'webgpu' : 'wasm';
-  const requested = preferredDevice || preferred;
+  const requested = !preferredDevice || preferredDevice === 'auto' ? preferred : preferredDevice;
   const create = device => pipeline(task.task, task.model, {
     device,
     dtype: task.id === 'chat' ? 'q4' : 'q8',

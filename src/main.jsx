@@ -28,13 +28,10 @@ const MODEL_OPTIONS = {
 
 const GROUPS = ['すべて', '生成AI', '文章AI', '解析', '画像AI', '音声AI'];
 
-const CHAT_CONTEXT_LIMIT = 6000;
-const CHAT_MESSAGE_LIMIT = 8;
-
-function buildChatContext(messages) {
-  let remaining = CHAT_CONTEXT_LIMIT;
+function buildChatContext(messages, contextLimit, messageLimit) {
+  let remaining = contextLimit;
   const selected = [];
-  for (const message of messages.slice(-CHAT_MESSAGE_LIMIT).reverse()) {
+  for (const message of messages.slice(-messageLimit).reverse()) {
     if (remaining <= 0) break;
     const content = String(message.text || '');
     const kept = content.length > remaining ? content.slice(-remaining) : content;
@@ -61,7 +58,7 @@ function App() {
   const [modelGroup, setModelGroup] = useState('すべて');
   const [device, setDevice] = useState('確認中');
   const [runtimeStatus, setRuntimeStatus] = useState('GPUの利用可否を確認しています');
-  const [preferredDevice, setPreferredDevice] = useState('wasm');
+  const [preferredDevice, setPreferredDevice] = useState(() => localStorage.getItem('low-latte-runtime') || 'auto');
   const [history, setHistory] = useState([]);
   const [messages, setMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
@@ -74,6 +71,9 @@ function App() {
   const recorderRef = useRef(null);
   const streamRef = useRef(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [chatContextLimit, setChatContextLimit] = useState(() => Number(localStorage.getItem('low-latte-chat-context')) || 6000);
+  const [chatMessageLimit, setChatMessageLimit] = useState(() => Number(localStorage.getItem('low-latte-chat-turns')) || 8);
   const workerRef = useRef(null);
   const pendingWorkerRequestsRef = useRef(new Map());
   const activeRequestRef = useRef(null);
@@ -85,20 +85,24 @@ function App() {
     let cancelled = false;
     async function detectRuntime() {
       if (!navigator.gpu) {
-        if (!cancelled) { setDevice('WASM'); setPreferredDevice('wasm'); setRuntimeStatus('WebGPU非対応のためWASMで実行します'); }
+        if (!cancelled) { setDevice('WASM'); setRuntimeStatus('WebGPU非対応のためWASMで実行します'); }
         return;
       }
       try {
         const adapter = await navigator.gpu.requestAdapter();
         if (!adapter) throw new Error('WebGPU adapter unavailable');
-        if (!cancelled) { setDevice('WebGPU'); setPreferredDevice('webgpu'); setRuntimeStatus('WebGPUを利用できます。モデルごとに実行環境を判定します'); }
+        if (!cancelled) { setDevice('WebGPU'); setRuntimeStatus('WebGPUを利用できます。モデルごとに実行環境を判定します'); }
       } catch {
-        if (!cancelled) { setDevice('WASM'); setPreferredDevice('wasm'); setRuntimeStatus('GPU adapterを取得できないためWASMで実行します'); }
+        if (!cancelled) { setDevice('WASM'); setRuntimeStatus('GPU adapterを取得できないためWASMで実行します'); }
       }
     }
     detectRuntime();
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => { localStorage.setItem('low-latte-runtime', preferredDevice); }, [preferredDevice]);
+  useEffect(() => { localStorage.setItem('low-latte-chat-context', String(chatContextLimit)); }, [chatContextLimit]);
+  useEffect(() => { localStorage.setItem('low-latte-chat-turns', String(chatMessageLimit)); }, [chatMessageLimit]);
 
   const filteredTasks = useMemo(() => TASKS.filter(t =>
     (modelGroup === 'すべて' || t.group === modelGroup) &&
@@ -170,6 +174,7 @@ function App() {
   }
 
   function cancelCurrentOperation() {
+    if (activeRequestRef.current === 'chat') setMessages(prev => prev.filter(message => message.role !== 'assistant' || message.text));
     const worker = workerRef.current;
     if (!worker) return;
     worker.terminate();
@@ -243,7 +248,7 @@ function App() {
       const conversation = [...messages, { role: 'user', text }];
       const prompt = [
         { role: 'system', content: 'あなたは親切で正確な日本語アシスタントです。簡潔で正確に回答してください。' },
-        ...buildChatContext(conversation)
+        ...buildChatContext(conversation, chatContextLimit, chatMessageLimit)
       ];
       activeRequestRef.current = 'chat';
       const assistantIndex = messages.length + 1;
@@ -281,7 +286,7 @@ function App() {
       <div className="sidebar-footer"><span>low-latte</span><span>v1.0.0</span></div>
     </aside>
     <main className="main">
-      <header className="topbar"><button className="mobile-menu" onClick={() => setSidebarOpen(v => !v)} aria-label="メニュー"><Icon name="fa-bars" /></button><div className="breadcrumb">ワークスペース <Icon name="fa-chevron-right" /> <strong>{active === 'home' ? 'ホーム' : active === 'models' ? 'モデルライブラリ' : activeTask?.name}</strong></div><div className="top-actions"><span className="privacy-pill"><Icon name="fa-shield-halved" /> ローカル処理</span><button className="avatar" title="設定"><Icon name="fa-sliders" /></button></div></header>
+      <header className="topbar"><button className="mobile-menu" onClick={() => setSidebarOpen(v => !v)} aria-label="メニュー"><Icon name="fa-bars" /></button><div className="breadcrumb">ワークスペース <Icon name="fa-chevron-right" /> <strong>{active === 'home' ? 'ホーム' : active === 'models' ? 'モデルライブラリ' : activeTask?.name}</strong></div><div className="top-actions"><span className="privacy-pill"><Icon name="fa-shield-halved" /> ローカル処理</span><button className="avatar" title="設定" aria-label="設定を開く" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(true)}><Icon name="fa-sliders" /></button></div></header>
       {active === 'home' && <section className="page">
         <div className="hero"><div className="hero-copy"><div className="eyebrow"><span className="pulse" /> YOUR PRIVATE AI STUDIO</div><h1>AIを、もっと自由に。<br/><span>ブラウザの中に。</span></h1><p>モデルを選んで、すぐに実行。データを外に送らない、あなただけのAIワークスペース。</p><button className="primary-button" onClick={() => openTask('chat')}>AIチャットを始める <Icon name="fa-arrow-right" /></button></div><div className="hero-art"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="core"><Icon name="fa-brain" /></div><span className="orbit-chip chip-one"><Icon name="fa-comment-dots" /></span><span className="orbit-chip chip-two"><Icon name="fa-image" /></span><span className="orbit-chip chip-three"><Icon name="fa-wave-square" /></span><span className="orbit-chip chip-four"><Icon name="fa-language" /></span></div><div className="hero-glow" /></div>
         <div className="section-title"><div><span className="eyebrow muted-eyebrow">EXPLORE TOOLS</span><h2>AIツール</h2><p>目的に合わせて、AI機能を選択できます。</p></div><button className="text-link" onClick={() => setActive('models')}>モデル一覧 <Icon name="fa-arrow-right" /></button></div>
@@ -294,6 +299,7 @@ function App() {
         <div className="model-footnote"><Icon name="fa-circle-info"/> 使用モデル: {activeTask.model === 'native-ja' ? '端末・ブラウザ標準の日本語音声' : <a href={`https://huggingface.co/${activeTask.model}`} target="_blank" rel="noreferrer">{activeTask.model}</a>}</div>
       </section>}
       {active === 'chat' && <section className="page chat-page"><div className="page-heading"><div><span className="eyebrow muted-eyebrow">LOCAL LANGUAGE MODEL</span><h1>AIチャット</h1><p>会話内容はこのブラウザ内で処理されます。</p></div><div className="chat-heading-actions"><div className="tool-model-picker"><label>使用モデル<select value={selectedModels.chat || TASKS[0].model} onChange={e => setSelectedModels(prev => ({...prev,chat:e.target.value}))}>{MODEL_OPTIONS.chat.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label><span className="model-chip"><Icon name="fa-cube"/>{selectedModels.chat || TASKS[0].model}</span></div><button className="secondary-button chat-clear" onClick={clearChat} disabled={!messages.length || loading}><Icon name="fa-trash-can"/> 会話をクリア</button></div></div><div className="chat-window"><div className="chat-messages">{messages.length === 0 && <div className="chat-empty"><div className="chat-empty-icon"><Icon name="fa-comments"/></div><h2>何から始めますか？</h2><p>アイデア出し、文章作成、質問などを気軽にどうぞ。</p><div className="prompt-suggestions">{['アイデアを3つ提案して','Transformerモデルについて教えて','今日のタスクを整理したい'].map(s => <button key={s} onClick={() => setChatInput(s)}>{s}<Icon name="fa-arrow-up-right-from-square"/></button>)}</div></div>}{messages.map((m,i) => <div className={`message ${m.role}`} key={i}><div className="message-avatar"><Icon name={m.role === 'user' ? 'fa-user' : 'fa-wand-magic-sparkles'}/></div><div className="message-body"><span>{m.role === 'user' ? 'あなた' : 'low-latte AI'}</span><p>{m.text || (loading && m.role === 'assistant' ? '考えています...' : '')}</p></div></div>)}</div><div className="chat-composer"><textarea value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyDown={e => {if(e.key === 'Enter' && !e.shiftKey){e.preventDefault();sendChat();}}} placeholder="メッセージを入力..." rows="1"/><button className="send-button" disabled={!chatInput.trim() || loading} onClick={sendChat} aria-label="送信"><Icon name="fa-arrow-up"/></button></div>{loading && <button className="secondary-button chat-cancel" onClick={cancelCurrentOperation}><Icon name="fa-stop"/> 生成を停止</button>}<div className="chat-disclaimer">AIの回答は不正確な場合があります。初回はモデルのダウンロードに時間がかかります。</div></div>{error && <div className="error-box">{error}</div>}</section>}
+      {settingsOpen && <div className="settings-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setSettingsOpen(false); }}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title"><div className="settings-title"><div><span className="eyebrow muted-eyebrow">PREFERENCES</span><h2 id="settings-title">設定</h2></div><button className="icon-button" onClick={() => setSettingsOpen(false)} aria-label="閉じる"><Icon name="fa-xmark"/></button></div><div className="settings-section"><strong>AIの実行環境</strong><p>モデルを実行する環境を選択します。</p><div className="settings-options"><label><input type="radio" name="runtime" checked={preferredDevice === 'auto'} onChange={() => setPreferredDevice('auto')}/> 自動 <small>利用可能な環境を自動選択</small></label><label><input type="radio" name="runtime" checked={preferredDevice === 'webgpu'} onChange={() => setPreferredDevice('webgpu')}/> WebGPU <small>対応GPUで高速に実行</small></label><label><input type="radio" name="runtime" checked={preferredDevice === 'wasm'} onChange={() => setPreferredDevice('wasm')}/> WASM <small>GPUを使わずCPUで実行</small></label></div><div className="settings-current"><span>現在の検出状態</span><strong>{device}</strong><small>{runtimeStatus}</small></div></div><div className="settings-section"><strong>チャットのコンテキスト</strong><p>過去の会話からモデルに渡す量を調整します。画面上の履歴は消えません。</p><label className="settings-field">直近のメッセージ数<select value={chatMessageLimit} onChange={e => setChatMessageLimit(Number(e.target.value))}><option value={4}>4件</option><option value={8}>8件</option><option value={12}>12件</option><option value={16}>16件</option></select></label><label className="settings-field">文字数上限<select value={chatContextLimit} onChange={e => setChatContextLimit(Number(e.target.value))}><option value={3000}>約3,000文字</option><option value={6000}>約6,000文字</option><option value={9000}>約9,000文字</option><option value={12000}>約12,000文字</option></select></label></div><div className="settings-footer"><span>設定はこのブラウザに保存されます。</span><button className="primary-button" onClick={() => setSettingsOpen(false)}>完了</button></div></section></div>}
     </main>
   </div>;
 }
