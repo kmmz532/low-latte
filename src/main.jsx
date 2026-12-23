@@ -577,7 +577,7 @@ function App() {
         const first = await workerRequest('chat', task, { messages: prompt });
         const call = parseToolCall(first.answer || '');
         if (call) {
-          const approved = call.name !== 'github_commit_file' || window.confirm('GitHubへファイルを保存してコミットします。\\n\\n' + call.arguments.owner + '/' + call.arguments.repo + '\\n' + call.arguments.path + '\\n\\n実行しますか？');
+          const approved = call.name !== 'github_commit_file' || window.confirm('GitHubへファイルを保存してコミットします。\\n\\nリポジトリ: ' + call.arguments.owner + '/' + call.arguments.repo + '\\nファイル: ' + call.arguments.path + '\\nブランチ: ' + (call.arguments.branch || '既定ブランチ') + '\\nコミット: ' + call.arguments.message + '\\n\\n--- 保存内容 ---\\n' + call.arguments.content + '\\n\\nこの内容で実行しますか？');
           if (!approved) {
             setMessages(prev => prev.map((message, index) => index === assistantIndex ? { ...message, text: 'GitHubへの変更はキャンセルしました。' } : message));
             return;
