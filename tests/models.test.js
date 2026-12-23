@@ -19,6 +19,7 @@ test('recommended mobile chat model is the Japanese-capable edge model', () => {
   assert.equal(profile.recommended, true);
   assert.equal(profile.experimental, false);
   assert.equal(profile.tier, '超軽量');
+  assert.match(profile.description, /約255MB/);
   assert.match(profile.description, /約294MB/);
 });
 
@@ -45,4 +46,17 @@ test('LFM2.5 is a recommended Japanese-capable lightweight model', () => {
   assert.equal(profile.experimental, false);
   assert.equal(profile.recommended, true);
   assert.match(profile.size, /255 MB/);
+  assert.match(profile.size, /294 MB/);
+});
+
+
+test('official Japanese LFM2.5 1.2B ONNX model is listed with its WebGPU size', () => {
+  const id = 'LiquidAI/LFM2.5-1.2B-JP-202606-ONNX';
+  const model = MODEL_OPTIONS.chat.find(item => item.id === id);
+  assert.ok(model);
+  const profile = getChatModelProfile(model);
+  assert.equal(profile.japanese, true);
+  assert.equal(profile.recommended, true);
+  assert.match(profile.size, /744 MB/);
+  assert.match(profile.description, /Transformers.js v4/);
 });
