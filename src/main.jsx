@@ -692,7 +692,10 @@ function App() {
           : detail;
         const recoveryModel = selectedChatModel.id === 'onnx-community/Qwen3-0.6B-DQ-ONNX'
           ? 'onnx-community/LFM2.5-350M-ONNX' : null;
-        diagnostic.runtimeLogs = lumoRuntimeLogs.slice(-LUMO_RUNTIME_LOG_LIMIT);
+        diagnostic.runtimeLogs = [
+          ...(Array.isArray(diagnostic.runtimeLogs) ? diagnostic.runtimeLogs : []),
+          ...lumoRuntimeLogs.slice(-LUMO_RUNTIME_LOG_LIMIT)
+        ].slice(-LUMO_RUNTIME_LOG_LIMIT);
         setMessages(prev => {
           const last = prev[prev.length - 1];
           if (last?.role === 'assistant' && !last.text) {
