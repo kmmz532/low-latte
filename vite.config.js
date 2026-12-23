@@ -1,8 +1,49 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      injectRegister: 'auto',
+      includeAssets: ['lumo-icon.svg'],
+      manifest: {
+        name: 'Lumo — AI Workspace',
+        short_name: 'Lumo',
+        id: './',
+        description: 'ブラウザだけで使える、プライベートなAIワークスペース。',
+        lang: 'ja',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        display_override: ['standalone', 'minimal-ui'],
+        orientation: 'any',
+        background_color: '#0b0d12',
+        theme_color: '#0b0d12',
+        icons: [
+          { src: './lumo-icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }
+        ]
+      },
+      workbox: {
+        navigateFallback: 'index.html',
+        globPatterns: ['**/*.{js,css,html,svg,webmanifest,woff2}'],
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
+            handler: 'CacheFirst',
+            options: { cacheName: 'lumo-fonts', expiration: { maxEntries: 12, maxAgeSeconds: 31536000 } }
+          },
+          {
+            urlPattern: /^https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/font-awesome\/.*/i,
+            handler: 'CacheFirst',
+            options: { cacheName: 'lumo-icons', expiration: { maxEntries: 12, maxAgeSeconds: 31536000 } }
+          }
+        ]
+      }
+    })
+  ],
   base: './',
   build: { target: 'es2022', sourcemap: true }
 });
