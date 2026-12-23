@@ -5,11 +5,11 @@ env.useBrowserCache = true;
 
 const pipelines = new Map();
 
-async function getPipeline(task, requestId) {
+async function getPipeline(task, requestId, preferredDevice) {
   const key = task.id + ':' + task.model;
   if (pipelines.has(key)) return pipelines.get(key);
   const preferred = self.navigator?.gpu ? 'webgpu' : 'wasm';
-  const requested = task.preferredDevice || preferred;
+  const requested = preferredDevice || preferred;
   const create = device => pipeline(task.task, task.model, {
     device,
     dtype: task.id === 'chat' ? 'q4' : 'q8',
@@ -31,12 +31,12 @@ async function getPipeline(task, requestId) {
 }
 
 async function handleMessage(message) {
-  const { requestId, action, task, data = {} } = message;
+  const { requestId, action, task, data = {}, preferredDevice } = message;
   try {
-    const { instance, device } = await getPipeline(task, requestId);
+    const { instance, device } = await getPipeline(task, requestId, preferredDevice);
     const pipelineKey = task.id + ':' + task.model;
+    self.postMessage({ requestId, type: 'loaded', device, pipelineKey });
     if (action === 'load') {
-      self.postMessage({ requestId, type: 'loaded', device, pipelineKey });
       return;
     }
     let result;

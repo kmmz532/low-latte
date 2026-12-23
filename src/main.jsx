@@ -112,8 +112,10 @@ function App() {
             setDevice(message.device === 'webgpu' ? 'WebGPU' : 'WASM');
             setRuntimeStatus(`${pending.task.name} は ${message.device.toUpperCase()} で実行します`);
             setLoadedModels(prev => prev.includes(message.pipelineKey) ? prev : [...prev, message.pipelineKey]);
-            pending.resolve(message);
-            pendingWorkerRequestsRef.current.delete(message.requestId);
+            if (pending.action === 'load') {
+              pending.resolve(message);
+              pendingWorkerRequestsRef.current.delete(message.requestId);
+            }
           } else if (message.type === 'result') {
             pending.resolve(message.result);
             pendingWorkerRequestsRef.current.delete(message.requestId);
@@ -132,7 +134,7 @@ function App() {
         workerRef.current = worker;
       }
       const requestId = ++workerRequestIdRef.current;
-      pendingWorkerRequestsRef.current.set(requestId, { resolve, reject, task });
+      pendingWorkerRequestsRef.current.set(requestId, { resolve, reject, task, action });
       try {
         workerRef.current.postMessage({ requestId, action, task, data, preferredDevice }, transfer);
       } catch (error) {
