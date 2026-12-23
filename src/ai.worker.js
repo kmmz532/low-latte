@@ -129,7 +129,7 @@ function createModelLoadError(task, webgpuError, wasmError, phase, loadContext =
       category: 'onnx-runtime-initialization',
       summary: 'モデルファイル取得後のONNX Runtime初期化中に数値例外が発生しました。',
       likelyCauses: ['端末・ブラウザのメモリ確保制限', 'GPUまたはWASM実行環境とモデル演算の互換性'],
-      networkDownloadCompleted: lastProgress?.status === 'done',
+      networkDownloadCompleted: loadContext.lastProgress?.status === 'done',
       certainty: '原因未確定'
     };
   }
