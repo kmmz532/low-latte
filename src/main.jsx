@@ -568,5 +568,13 @@ class AppErrorBoundary extends Component {
   }
 }
 
+// Register the app-shell service worker for install and offline startup.
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
+      .catch(error => console.warn('[Lumo] Service worker registration failed:', error));
+  }, { once: true });
+}
+
 const rootElement = document.getElementById('root');
 if (rootElement) { rootElement.replaceChildren(); createRoot(rootElement).render(<AppErrorBoundary><App /></AppErrorBoundary>); }

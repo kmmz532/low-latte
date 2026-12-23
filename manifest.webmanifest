@@ -1,11 +1,17 @@
 {
   "name": "Lumo — AI Workspace",
   "short_name": "Lumo",
+  "id": "./",
   "description": "ブラウザだけで使える、プライベートなAIワークスペース。",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
   "background_color": "#0b0d12",
   "theme_color": "#0b0d12",
   "icons": [
