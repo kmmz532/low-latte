@@ -4,7 +4,8 @@ env.allowLocalModels = false;
 env.useBrowserCache = true;
 
 const pipelines = new Map();
-const isMobile = /Android|iPhone|iPad|iPod/i.test(self.navigator?.userAgent || '');
+const isMobile = /Android|iPhone|iPad|iPod/i.test(self.navigator?.userAgent || '')
+  || (self.navigator?.platform === 'MacIntel' && (self.navigator?.maxTouchPoints || 0) > 1);
 const MAX_CACHED_PIPELINES = isMobile ? 1 : 2;
 if (isMobile && env.backends?.onnx?.wasm) env.backends.onnx.wasm.numThreads = 1;
 
@@ -101,7 +102,15 @@ async function handleMessage(message) {
     }
     self.postMessage({ requestId, type: 'result', result });
   } catch (error) {
-    self.postMessage({ requestId, type: 'error', error: error?.message || String(error) });
+    const detail = error?.message || String(error);
+    const code = error?.code ?? error?.cause?.code;
+    self.postMessage({
+      requestId,
+      type: 'error',
+      error: code != null ? `${detail} (code: ${code})` : detail,
+      errorName: error?.name || 'Error',
+      errorCode: code ?? null
+    });
   }
 }
 

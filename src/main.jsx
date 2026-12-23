@@ -638,7 +638,12 @@ function App() {
         }
       } else {
         const result = await workerRequest('chat', task, { messages: prompt }, [], streamIntoMessage);
-        if (!streamedText && result.answer) setMessages(prev => prev.map((message, index) => index === assistantIndex ? { ...message, text: result.answer } : message));
+        if (!streamedText) {
+          const answer = typeof result?.answer === 'string' ? result.answer.trim() : '';
+          setMessages(prev => prev.map((message, index) => index === assistantIndex
+            ? { ...message, text: answer || 'モデルから空の回答が返されました。別のモデルを選ぶか、もう一度お試しください。' }
+            : message));
+        }
       }
     } catch (e) {
       if (e?.name !== 'AbortError') {
