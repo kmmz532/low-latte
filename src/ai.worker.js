@@ -166,7 +166,7 @@ function createModelLoadError(task, webgpuError, wasmError, phase, loadContext =
       ],
       networkDownloadCompleted: loadContext.lastProgress?.status === 'done',
       crossOriginIsolation: self.crossOriginIsolated === true,
-      wasmThreads: env.backends?.onnx?.wasm?.numThreads ?? null,
+      wasmThreads: runtimeEnv.backends?.onnx?.wasm?.numThreads ?? null,
       certainty: '原因未確定'
     };
   }
@@ -325,6 +325,28 @@ async function getPipeline(task, requestId, preferredDevice) {
   // モバイルでは新モデルを読み込む前に古いモデルを解放し、メモリの二重確保を防ぐ。
   while (pipelines.size >= MAX_CACHED_PIPELINES) await disposePipeline(pipelines.keys().next().value);
   let device = isPlamoTranslate ? 'wasm' : requested;
+  if (isLfm25Japanese && device !== 'webgpu') {
+    const error = new Error('この日本語1.2BモデルはQ4F16のWebGPU実行向けです。WASMでは1.2GB級の別形式が必要になるため、この端末設定では読み込みを開始しません。');
+    error.diagnostic = {
+      model: task.model,
+      task: task.id,
+      phase: 'preflight',
+      attemptedBackends: [],
+      failure: {
+        category: 'unsupported-backend',
+        summary: '選択された実行環境では、このモデルに適した量子化形式を使用できません。',
+        requiredBackend: 'webgpu',
+        requiredDtype: 'q4f16',
+        certainty: '確定'
+      },
+      environment: {
+        runtime: getOnnxRuntimeInfo(env, 'transformers-v3'),
+        webgpuAvailable: Boolean(self.navigator?.gpu),
+        crossOriginIsolated: self.crossOriginIsolated ?? null
+      }
+    };
+    throw error;
+  }
   let instance;
   try {
     instance = await create(device);
