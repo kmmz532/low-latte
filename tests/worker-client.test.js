@@ -80,3 +80,40 @@ test('応答タイムアウト時にWorkerと全要求を解放する', async ()
   assert.equal(client.pending.size, 0);
   client.dispose();
 });
+
+
+test('chunk通知コールバックの例外で要求を確実にrejectする', async () => {
+  const worker = new FakeWorker();
+  const client = new WorkerClient({ createWorker: () => worker });
+  const pending = client.request('infer', task, {}, [], () => { throw new Error('chunk callback failed'); });
+  worker.emit({ type: 'chunk', requestId: 1, text: 'partial' });
+  await assert.rejects(pending, /chunk callback failed/);
+  assert.equal(client.pending.size, 0);
+  client.dispose();
+});
+
+test('進捗通知コールバックの例外で要求を確実にrejectする', async () => {
+  const worker = new FakeWorker();
+  const client = new WorkerClient({
+    createWorker: () => worker,
+    onMessage: () => { throw new Error('progress callback failed'); }
+  });
+  const pending = client.request('infer', task);
+  worker.emit({ type: 'progress', requestId: 1, progress: 0.5 });
+  await assert.rejects(pending, /progress callback failed/);
+  assert.equal(client.pending.size, 0);
+  client.dispose();
+});
+
+test('失敗通知コールバックが例外を投げても保留要求を解放する', async () => {
+  const worker = new FakeWorker();
+  const client = new WorkerClient({
+    createWorker: () => worker,
+    onFailure: () => { throw new Error('failure callback failed'); }
+  });
+  const pending = client.request('infer', task);
+  client.cancel();
+  await assert.rejects(pending, error => error.name === 'AbortError');
+  assert.equal(worker.terminated, true);
+  assert.equal(client.pending.size, 0);
+});
