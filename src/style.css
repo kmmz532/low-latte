@@ -272,3 +272,17 @@
  .tool-page .voice-picker{flex-direction:row;align-items:center}
  .tool-page .voice-picker select{min-width:0;flex:1}
 }
+
+/* Chat toolbar: remove redundant help and make tool state an explicit button */
+.chat-toolbar-actions .tool-toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;min-width:88px;padding:0 10px;border:1px solid #343a4a;border-radius:10px;background:#171b26;color:#c3cada;font-size:11px;font-weight:600;cursor:pointer}
+.chat-toolbar-actions .tool-toggle input{display:none}
+.chat-toolbar-actions .tool-toggle .tool-toggle-state{font-size:9px;color:#8993a7;border-left:1px solid #41485a;padding-left:7px}
+.chat-toolbar-actions .tool-toggle.is-enabled{border-color:#8173df;background:#292441;color:#e1dcff}
+.chat-toolbar-actions .tool-toggle.is-enabled .tool-toggle-state{color:#c5baff}
+.chat-empty{justify-content:flex-start;padding-top:clamp(46px,9vh,104px)}
+@media(max-width:720px){
+ .chat-toolbar-actions .tool-toggle{height:38px;min-width:82px;padding:0 8px;font-size:10px}
+ .chat-empty{padding-top:clamp(38px,7vh,78px);gap:9px}
+ .chat-empty-icon{width:46px;height:46px}
+ .prompt-suggestions{margin-top:7px}
+}
