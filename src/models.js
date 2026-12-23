@@ -82,7 +82,7 @@ export function getModelDetails(modelId) {
   const catalog = {
     'onnx-community/SmolLM-135M-Instruct-ONNX': {country:'アメリカ',developer:'Hugging Face',focus:'超軽量。短い質問や簡単な文章生成向け。',description:'メモリを抑えて動かしたい端末向けの小型モデル。複雑な指示には不向き。'},
     'Xenova/OpenELM-270M-Instruct': {country:'アメリカ',developer:'Apple',focus:'研究・軽量推論',description:'Appleが公開した効率重視の小型言語モデル。実験的な用途にも。'},
-    'onnx-community/LFM2.5-350M-ONNX': {country:'アメリカ',developer:'Liquid AI',focus:'軽量・日本語を含む9言語・実験',description:'350Mパラメータのエッジ向けモデル。ONNX配布リポジトリ全体は約3.24GBあり、実際の取得量は量子化ファイルと実行環境に依存します。Galaxy S22での動作・WASM互換性は未検証です。'},
+    'onnx-community/LFM2.5-350M-ONNX': {country:'アメリカ',developer:'Liquid AI',focus:'エッジ向け・日本語を含む9言語',description:'350Mパラメータの端末向けモデル。Q4のONNX重みは約294MB。Transformers.jsでの利用例が公開されています。端末ごとの実行可否は異なります。'},
     'onnx-community/SmolLM2-360M-Instruct': {country:'フランス',developer:'Hugging Face',focus:'軽量・日常的な指示',description:'小型ながら要約や簡単な会話などを狙ったモデル。'},
     'onnx-community/Qwen2.5-0.5B-Instruct': {country:'中国',developer:'Alibaba Cloud（Qwenチーム）',focus:'軽量・多言語',description:'小型Qwen。日本語を含む多言語の簡単な会話や指示に。'},
     'onnx-community/Qwen3-0.6B-ONNX': {country:'中国',developer:'Alibaba Cloud（Qwenチーム）',focus:'軽量・推論',description:'Qwen3世代の小型モデル。短い質問や推論タスクを試したい場合に。'},
