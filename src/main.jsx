@@ -10,6 +10,7 @@ import { parseToolCall, executeTool, TOOL_DEFINITIONS } from './tools.js';
 import { startGitHubOAuth, completeGitHubOAuth, getGitHubProfile, disconnectGitHub, hasGitHubSession } from './github.js';
 import { buildChatContext } from './chat.js';
 import { validateChatAttachments, isMobileDevice, readTextAttachment } from './attachments.js';
+import { WorkerClient } from './worker-client.js';
 import { TASKS, MODEL_OPTIONS, GROUPS, getTaskModelDetails, getChatModelProfile } from './models.js';
 
 function Icon({ name, className = '' }) { return <i className={`fa-solid ${name} ${className}`} aria-hidden="true" />; }
@@ -106,23 +107,16 @@ function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [chatContextLimit, setChatContextLimit] = useState(() => Number(localStorage.getItem('Lumo-chat-context')) || 6000);
   const [chatMessageLimit, setChatMessageLimit] = useState(() => Number(localStorage.getItem('Lumo-chat-turns')) || 8);
-  const workerRef = useRef(null);
-  const pendingWorkerRequestsRef = useRef(new Map());
+  const workerClientRef = useRef(null);
   const activeRequestRef = useRef(null);
-  const workerRequestIdRef = useRef(0);
   const activeTaskBase = TASKS.find(t => t.id === active);
   const activeTask = activeTaskBase ? { ...activeTaskBase, model: selectedModels[activeTaskBase.id] || activeTaskBase.model } : null;
 
   useEffect(() => { chatAttachmentsRef.current = chatAttachments; }, [chatAttachments]);
 
   useEffect(() => () => {
-    workerRef.current?.terminate();
-    workerRef.current = null;
-    for (const pending of pendingWorkerRequestsRef.current.values()) {
-      clearTimeout(pending.timeoutId);
-      pending.reject(new DOMException('画面を終了したため処理を停止しました。', 'AbortError'));
-    }
-    pendingWorkerRequestsRef.current.clear();
+    workerClientRef.current?.dispose();
+    workerClientRef.current = null;
     streamRef.current?.getTracks().forEach(track => track.stop());
     streamRef.current = null;
     recognitionRef.current?.stop();
@@ -192,116 +186,40 @@ function App() {
   ), [modelGroup, modelQuery]);
 
   function workerRequest(action, task, data = {}, transfer = [], onChunk) {
-    return new Promise((resolve, reject) => {
-      if (typeof Worker === 'undefined') {
-        reject(new Error('このブラウザではWeb Workerを利用できません。'));
-        return;
-      }
-      if (!workerRef.current) {
-        const worker = new Worker(new URL('./ai.worker.js', import.meta.url), { type: 'module' });
-        worker.onmessage = event => {
-          const message = event.data || {};
+    if (!workerClientRef.current) {
+      workerClientRef.current = new WorkerClient({
+        createWorker: () => new Worker(new URL('./ai.worker.js', import.meta.url), { type: 'module' }),
+        onMessage: (message, pending) => {
           if (message.type === 'unloaded') {
             setLoadedModels(prev => prev.filter(key => key !== message.pipelineKey));
-            return;
-          }
-          const pending = pendingWorkerRequestsRef.current.get(message.requestId);
-          if (!pending) return;
-          if (message.type === 'chunk') {
-            pending.onChunk?.(message.text || '');
-            return;
-          }
-          if (message.type === 'progress') {
+          } else if (message.type === 'progress') {
             const p = message.progress || {};
             setProgress({
               status: p.status === 'progress' ? 'モデルをダウンロード中' : p.status === 'ready' ? 'モデル準備完了' : 'モデルを準備しています',
               value: p.status === 'progress' ? Math.round(p.progress || 0) : p.status === 'ready' ? 100 : null
             });
-            return;
-          }
-          if (message.type === 'loaded') {
+          } else if (message.type === 'loaded' && pending) {
             setDevice(message.device === 'webgpu' ? 'WebGPU' : 'WASM');
             setRuntimeStatus(`${pending.task.name} は ${message.device.toUpperCase()} で実行します`);
             setLoadedModels(prev => prev.includes(message.pipelineKey) ? prev : [...prev, message.pipelineKey]);
-            if (pending.action === 'load') {
-              clearTimeout(pending.timeoutId);
-              pending.resolve(message);
-              pendingWorkerRequestsRef.current.delete(message.requestId);
-            }
-          } else if (message.type === 'result') {
-            clearTimeout(pending.timeoutId);
-            pending.resolve(message.result);
-            pendingWorkerRequestsRef.current.delete(message.requestId);
-          } else if (message.type === 'error') {
-            clearTimeout(pending.timeoutId);
-            pending.reject(new Error(message.error || 'Workerで処理に失敗しました。'));
-            pendingWorkerRequestsRef.current.delete(message.requestId);
           }
-        };
-        const failWorker = error => {
-          for (const [id, item] of pendingWorkerRequestsRef.current) {
-            clearTimeout(item.timeoutId);
-            item.reject(error);
-            pendingWorkerRequestsRef.current.delete(id);
-          }
-          worker.terminate();
-          if (workerRef.current === worker) workerRef.current = null;
+        },
+        onFailure: () => {
           setLoadedModels([]);
           setLoadingModels([]);
           setProgress(null);
-        };
-        worker.onerror = event => {
-          const location = event.filename ? ` (${event.filename}:${event.lineno || 0}:${event.colno || 0})` : '';
-          failWorker(new Error((event.message || 'AI Workerで予期しないエラーが発生しました。') + location));
-        };
-        worker.onmessageerror = () => {
-          failWorker(new Error('AI Workerとのデータ通信に失敗しました。ページを再読み込みしてお試しください。'));
-        };
-        workerRef.current = worker;
-      }
-      const requestId = ++workerRequestIdRef.current;
-      const timeoutId = setTimeout(() => {
-        const pending = pendingWorkerRequestsRef.current.get(requestId);
-        if (!pending) return;
-        const error = new Error('AI処理の応答が10分間ありませんでした。モデルの読み込みやメモリ不足で停止した可能性があります。');
-        for (const [id, item] of pendingWorkerRequestsRef.current) {
-          clearTimeout(item.timeoutId);
-          item.reject(error);
-          pendingWorkerRequestsRef.current.delete(id);
         }
-        workerRef.current?.terminate();
-        workerRef.current = null;
-        setLoadedModels([]);
-        setLoadingModels([]);
-        setProgress(null);
-      }, 10 * 60 * 1000);
-      pendingWorkerRequestsRef.current.set(requestId, { resolve, reject, task, action, onChunk, timeoutId });
-      try {
-        workerRef.current.postMessage({ requestId, action, task, data, preferredDevice }, transfer);
-      } catch (error) {
-        clearTimeout(timeoutId);
-        pendingWorkerRequestsRef.current.delete(requestId);
-        reject(error);
-      }
-    });
+      });
+    }
+    return workerClientRef.current.request(action, task, data, transfer, onChunk, preferredDevice);
   }
 
   function cancelCurrentOperation() {
     if (activeRequestRef.current === 'chat') setMessages(prev => prev.filter(message => message.role !== 'assistant' || message.text));
-    const worker = workerRef.current;
-    if (!worker) return;
-    worker.terminate();
-    workerRef.current = null;
-    for (const pending of pendingWorkerRequestsRef.current.values()) {
-      clearTimeout(pending.timeoutId);
-      pending.reject(new DOMException('処理をキャンセルしました。', 'AbortError'));
-    }
-    pendingWorkerRequestsRef.current.clear();
+    if (!workerClientRef.current?.worker) return;
+    workerClientRef.current.cancel();
     activeRequestRef.current = null;
-    setLoadedModels([]);
-    setLoadingModels([]);
     setLoading(false);
-    setProgress(null);
     setError('処理をキャンセルしました。必要なモデルは次回の実行時に再読み込みされます。');
   }
 
