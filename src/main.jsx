@@ -35,6 +35,21 @@ async function copyText(text) {
   return copied;
 }
 
+const LUMO_RUNTIME_LOG_LIMIT = 80;
+const lumoRuntimeLogs = [];
+function recordLumoRuntimeLog(type, detail) {
+  const entry = { at: new Date().toISOString(), type, detail: String(detail ?? '').slice(0, 3000) };
+  lumoRuntimeLogs.push(entry);
+  if (lumoRuntimeLogs.length > LUMO_RUNTIME_LOG_LIMIT) lumoRuntimeLogs.shift();
+}
+function serializeConsoleArgs(args) {
+  return args.map(value => {
+    if (value instanceof Error) return { name: value.name, message: value.message, stack: value.stack || null };
+    if (value == null || ['string', 'number', 'boolean'].includes(typeof value)) return value;
+    try { return JSON.parse(JSON.stringify(value)); } catch { return String(value); }
+  });
+}
+
 function formatElapsed(startedAt, now = Date.now()) {
   if (!startedAt) return '0s';
   const seconds = Math.max(0, Math.floor((now - startedAt) / 1000));
@@ -166,6 +181,35 @@ function App() {
     for (const item of chatAttachmentsRef.current) {
       if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
     }
+  }, []);
+
+  useEffect(() => {
+    const original = {
+      error: console.error.bind(console),
+      warn: console.warn.bind(console)
+    };
+    console.error = (...args) => {
+      recordLumoRuntimeLog('console.error', serializeConsoleArgs(args));
+      original.error(...args);
+    };
+    console.warn = (...args) => {
+      recordLumoRuntimeLog('console.warn', serializeConsoleArgs(args));
+      original.warn(...args);
+    };
+    const onError = event => recordLumoRuntimeLog('window.error', {
+      message: event.message || null, filename: event.filename || null,
+      lineno: event.lineno || null, colno: event.colno || null,
+      error: event.error ? { name: event.error.name, message: event.error.message, stack: event.error.stack || null } : null
+    });
+    const onRejection = event => recordLumoRuntimeLog('unhandledrejection', serializeConsoleArgs([event.reason]));
+    window.addEventListener('error', onError);
+    window.addEventListener('unhandledrejection', onRejection);
+    return () => {
+      console.error = original.error;
+      console.warn = original.warn;
+      window.removeEventListener('error', onError);
+      window.removeEventListener('unhandledrejection', onRejection);
+    };
   }, []);
 
   useEffect(() => { window.__LUMO_MARK_READY__?.(); }, []);
@@ -549,6 +593,7 @@ function App() {
           source: 'chat-main-thread',
           error: { name: e?.name || 'Error', message: detail, code: e?.code ?? null, stack: typeof e?.stack === 'string' ? e.stack : null },
           request: { task: 'chat', model: selectedChatModel.id, phase: progress?.stage || null, status: progress?.status || null },
+          runtimeLogs: lumoRuntimeLogs.slice(-LUMO_RUNTIME_LOG_LIMIT),
           environment: {
             userAgent: navigator.userAgent || null,
             platform: navigator.platform || null,
@@ -560,6 +605,7 @@ function App() {
             webAssembly: typeof WebAssembly !== 'undefined'
           }
         };
+        diagnostic.runtimeLogs = lumoRuntimeLogs.slice(-LUMO_RUNTIME_LOG_LIMIT);
         setMessages(prev => {
           const last = prev[prev.length - 1];
           if (last?.role === 'assistant' && !last.text) {
