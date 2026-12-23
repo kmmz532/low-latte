@@ -84,3 +84,8 @@
   .chat-model-backdrop{display:block;position:fixed;inset:0;z-index:29;border:0;background:#05070bbd;backdrop-filter:blur(3px)}
   .chat-model-popover{z-index:30}
 }
+
+
+/* Local tool controls */
+.tool-toggle{display:inline-flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid #343a4a;border-radius:8px;background:#171b26;color:#aeb6c8;font-size:10px;white-space:nowrap;cursor:pointer}.tool-toggle input{accent-color:#9181ff;width:14px;height:14px;margin:0}.model-details{max-width:100%}.model-details span{overflow-wrap:anywhere}
+@media(max-width:720px){.tool-toggle{align-self:flex-start}.chat-heading-actions{gap:8px}.chat-heading-actions .chat-clear{margin-left:auto}}

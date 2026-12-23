@@ -49,3 +49,15 @@ npm run preview
 参考：
 - https://huggingface.co/onnx-community/sarashina2.2-0.5b-instruct-v0.1-ONNX
 - https://huggingface.co/onnx-community/TinySwallow-1.5B-Instruct-ONNX
+
+
+## ローカルツール
+
+チャット画面の「ローカルツール」を有効にすると、モデルが必要に応じてLumo内の許可済みツールを要求できます。現在の標準ツールは次のとおりです。
+
+- **計算機**：四則演算・剰余・べき乗・括弧に対応した安全な数式パーサーで計算します。JavaScriptのevalや任意コード実行は使用しません。
+- **日時取得**：ブラウザ端末の現在日時・タイムゾーンを取得します。
+
+ツールは既定で無効です。有効化しても、この2つのツールは端末内で完結し、ネットワークやファイルへのアクセスは行いません。モデルがツール呼び出し形式を正しく生成できない場合は、通常のチャット回答になります。モデルごとのネイティブFunction Calling互換性を保証するものではありません。
+
+詳細と追加ツールの実装ルールは [docs/TOOLS.md](docs/TOOLS.md) を参照してください。
