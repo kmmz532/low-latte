@@ -4,6 +4,50 @@ env.allowLocalModels = false;
 env.useBrowserCache = true;
 
 const pipelines = new Map();
+let activeRequestId = null;
+const workerConsole = { ...console };
+for (const level of ['error', 'warn']) {
+  const original = console[level].bind(console);
+  console[level] = (...args) => {
+    try {
+      self.postMessage({
+        type: 'runtime-log',
+        requestId: activeRequestId,
+        entry: {
+          at: new Date().toISOString(),
+          type: 'worker.console.' + level,
+          detail: args.map(value => {
+            if (value instanceof Error) return { name: value.name, message: value.message, stack: value.stack || null };
+            if (value == null || ['string', 'number', 'boolean'].includes(typeof value)) return value;
+            try { return JSON.parse(JSON.stringify(value)); } catch { return String(value); }
+          })
+        }
+      });
+    } catch {}
+    original(...args);
+  };
+}
+self.addEventListener('error', event => {
+  try {
+    self.postMessage({
+      type: 'runtime-log', requestId: activeRequestId,
+      entry: { at: new Date().toISOString(), type: 'worker.error', detail: {
+        message: event.message || null, filename: event.filename || null,
+        lineno: event.lineno || null, colno: event.colno || null
+      } }
+    });
+  } catch {}
+});
+self.addEventListener('unhandledrejection', event => {
+  try {
+    const reason = event.reason;
+    self.postMessage({
+      type: 'runtime-log', requestId: activeRequestId,
+      entry: { at: new Date().toISOString(), type: 'worker.unhandledrejection', detail:
+        reason instanceof Error ? { name: reason.name, message: reason.message, stack: reason.stack || null } : { type: typeof reason, value: String(reason) } }
+    });
+  } catch {}
+});
 const isMobile = /Android|iPhone|iPad|iPod/i.test(self.navigator?.userAgent || '')
   || (self.navigator?.platform === 'MacIntel' && (self.navigator?.maxTouchPoints || 0) > 1);
 const MAX_CACHED_PIPELINES = isMobile ? 1 : 2;
@@ -199,6 +243,7 @@ async function getPipeline(task, requestId, preferredDevice) {
 
 async function handleMessage(message) {
   const { requestId, action, task, data = {}, preferredDevice } = message;
+  activeRequestId = requestId;
   try {
     if (action === 'dispose') {
       await disposePipeline(data.pipelineKey);
@@ -270,6 +315,7 @@ async function handleMessage(message) {
       error: code != null ? `${detail} (code: ${code})` : detail,
       errorName: error?.name || 'Error',
       errorCode: code ?? null,
+      thrownValue: error == null || ['string', 'number', 'boolean'].includes(typeof error) ? { type: typeof error, value: error } : null,
       diagnostic: error?.diagnostic || null
     });
   }
