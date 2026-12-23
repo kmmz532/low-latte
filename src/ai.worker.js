@@ -109,6 +109,7 @@ let queue = Promise.resolve();
 self.addEventListener('message', event => {
   const message = event.data;
   queue = queue.then(() => handleMessage(message)).catch(error => {
-    self.postMessage({ requestId: message.requestId, type: 'error', error: error?.message || String(error) });
+    const detail = error?.message || String(error);
+    self.postMessage({ requestId: message.requestId, type: 'error', error: detail, errorName: error?.name || 'Error', errorCode: error?.code ?? null });
   });
 });

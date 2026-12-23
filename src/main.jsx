@@ -372,32 +372,62 @@ function App() {
             setRuntimeStatus(`${pending.task.name} は ${message.device.toUpperCase()} で実行します`);
             setLoadedModels(prev => prev.includes(message.pipelineKey) ? prev : [...prev, message.pipelineKey]);
             if (pending.action === 'load') {
+              clearTimeout(pending.timeoutId);
               pending.resolve(message);
               pendingWorkerRequestsRef.current.delete(message.requestId);
             }
           } else if (message.type === 'result') {
+            clearTimeout(pending.timeoutId);
             pending.resolve(message.result);
             pendingWorkerRequestsRef.current.delete(message.requestId);
           } else if (message.type === 'error') {
+            clearTimeout(pending.timeoutId);
             pending.reject(new Error(message.error || 'Workerで処理に失敗しました。'));
             pendingWorkerRequestsRef.current.delete(message.requestId);
           }
         };
+        const failWorker = error => {
+          for (const [id, item] of pendingWorkerRequestsRef.current) {
+            clearTimeout(item.timeoutId);
+            item.reject(error);
+            pendingWorkerRequestsRef.current.delete(id);
+          }
+          worker.terminate();
+          if (workerRef.current === worker) workerRef.current = null;
+          setLoadedModels([]);
+          setLoadingModels([]);
+          setProgress(null);
+        };
         worker.onerror = event => {
           const location = event.filename ? ` (${event.filename}:${event.lineno || 0}:${event.colno || 0})` : '';
-          const error = new Error((event.message || 'AI Workerで予期しないエラーが発生しました。') + location);
-          for (const item of pendingWorkerRequestsRef.current.values()) item.reject(error);
-          pendingWorkerRequestsRef.current.clear();
-          worker.terminate();
-          workerRef.current = null;
+          failWorker(new Error((event.message || 'AI Workerで予期しないエラーが発生しました。') + location));
+        };
+        worker.onmessageerror = () => {
+          failWorker(new Error('AI Workerとのデータ通信に失敗しました。ページを再読み込みしてお試しください。'));
         };
         workerRef.current = worker;
       }
       const requestId = ++workerRequestIdRef.current;
-      pendingWorkerRequestsRef.current.set(requestId, { resolve, reject, task, action, onChunk });
+      const timeoutId = setTimeout(() => {
+        const pending = pendingWorkerRequestsRef.current.get(requestId);
+        if (!pending) return;
+        const error = new Error('AI処理の応答が10分間ありませんでした。モデルの読み込みやメモリ不足で停止した可能性があります。');
+        for (const [id, item] of pendingWorkerRequestsRef.current) {
+          clearTimeout(item.timeoutId);
+          item.reject(error);
+          pendingWorkerRequestsRef.current.delete(id);
+        }
+        workerRef.current?.terminate();
+        workerRef.current = null;
+        setLoadedModels([]);
+        setLoadingModels([]);
+        setProgress(null);
+      }, 10 * 60 * 1000);
+      pendingWorkerRequestsRef.current.set(requestId, { resolve, reject, task, action, onChunk, timeoutId });
       try {
         workerRef.current.postMessage({ requestId, action, task, data, preferredDevice }, transfer);
       } catch (error) {
+        clearTimeout(timeoutId);
         pendingWorkerRequestsRef.current.delete(requestId);
         reject(error);
       }
@@ -410,7 +440,10 @@ function App() {
     if (!worker) return;
     worker.terminate();
     workerRef.current = null;
-    for (const pending of pendingWorkerRequestsRef.current.values()) pending.reject(new DOMException('処理をキャンセルしました。', 'AbortError'));
+    for (const pending of pendingWorkerRequestsRef.current.values()) {
+      clearTimeout(pending.timeoutId);
+      pending.reject(new DOMException('処理をキャンセルしました。', 'AbortError'));
+    }
     pendingWorkerRequestsRef.current.clear();
     activeRequestRef.current = null;
     setLoadedModels([]);
