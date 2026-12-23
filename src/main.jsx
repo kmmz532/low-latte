@@ -9,7 +9,7 @@ GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 import { parseToolCall, executeTool, TOOL_DEFINITIONS } from './tools.js';
 
 const TASKS = [
-  { id: 'chat', name: 'AIチャット', desc: 'ローカルモデルと自由に会話', icon: 'fa-comments', group: '生成AI', color: 'violet', model: 'onnx-community/Qwen2.5-0.5B-Instruct', task: 'text-generation', status: '準備中' },
+  { id: 'chat', name: 'AIチャット', desc: 'ローカルモデルと自由に会話', icon: 'fa-comments', group: '生成AI', color: 'violet', model: 'onnx-community/Qwen3-0.6B-DQ-ONNX', task: 'text-generation', status: '準備中' },
   { id: 'summarize', name: '文章要約', desc: '長い文章を短く整理', icon: 'fa-align-left', group: '文章AI', color: 'blue', model: 'Xenova/distilbart-cnn-6-6', task: 'summarization' },
   { id: 'sentiment', name: '感情分析', desc: '文章のポジティブ・ネガティブを判定', icon: 'fa-face-smile', group: '文章AI', color: 'amber', model: 'Xenova/distilbert-base-uncased-finetuned-sst-2-english', task: 'sentiment-analysis' },
   { id: 'translate', name: '翻訳', desc: '日本語から英語へ翻訳', icon: 'fa-language', group: '文章AI', color: 'green', model: 'Xenova/opus-mt-ja-en', task: 'translation' },
@@ -28,7 +28,7 @@ const MODEL_OPTIONS = {
   {id:'onnx-community/SmolLM2-360M-Instruct',label:'SmolLM2 360M（軽量）'},
   {id:'onnx-community/Qwen2.5-0.5B-Instruct',label:'Qwen2.5 0.5B（軽量・日本語向け）'},
   {id:'onnx-community/Qwen3-0.6B-ONNX',label:'Qwen3 0.6B（軽量・新世代）'},
-  {id:'onnx-community/Qwen3-0.6B-DQ-ONNX',label:'Qwen3 0.6B DQ（軽量・量子化）'},
+  {id:'onnx-community/Qwen3-0.6B-DQ-ONNX',label:'Qwen3 0.6B DQ（スマホ向け・日本語対応）'},
   {id:'onnx-community/Qwen3-0.6B-Instruct-ONNX',label:'Qwen3 0.6B Instruct（実験）'},
   {id:'onnx-community/Qwen2.5-1.5B-Instruct',label:'Qwen2.5 1.5B（標準）'},
   {id:'onnx-community/SmolLM2-1.7B-Instruct',label:'SmolLM2 1.7B（標準）'},
@@ -91,7 +91,7 @@ function getModelDetails(modelId) {
     'onnx-community/SmolLM2-360M-Instruct': {country:'フランス',developer:'Hugging Face',focus:'軽量・日常的な指示',description:'小型ながら要約や簡単な会話などを狙ったモデル。'},
     'onnx-community/Qwen2.5-0.5B-Instruct': {country:'中国',developer:'Alibaba Cloud（Qwenチーム）',focus:'軽量・多言語',description:'小型Qwen。日本語を含む多言語の簡単な会話や指示に。'},
     'onnx-community/Qwen3-0.6B-ONNX': {country:'中国',developer:'Alibaba Cloud（Qwenチーム）',focus:'軽量・推論',description:'Qwen3世代の小型モデル。短い質問や推論タスクを試したい場合に。'},
-    'onnx-community/Qwen3-0.6B-DQ-ONNX': {country:'中国',developer:'Alibaba Cloud（Qwenチーム）',focus:'軽量・省メモリ',description:'Qwen3 0.6Bの量子化バリエーション。容量を抑えたい場合の候補。'},
+    'onnx-community/Qwen3-0.6B-DQ-ONNX': {country:'中国',developer:'Alibaba Cloud（Qwenチーム）',focus:'スマホ向け・日本語を含む多言語',description:'Qwen3 0.6Bを4bit系に量子化した軽量版。ONNX一式は約370MB。スマホでの日本語チャットを優先する場合の推奨候補。'},
     'onnx-community/Qwen3-0.6B-Instruct-ONNX': {country:'中国',developer:'Alibaba Cloud（Qwenチーム）',focus:'軽量・指示追従（実験）',description:'Qwen3 0.6BのONNX派生版。変換形式や動作互換性は要検証。'},
     'onnx-community/Qwen2.5-1.5B-Instruct': {country:'中国',developer:'Alibaba Cloud（Qwenチーム）',focus:'汎用・多言語',description:'小型モデルの中では比較的余裕があり、会話や文章作成向け。'},
     'onnx-community/SmolLM2-1.7B-Instruct': {country:'フランス',developer:'Hugging Face',focus:'汎用・文章生成',description:'SmolLM2シリーズの上位サイズ。軽さと応答品質のバランス型。'},
