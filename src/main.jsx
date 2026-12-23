@@ -1,6 +1,7 @@
 import React, { Component, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createRoot, createPortal } from 'react-dom/client';
 import './style.css';
+import '@fortawesome/fontawesome-free/css/all.min.css';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
