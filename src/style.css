@@ -566,3 +566,10 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]) {
 .chat-operation-status strong{font-size:10px;color:#e2defe;font-variant-numeric:tabular-nums;font-weight:600}
 .chat-operation-indicator{width:7px;height:7px;flex:none;border-radius:50%;background:#a99cff;box-shadow:0 0 10px #a99cff;animation:blink 1.2s infinite}
 @media(max-width:720px){.chat-operation-status{padding:6px 9px;font-size:9px}}
+
+
+/* Diagnostic log: one-tap copy on mobile */
+.message-error-details .diagnostic-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 6px;color:#aeb6c8;font-size:11px}
+.diagnostic-copy-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:7px 12px;border:1px solid #514b7d;border-radius:8px;background:#28243f;color:#d8d1ff;font:inherit;font-size:12px;font-weight:600;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.diagnostic-copy-button:active{background:#393257}
+.message-error-details pre{user-select:text;-webkit-user-select:text;overscroll-behavior:contain}
