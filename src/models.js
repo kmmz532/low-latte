@@ -103,7 +103,7 @@ export function getModelDetails(modelId) {
   const params = match ? Number(match[1]) * (match[2].toUpperCase() === 'M' ? 0.001 : 1) : null;
   const estimate = params == null ? null : params * 0.72 + 0.08;
   const format = n => n >= 1 ? n.toFixed(1) + ' GB' : Math.round(n * 1024) + ' MB';
-  const size = modelId.includes('LFM2.5-350M') ? '約294 MB（Q4重み）' : modelId.includes('TinySwallow') ? '約1.06 GB' : estimate == null ? '要確認' : format(Math.max(0.08, estimate * 0.82)) + '〜' + format(estimate * 1.18);
+  const size = modelId.includes('LFM2.5-350M') ? '約255 MB（Q4F16重み）' : modelId.includes('TinySwallow') ? '約1.06 GB' : estimate == null ? '要確認' : format(Math.max(0.08, estimate * 0.82)) + '〜' + format(estimate * 1.18);
   const quant = modelId.includes('q4f16') || modelId.includes('Qwen3-0.6B-ONNX') ? 'Q4 + FP16（設定）' : 'Q4（設定）';
   return { ...known, origin:known.country + '・' + known.developer, quant, size, estimateNote:'推定値。実際のダウンロード容量は配布ファイルにより異なります。' };
 }
