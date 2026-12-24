@@ -1,4 +1,5 @@
 import { pipeline, env, TextStreamer } from '@huggingface/transformers';
+import wllamaWasmUrl from '@wllama/wllama/esm/wasm/wllama.wasm?url';
 import { getDeviceProfile, getModelRuntimeAdvice, getPreferredInferenceBackend, probeWebGpuCompute } from './device-capabilities.js';
 import { createRetryingFetch, isDownloadNetworkError } from './retrying-fetch.js';
 
@@ -11,6 +12,12 @@ if (env.backends?.onnx) {
 }
 
 const pipelines = new Map();
+const ggufPipelines = new Map();
+const GGUF_CHAT_MODELS = {
+  'Sido/makellm-ja-char-75m-chat': { repo: 'Sido/makellm-ja-char-75m-chat', file: 'makellm-ja-char-75m-chat.f16.gguf', context: 256, maxTokens: 96 },
+  'Sido/makellm-ja-char-200m-chat': { repo: 'Sido/makellm-ja-char-200m-chat', file: 'makellm-ja-char-200m-chat.q8_0.gguf', context: 512, maxTokens: 128 },
+  'Sido/makellm-ja-spm-200m-2x-8k': { repo: 'Sido/makellm-ja-spm-200m-2x-8k', file: 'makellm-ja-spm-200m-2x-8k.q8_0.gguf', context: 8192, maxTokens: 192 }
+};
 let activeRequestId = null;
 const workerConsole = { ...console };
 function emitRuntimeLog(requestId, type, detail) {
