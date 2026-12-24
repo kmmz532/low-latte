@@ -71,9 +71,9 @@ export function getModelRuntimeAdvice(modelId, profile) {
 
 export function getPreferredInferenceBackend(modelId, profile, requested = 'auto') {
   if (requested && requested !== 'auto') return requested;
-  // The compact LFM2.5 model has a CPU-compatible Q4 artifact. On phones,
-  // prefer the isolated plain-WASM runtime to avoid fragile mobile GPU sessions.
-  if (profile?.isMobile && /(?:onnx-community|LiquidAI)\/LFM2\.5-350M-ONNX/i.test(modelId)) return 'wasm';
+  // Mobile is not a reason to disable WebGPU. Try the GPU whenever the API is
+  // available; the worker performs a real compute preflight and model loading
+  // before falling back to the isolated WASM runtime.
   return profile?.webgpuAvailable ? 'webgpu' : 'wasm';
 }
 
