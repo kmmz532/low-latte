@@ -236,6 +236,76 @@ if (env.backends?.onnx?.wasm) {
   if (isMobile) env.backends.onnx.wasm.numThreads = 1;
 }
 
+async function getWllamaPipeline(task, requestId) {
+  const key = task.id + ':' + task.model;
+  if (ggufPipelines.has(key)) return ggufPipelines.get(key);
+  const model = GGUF_CHAT_MODELS[task.model];
+  if (!model) throw new Error('未対応のGGUFモデルです: ' + task.model);
+  while (pipelines.size + ggufPipelines.size >= MAX_CACHED_PIPELINES) {
+    if (ggufPipelines.size) {
+      const oldest = ggufPipelines.keys().next().value;
+      const entry = ggufPipelines.get(oldest);
+      ggufPipelines.delete(oldest);
+      try { await entry.instance.exit(); } catch {}
+      self.postMessage({ type: 'unloaded', pipelineKey: oldest });
+    } else {
+      await disposePipeline(pipelines.keys().next().value);
+    }
+  }
+  emitGgufPhase(requestId, 'loading', 'GGUFランタイムを初期化しています');
+  const { Wllama } = await import('@wllama/wllama');
+  const instance = new Wllama({ default: wllamaWasmUrl });
+  const contextSize = DEVICE_PROFILE.isMobile ? Math.min(model.context, 4096) : model.context;
+  try {
+    await instance.loadModelFromHF({ repo: model.repo, file: model.file }, {
+      n_threads: DEVICE_PROFILE.isMobile ? 1 : undefined,
+      n_ctx: contextSize,
+      progressCallback: progress => {
+        const loaded = Number.isFinite(progress?.loaded) ? progress.loaded : 0;
+        const total = Number.isFinite(progress?.total) ? progress.total : 0;
+        self.postMessage({ requestId, type: 'progress', stage: 'download', device: 'wllama', progress: { status: 'progress', file: model.file, loaded, total, progress: total > 0 ? loaded / total * 100 : null } });
+        emitGgufPhase(requestId, 'download', total > 0 ? 'GGUFモデルをダウンロード中（' + Math.round(loaded / total * 100) + '%）' : 'GGUFモデルをダウンロード中');
+      }
+    });
+    const info = await instance.getLoadedContextInfo();
+    if (info && info.has_chat === false) throw new Error('このGGUFモデルにチャット用テンプレートがありません。');
+    const entry = { instance, contextSize, info };
+    ggufPipelines.set(key, entry);
+    emitRuntimeLog(requestId, 'gguf.runtime.ready', { model: task.model, runtime: 'wllama/llama.cpp', contextSize, webgpuAvailable: Boolean(instance.isSupportWebGPU?.()), architecture: info?.metadata?.general?.architecture || null });
+    return entry;
+  } catch (error) {
+    try { await instance.exit(); } catch {}
+    throw error;
+  }
+}
+
+function emitGgufPhase(requestId, stage, status) {
+  self.postMessage({ requestId, type: 'phase', stage, status, device: 'wllama' });
+}
+
+async function handleGgufChat(task, data, requestId, action) {
+  const key = task.id + ':' + task.model;
+  const entry = await getWllamaPipeline(task, requestId);
+  self.postMessage({ requestId, type: 'loaded', device: 'wllama', pipelineKey: key });
+  if (action === 'load') return;
+  emitGgufPhase(requestId, 'generating', 'GGUFモデルで日本語を生成しています');
+  let answer = '';
+  const messages = (Array.isArray(data.messages) ? data.messages : []).map(message => ({ role: message.role, content: typeof message.content === 'string' ? message.content : String(message.content ?? '') }));
+  await entry.instance.createChatCompletion({
+    messages,
+    max_tokens: Math.min(GGUF_CHAT_MODELS[task.model].maxTokens, Math.max(32, entry.contextSize - 64)),
+    temperature: 0.7,
+    top_p: 0.85,
+    top_k: 30,
+    stream: true,
+    onData: chunk => {
+      const choice = chunk?.choices?.[0];
+      const text = choice?.delta?.content ?? choice?.text ?? '';
+      if (text) { answer += text; self.postMessage({ requestId, type: 'chunk', text }); }
+    }
+  });
+  self.postMessage({ requestId, type: 'result', result: { answer: answer.trim(), thinking: '' } });
+}
 async function disposePipeline(key) {
   const entry = pipelines.get(key);
   if (!entry) return;
