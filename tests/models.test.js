@@ -23,6 +23,24 @@ test('recommended mobile chat model is the Japanese-capable edge model', () => {
   assert.match(profile.description, /約294MB/);
 });
 
+test('Diffusers.js generation tasks are catalogued with their model licenses and sizes', () => {
+  const expected = [
+    ['image-generate', 'prism-ml/bonsai-image-ternary-4B-mlx-2bit', '約3.9 GB', /Apache-2\.0/],
+    ['video-generate', 'Wan-AI/Wan2.1-T2V-1.3B-Diffusers', '約6.7 GB', /Apache-2\.0/],
+    ['music-generate', 'ACE-Music/acestep-v15-xl-turbo-diffusers', '約10.8 GB', /MIT/]
+  ];
+  for (const [taskId, modelId, size, license] of expected) {
+    const task = TASKS.find(item => item.id === taskId);
+    assert.ok(task, taskId);
+    assert.equal(task.model, modelId);
+    assert.ok(GROUPS.includes(task.group));
+    assert.equal(MODEL_OPTIONS[taskId][0].id, modelId);
+    const details = getTaskModelDetails(modelId, taskId);
+    assert.equal(details.size, size);
+    assert.match(details.description, license);
+  }
+});
+
 test('task model details provide useful information for native speech', () => {
   const details = getTaskModelDetails('native-ja', 'audio-speech');
   assert.equal(details.size, '追加DLなし');
