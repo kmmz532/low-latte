@@ -36,6 +36,7 @@ export const MODEL_OPTIONS = {
   {id:'onnx-community/Qwen2.5-1.5B-Instruct',label:'Qwen2.5 1.5B（標準）'},
   {id:'onnx-community/SmolLM2-1.7B-Instruct',label:'SmolLM2 1.7B（標準）'},
   {id:'onnx-community/Llama-3.2-1B-Instruct-q4f16',label:'Llama 3.2 1B（多言語・量子化）'},
+  {id:'onnx-community/granite-4.0-350m-ONNX-web',label:'IBM Granite 4.0 350M（多言語・日本語対応・WebGPU）'},
   {id:'onnx-community/granite-4.0-1b-ONNX-web',label:'IBM Granite 4.0 1B（多言語・珍しい）'},
   {id:'onnx-community/Apertus-v1.1-1.5B-Instruct-ONNX',label:'Apertus 1.5B（多言語・研究向け）'},
   {id:'onnx-community/LFM2-2.6B-ONNX',label:'Liquid LFM2 2.6B（高性能・大容量）'},
@@ -127,8 +128,8 @@ export function getModelDetails(modelId) {
   const params = match ? Number(match[1]) * (match[2].toUpperCase() === 'M' ? 0.001 : 1) : null;
   const estimate = params == null ? null : params * 0.72 + 0.08;
   const format = n => n >= 1 ? n.toFixed(1) + ' GB' : Math.round(n * 1024) + ' MB';
-  const size = modelId.includes('llm-jp-3-150m') ? '約159 MB（WebGPU Q4F16）/ 約268 MB（Q4）' : modelId.includes('hourai2.5-90m') ? '重み形式・容量は要確認' : modelId.includes('makellm-ja-char-75m') ? '約150 MB（GGUF F16）' : modelId.includes('makellm-ja-char-200m') ? '約232 MB（GGUF Q8_0）' : modelId.includes('makellm-ja-spm-200m') ? '約135 MB（GGUF Q4_0）/ 約254 MB（Q8）' : modelId.includes('LFM2.5-350M') ? '約255 MB（WebGPU Q4F16）/ 約294 MB（WASM Q4）' : modelId.includes('LFM2.5-1.2B-JP') ? '約744 MB（WebGPU Q4F16）' : modelId.includes('TinySwallow') ? '約1.06 GB' : estimate == null ? '要確認' : format(Math.max(0.08, estimate * 0.82)) + '〜' + format(estimate * 1.18);
-  const quant = modelId.includes('q4f16') || modelId.includes('Qwen3-0.6B-ONNX') ? 'Q4 + FP16（設定）' : 'Q4（設定）';
+  const size = modelId.includes('granite-4.0-350m') ? '約350 MB（WebGPU Q4F16）' : modelId.includes('llm-jp-3-150m') ? '約159 MB（WebGPU Q4F16）/ 約268 MB（Q4）' : modelId.includes('hourai2.5-90m') ? '重み形式・容量は要確認' : modelId.includes('makellm-ja-char-75m') ? '約150 MB（GGUF F16）' : modelId.includes('makellm-ja-char-200m') ? '約232 MB（GGUF Q8_0）' : modelId.includes('makellm-ja-spm-200m') ? '約135 MB（GGUF Q4_0）/ 約254 MB（Q8）' : modelId.includes('LFM2.5-350M') ? '約255 MB（WebGPU Q4F16）/ 約294 MB（WASM Q4）' : modelId.includes('LFM2.5-1.2B-JP') ? '約744 MB（WebGPU Q4F16）' : modelId.includes('TinySwallow') ? '約1.06 GB' : estimate == null ? '要確認' : format(Math.max(0.08, estimate * 0.82)) + '〜' + format(estimate * 1.18);
+  const quant = modelId.includes('q4f16') || modelId.includes('Qwen3-0.6B-ONNX') || modelId.includes('granite-4.0-350m') ? 'Q4 + FP16（設定）' : 'Q4（設定）';
   return { ...known, origin:known.country + '・' + known.developer, quant, size, estimateNote:'推定値。実際のダウンロード容量は配布ファイルにより異なります。' };
 }
 
@@ -197,7 +198,7 @@ export function getTaskModelDetails(modelId, taskId) {
 
 export function getChatModelProfile(model) {
   const id = model.id;
-  const japanese = /tinyswallow|qwen|lfm2\.5|llm-jp|hourai|makellm/i.test(id);
+  const japanese = /tinyswallow|qwen|lfm2\.5|llm-jp|hourai|makellm|granite-4\.0-350m/i.test(id);
   const experimental = /Instruct-ONNX|DQ-ONNX|OpenELM|Apertus|granite|hourai|makellm/i.test(id);
   const params = id.match(/(\d+(?:\.\d+)?)([BM])/i);
   const size = params ? Number(params[1]) * (params[2].toUpperCase() === 'M' ? 1 : 1000) : 9999;
