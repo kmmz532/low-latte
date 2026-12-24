@@ -26,6 +26,8 @@ npm run preview
 
 ## AIタスク
 
+画像生成ではサイズ（512 / 768 / 1024）を選べます。シード値を指定すると同じ条件で再生成しやすくなり、空欄の場合はランダムなシードを使います。生成結果にはシード値を表示し、次回入力へ再利用できます。
+
 - Text generation / chat
 - Summarization
 - Sentiment analysis
