@@ -115,7 +115,7 @@ export async function probeWebGpuCompute(navigatorLike = {}) {
 
     const lost = await Promise.race([
       lostPromise.then(info => ({ lost: true, info })),
-      Promise.resolve({ lost: false })
+      new Promise(resolve => setTimeout(() => resolve({ lost: false }), 0))
     ]);
     if (lost.lost) {
       return {
