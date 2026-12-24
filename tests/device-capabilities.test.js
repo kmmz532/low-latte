@@ -108,15 +108,17 @@ test('WebGPU probe reports unavailable adapter and destroys failed devices', asy
 });
 
 
-test('GGUF and unsupported Safetensors chat candidates are blocked from Transformers.js', () => {
+test('makellm uses the GGUF runtime while unsupported Hourai Safetensors stays blocked', () => {
   const mobile = getDeviceProfile({ userAgent: 'Android', deviceMemory: 8, hardwareConcurrency: 8 });
   const makellm = getModelRuntimeAdvice('Sido/makellm-ja-spm-200m-2x-8k', mobile);
-  assert.equal(makellm.compatible, false);
-  assert.equal(makellm.level, 'unsupported');
-  assert.match(makellm.reason, /GGUF/);
+  assert.equal(makellm.compatible, true);
+  assert.equal(makellm.runtime, 'wllama');
+  assert.equal(makellm.level, 'caution');
+  assert.match(makellm.reason, /SentencePiece/);
   const hourai = getModelRuntimeAdvice('WariHima/hourai2.5-90m-base-ja', mobile);
   assert.equal(hourai.compatible, false);
   assert.equal(hourai.level, 'unsupported');
   assert.match(hourai.reason, /Safetensors/);
+  assert.equal(getModelRuntimeAdvice('Sido/makellm-ja-char-75m-chat', mobile).compatible, true);
   assert.equal(getModelRuntimeAdvice('onnx-community/llm-jp-3-150m-instruct3-ONNX', mobile).compatible, true);
 });
