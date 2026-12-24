@@ -41,6 +41,22 @@ test('Diffusers.js generation tasks are catalogued with their model licenses and
   }
 });
 
+test('Japanese model metadata identifies domestic models and their size', () => {
+  const japanese = getModelDetails('onnx-community/llm-jp-3-150m-instruct3-ONNX');
+  assert.equal(japanese.country, '日本');
+  assert.match(japanese.developer, /LLM-jp/);
+  assert.match(japanese.size, /159 MB/);
+
+  const foreign = getModelDetails('onnx-community/Qwen2.5-0.5B-Instruct');
+  assert.equal(foreign.country, '中国');
+  assert.match(foreign.developer, /Alibaba/);
+
+  const speech = getTaskModelDetails('irodori-tts-500m-v3', 'audio-speech');
+  assert.equal(speech.country, '日本');
+  assert.match(speech.developer, /Aratako/);
+  assert.match(speech.size, /1.26 GB/);
+});
+
 test('task model details provide useful information for native speech', () => {
   const details = getTaskModelDetails('native-ja', 'audio-speech');
   assert.equal(details.size, '追加DLなし');
