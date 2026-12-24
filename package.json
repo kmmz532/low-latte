@@ -4,11 +4,13 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
-    "build": "vite build",
+    "dev": "npm run build:wasm-worker && vite --host 0.0.0.0",
+    "build": "npm run build:wasm-worker && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test",
-    "prebuild": "node scripts/copy-onnx-wasm.js"
+    "prebuild": "node scripts/copy-onnx-wasm.js",
+    "predev": "node scripts/copy-onnx-wasm.js",
+    "build:wasm-worker": "vite build --config vite.wasm-worker.config.js"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.7.2",
