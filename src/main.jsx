@@ -119,7 +119,7 @@ function HelpTip({ children, label = '説明を表示' }) {
       onPointerLeave={event => { if (event.pointerType === 'mouse' || event.pointerType === 'pen') scheduleHoverClose(); }}
       onFocus={() => { cancelHoverClose(); setOpen(true); }}
       onBlur={event => { if (!contentRef.current?.contains(event.relatedTarget)) scheduleHoverClose(); }}
-      onClick={() => setOpen(value => !value)}>
+      onClick={() => setOpen(true)}>
       <Icon name="fa-question" />
     </button>
     {open && position && createPortal(
