@@ -1,5 +1,13 @@
 # Lumo AIモデル拡張調査（2026-12）
 
+## 実装状況
+
+- [x] 画像生成（Diffusers.js / Bonsai Image）: UI・専用Worker・GPU事前チェック・進捗・保存を実装。CI確認待ち。
+- [x] 動画生成（Wan 2.1）: 実験UI・専用Worker経路を追加。MP4書き出しと実機互換性は未検証。
+- [x] 音楽生成（ACE-Step）: 実験UI・専用Worker経路を追加。長時間モデルロードと実機推論は未検証。
+- [ ] 日本語AI音声合成（Irodori-TTS）: ONNX一式・専用ランタイム・Tokenizerの分離統合が必要。次段階で実装する。
+- [ ] 実機でのGPUメモリ・速度・WebCodecs検証。
+
 この文書は、Lumoに追加するモデルを「モデルカードがある」だけで採用せず、公開重み・ライセンス・ブラウザ実行方式・端末負荷を確認するための調査台帳です。ここに記載した候補は、Lumoへの統合・実機動作を完了したことを意味しません。
 
 ## チャットモデル
@@ -22,26 +30,53 @@
 - makellm-ja-spm 238M GGUF（Tokenizer経路に注意）
 - これらは既存カタログ・ランタイムの対応状況を再確認してから比較評価する。
 
-## 画像生成
+## 画像・動画・音楽生成 — 初期統合済み
 
-### SD-Turbo ONNX WebGPU — PC向けの先行候補
+### Diffusers.js
 
-- 配布元: `gizza-ai/sd-turbo-web`
-- 基盤モデル: Stability AI SD-Turbo
-- 実行: ONNX Runtime Web + WebGPU
-- 512×512、1ステップの構成。量子化版は約1.65 GiB、FP16版は約2.4 GiB。
-- ライセンス: Stability AI Community License。元モデルのAcceptable Use Policyも適用される。
-- 注意: 画像分類・画像説明とは別の拡散モデル実行パイプラインが必要。モデル容量とGPUメモリのため、モバイルでは初期対象にしない。
+- npm: `@huggingface/diffusers@0.0.1-preview.2`（完全固定）
+- ライブラリ: Apache-2.0。プレビュー版のためAPI変更に備えてバージョンを固定。
+- 専用Worker `src/generation.worker.js` で実行し、既存Transformers.jsチャットWorkerとは分離。
+- 実行前に各Pipelineの `checkAvailability` を呼び、対応しないGPUではモデルをダウンロードしない。
+- 初回ロードはユーザー操作時のみ。進捗を表示し、CPU offloadを有効にしてピークGPUメモリを抑える。終了・モデル切替時は `dispose()`。
+- 生成重みは数GB規模。現時点の生成機能はPCのWebGPU対応Chromiumブラウザ向けとし、スマートフォンでは実行前にブロックする。
 
-参照: https://huggingface.co/gizza-ai/sd-turbo-web
+### 画像生成 — Bonsai Image
 
-### Diffusers.js — 将来の画像・動画・音楽生成ランタイム候補
+- モデル: `prism-ml/bonsai-image-ternary-4B-mlx-2bit`
+- ライセンス: Apache-2.0
+- 初回ダウンロード目安: 約3.9 GB
+- 1024×1024、4ステップのテキストから画像生成。
+- Diffusers.js公式の対応モデル一覧に掲載されているモデルを使用。GPUバッファ上限の事前チェックを利用する。
+- 量子化モデルでも実行時GPUメモリはダウンロードサイズと一致しないため、実機の負荷検証が必要。
 
-- JavaScript + WebGPUで画像・動画・音楽の拡散モデルを実行するライブラリ。
-- 現時点ではpreview扱い。モデルによっては数GB級で、実行可能なGPU・ブラウザ機能に依存する。
-- Lumoの既存Transformers.js/ONNX処理へ混ぜず、専用Worker・独立したモデルキャッシュ・GPUメモリ予算を持つ別ランタイムとして評価する。
+### 動画生成 — Wan 2.1 1.3B
 
-参照: https://github.com/huggingface/diffusers.js
+- モデル: `Wan-AI/Wan2.1-T2V-1.3B-Diffusers`
+- ライセンス: Apache-2.0
+- 初回ダウンロード目安: 約6.7 GB
+- 低解像度・短尺の実験設定で追加。非常に高負荷で、PCでもGPUによっては失敗する可能性がある。
+- MP4書き出しにはWebCodecs対応が必要。ブラウザ・GPUごとの実機検証は未完了。
+
+### 音楽生成 — ACE-Step 1.5 XL Turbo
+
+- モデル: `ACE-Music/acestep-v15-xl-turbo-diffusers`
+- ライセンス: MIT
+- 初回ダウンロード目安: 約10.8 GB
+- テキスト説明と任意の歌詞から20秒の音楽を生成する実験機能。
+- 非常に大きいため、モデル取得前の対応チェックと明示的なユーザー操作を必須にする。
+
+### 過去候補の訂正: SD-Turbo ONNX Web
+
+- `gizza-ai/sd-turbo-web` は変換手順・レシピであり、完成済みのONNX重みが公開されていることは確認できない。
+- したがって、Lumoの実装候補からは外す。Diffusers.jsの公式対応モデルを優先する。
+
+参照:
+- https://huggingface.co/blog/diffusersjs
+- https://github.com/huggingface/diffusers.js
+- https://huggingface.co/prism-ml/bonsai-image-ternary-4B-mlx-2bit
+- https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B-Diffusers
+- https://huggingface.co/ACE-Music/acestep-v15-xl-turbo-diffusers
 
 ## 音声生成（TTS）
 
