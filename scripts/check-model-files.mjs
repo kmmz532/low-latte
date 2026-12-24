@@ -23,7 +23,7 @@ async function inspectModel(modelId) {
   let lastError;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      response = await fetch(url, { headers: { 'user-agent': 'Lumo-Model-File-Check/1.1' } });
+      response = await fetch(url, { headers: { 'user-agent': 'Lumo-Model-File-Check/1.2' } });
       if (response.status !== 429 && response.status < 500) break;
     } catch (error) {
       lastError = error;
