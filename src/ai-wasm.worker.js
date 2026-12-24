@@ -1,4 +1,5 @@
 import { pipeline, env, TextStreamer } from '@huggingface/transformers-v4';
+import { createRetryingFetch } from './retrying-fetch.js';
 
 // This worker owns an isolated ONNX Runtime instance. Configure the full CPU
 // WASM build before the first pipeline/session is created; the WebGPU worker
@@ -6,6 +7,9 @@ import { pipeline, env, TextStreamer } from '@huggingface/transformers-v4';
 env.allowLocalModels = false;
 env.useBrowserCache = true;
 env.useWasmCache = true;
+if (typeof env.fetch === 'function' && !env.fetch.__lumoRetryingFetch) {
+  env.fetch = createRetryingFetch(env.fetch, detail => self.postMessage({ type: 'runtime-log', entry: { at: new Date().toISOString(), type: 'model.fetch.retry', detail } }));
+}
 env.backends.onnx.wasm.numThreads = 1;
 env.backends.onnx.wasm.wasmPaths = {
   mjs: new URL('../onnx-runtime-v4/ort-wasm-simd-threaded.mjs', self.location.href).href,
