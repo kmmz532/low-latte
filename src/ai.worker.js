@@ -285,7 +285,7 @@ async function getPipeline(task, requestId, preferredDevice) {
       let instance;
       if (isPlamoTranslate || isLfm25) {
         // LFM2.5はTransformers.js v4のLFM2実装・ONNX演算子対応を使う。
-        // WASM fallbackではGatherBlockQuantizedを含まないQ4F32を選び、CPU EPの未対応演算を避ける。
+        // WASM fallbackではCPU向けのQ4モデルと通常WASMランタイムを組み合わせる。
         // PLaMoも既存v3とは分離してv4で実行する。
         const transformersV4 = await import('@huggingface/transformers-v4');
         runtimeEnv = transformersV4.env;
