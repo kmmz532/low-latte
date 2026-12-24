@@ -119,7 +119,6 @@ export function getModelDetails(modelId) {
     'onnx-community/granite-4.0-1b-ONNX-web': {country:'アメリカ',developer:'IBM',focus:'汎用・業務タスク',description:'IBM Graniteシリーズの小型モデル。業務文書や指示処理の候補。'},
     'onnx-community/Apertus-v1.1-1.5B-Instruct-ONNX': {country:'スイス',developer:'Swiss AI Initiative（ETH Zürich・EPFL等）',focus:'多言語・研究',description:'スイスの研究機関を中心に開発されたオープンな多言語モデル。'},
     'onnx-community/LFM2-2.6B-ONNX': {country:'アメリカ',developer:'Liquid AI',focus:'汎用・高容量',description:'Liquid AIの大きめのモデル。端末メモリに余裕がある場合向け。'},
-    'onnx-community/sarashina2.2-0.5b-instruct-v0.1-ONNX': {country:'日本',developer:'SB Intuitions',focus:'日本語特化',description:'日本語タスクを重視して学習された国産の小型モデル。'},
     'onnx-community/TinySwallow-1.5B-Instruct-ONNX': {country:'日本',developer:'Sakana AI・Swallowチーム',focus:'日本語強化',description:'Qwen系を土台に日本語データで強化した小型モデル。'},
     'onnx-community/Qwen2-0.5B-Instruct-ONNX': {country:'中国',developer:'Alibaba Cloud（Qwenチーム）',focus:'軽量・多言語（旧世代）',description:'Qwen2世代の小型モデル。新しいQwen系との比較用にも。'}
   };
