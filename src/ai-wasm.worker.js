@@ -20,6 +20,7 @@ self.addEventListener('message', async event => {
   active = true;
   const { requestId, task, data = {} } = event.data || {};
   const send = (type, payload = {}) => self.postMessage({ requestId, type, ...payload });
+  let lastProgress = null;
   try {
     send('phase', { stage: 'loading', status: 'WASM専用ランタイムを初期化しています', device: 'wasm' });
     const isLfm25 = /(?:onnx-community|LiquidAI)\/LFM2\.5-/i.test(task.model);
@@ -28,6 +29,13 @@ self.addEventListener('message', async event => {
       device: 'wasm',
       dtype,
       progress_callback: progress => {
+        lastProgress = progress ? {
+          status: progress.status || null,
+          file: progress.file || progress.name || null,
+          loaded: Number.isFinite(progress.loaded) ? progress.loaded : null,
+          total: Number.isFinite(progress.total) ? progress.total : null,
+          progress: Number.isFinite(progress.progress) ? progress.progress : null
+        } : null;
         const stage = progress?.status === 'progress' || progress?.status === 'initiate'
           ? 'download'
           : progress?.status === 'ready' ? 'ready' : 'loading';
@@ -69,6 +77,7 @@ self.addEventListener('message', async event => {
         model: task?.model || null,
         phase: 'wasm-isolated-worker',
         device: 'wasm',
+        lastProgress,
         dtype: 'q4',
         wasmRuntime: env.backends.onnx.wasm.wasmPaths,
         error: { name: error?.name || 'Error', message: error?.message || String(error), stack: error?.stack || null }
