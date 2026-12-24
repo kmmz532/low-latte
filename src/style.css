@@ -605,3 +605,16 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]) {
 .chat-model-compatibility.is-caution { color: var(--warning, #d6a64a); }
 
 .model-origin{font-size:10px;line-height:1.6;color:#9ca5b7;overflow-wrap:anywhere}.model-origin::first-letter{color:#c5bcff}
+
+
+/* Diffusers.js generation workbench */
+.generation-input-area{padding:18px;display:flex;flex-direction:column;gap:12px}
+.generation-prompt-label{display:flex;flex-direction:column;gap:8px;color:#aeb5c5;font-size:11px}
+.generation-input-area .input-area{min-height:150px;border:1px solid #303646;border-radius:10px;background:#171b25}
+.generation-lyrics{display:block;width:100%;min-height:100px;resize:vertical;border:1px solid #303646;border-radius:10px;background:#171b25;color:#e6e7ef;padding:12px;font:12px/1.7 inherit}
+.generation-notice{margin:0;color:#929bb0;font-size:10px;line-height:1.7}
+.generated-media{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:16px}
+.generated-media img,.generated-media video{display:block;max-width:100%;max-height:68dvh;object-fit:contain;border:1px solid #34394a;border-radius:10px;background:#080a0e}
+.generated-media .secondary-button,.generated-audio .secondary-button{display:inline-flex;align-items:center;text-decoration:none}
+.generated-audio audio{max-width:100%}
+@media(max-width:720px){.generation-input-area{padding:12px;gap:10px}.generation-input-area .input-area{min-height:135px}.generated-media{padding:12px}.generated-media img,.generated-media video{max-height:52dvh}}
