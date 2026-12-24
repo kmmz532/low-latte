@@ -23,7 +23,7 @@ async function inspectModel(modelId) {
   let lastError;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      response = await fetch(url, { headers: { 'user-agent': 'Lumo-Model-File-Check/1.2' } });
+      response = await fetch(url, { headers: { 'user-agent': 'Lumo-Model-File-Check/1.3' } });
       if (response.status !== 429 && response.status < 500) break;
     } catch (error) {
       lastError = error;
@@ -73,9 +73,11 @@ for (let i = 0; i < modelIds.length; i += 4) {
 }
 
 for (const result of results) {
-  if (result.status === 'pass') console.log('PASS ' + result.modelId + ' (' + result.fileCount + ' files)');
-  else if (result.status === 'missing') {
-    console.error('MISSING ' + result.modelId + '\n  - ' + result.errors.join('\n  - '));
+  // 1モデル分を1回の出力にまとめ、並列取得時のログ行の混在を防ぐ。
+  if (result.status === 'pass') {
+    console.log('PASS ' + result.modelId + ' (' + result.fileCount + ' files)');
+  } else if (result.status === 'missing') {
+    console.error(['MISSING ' + result.modelId, ...result.errors.map(error => '  - ' + error)].join('\n'));
   } else {
     console.warn('WARN ' + result.modelId + ': ' + result.reason + '（ファイル不足とは判定しません）');
   }
