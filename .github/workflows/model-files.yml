@@ -9,6 +9,8 @@ on:
     paths:
       - 'src/models.js'
       - 'scripts/check-model-files.mjs'
+      - 'scripts/model-file-rules.mjs'
+      - 'tests/model-file-rules.test.js'
       - '.github/workflows/model-files.yml'
 
 permissions:
