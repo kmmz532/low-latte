@@ -295,6 +295,13 @@ async function getPipeline(task, requestId, preferredDevice) {
         runtimeEnv.allowLocalModels = false;
         runtimeEnv.useBrowserCache = true;
         runtimeEnv.useWasmCache = true;
+        // v4のAsyncify WASMもCDNではなく、同梱した同一オリジン版を使う。
+        if (runtimeEnv.backends?.onnx?.wasm) {
+          runtimeEnv.backends.onnx.wasm.wasmPaths = {
+            mjs: new URL('../onnx-runtime-v4/ort-wasm-simd-threaded.asyncify.mjs', self.location.href).href,
+            wasm: new URL('../onnx-runtime-v4/ort-wasm-simd-threaded.asyncify.wasm', self.location.href).href
+          };
+        }
         if (runtimeEnv.backends?.onnx?.wasm && isMobile) {
           runtimeEnv.backends.onnx.wasm.numThreads = 1;
         }
