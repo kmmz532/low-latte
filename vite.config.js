@@ -30,7 +30,7 @@ export default defineConfig({
       },
       workbox: {
         cleanupOutdatedCaches: true,
-        globIgnores: ['**/assets/transformers-v4-*.js'],
+        globIgnores: ['**/assets/transformers-v4-*.js', '**/ai-wasm-worker/ai-wasm.worker.js'],
         navigateFallback: 'index.html',
         globPatterns: ['**/*.{js,css,html,svg,webmanifest,woff2}'],
         runtimeCaching: [
