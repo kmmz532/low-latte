@@ -3,8 +3,11 @@ import { DiffusionPipeline, Generator, WanPipeline, AceStepPipeline, export_to_v
 let activePipeline = null;
 let activeModelId = null;
 let queue = Promise.resolve();
+let currentStage = 'idle';
+let lastAvailability = null;
 
 function phase(requestId, stage, status, extra = {}) {
+  currentStage = stage;
   self.postMessage({ requestId, type: 'phase', stage, status, device: 'webgpu', ...extra });
 }
 
@@ -41,6 +44,7 @@ async function getPipeline(task, requestId) {
 
   phase(requestId, 'checking', 'GPUとモデルの対応状況を確認しています');
   const availability = await Pipeline.checkAvailability(task.model);
+  lastAvailability = availability || null;
   if (!availability?.ok) {
     throw new Error(availability?.reason || 'このGPUまたはブラウザは選択した生成モデルに対応していません。モデルはダウンロードしていません。');
   }
@@ -88,10 +92,11 @@ async function generate(message) {
     let result;
 
     if (task.id === 'image-generate') {
+      const resolution = [512, 768, 1024].includes(Number(data.resolution)) ? Number(data.resolution) : 512;
       const { images } = await pipe({
         prompt,
-        height: 1024,
-        width: 1024,
+        height: resolution,
+        width: resolution,
         num_inference_steps: 4,
         generator: seedGenerator(),
         progress_callback: progressCallback
@@ -103,7 +108,8 @@ async function generate(message) {
         mimeType: 'image/png',
         filename: 'lumo-generated-image.png',
         width: images[0].width,
-        height: images[0].height
+        height: images[0].height,
+        width: images[0].width
       };
     } else if (task.id === 'video-generate') {
       const { frames } = await pipe({
@@ -150,14 +156,32 @@ async function generate(message) {
     self.postMessage({ requestId, type: 'result', result });
     phase(requestId, 'complete', '生成が完了しました');
   } catch (error) {
+    const technicalMessage = error?.message || String(error);
+    const memoryFailure = /out of memory|memory allocation|allocation failed|buffer.{0,30}(?:limit|size)|maxBufferSize|device lost|device was lost/i.test(technicalMessage);
+    const friendlyMessage = memoryFailure
+      ? 'GPUメモリまたはGPUバッファの上限に達しました。画像サイズを512×512に下げ、他のGPUを使うアプリやタブを閉じて再試行してください。モデルのダウンロードが完了していても、生成時のメモリは別途必要です。'
+      : technicalMessage;
     self.postMessage({
       requestId,
       type: 'error',
-      error: error?.message || String(error),
+      error: friendlyMessage,
       errorName: error?.name || 'Error',
-      errorCode: error?.code ?? null
+      errorCode: error?.code ?? null,
+      diagnostic: {
+        source: 'generation-worker',
+        task: { id: task?.id || null, model: task?.model || null },
+        stage: currentStage,
+        technicalMessage,
+        memoryFailure,
+        availability: lastAvailability,
+        environment: {
+          userAgent: self.navigator?.userAgent || null,
+          webgpu: Boolean(self.navigator?.gpu)
+        }
+      }
     });
     if (activePipeline) await disposePipeline();
+    currentStage = 'idle';
   }
 }
 
