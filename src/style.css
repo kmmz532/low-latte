@@ -618,3 +618,11 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]) {
 .generated-media .secondary-button,.generated-audio .secondary-button{display:inline-flex;align-items:center;text-decoration:none}
 .generated-audio audio{max-width:100%}
 @media(max-width:720px){.generation-input-area{padding:12px;gap:10px}.generation-input-area .input-area{min-height:135px}.generated-media{padding:12px}.generated-media img,.generated-media video{max-height:52dvh}}
+
+
+/* Model library: show key metadata directly instead of hiding it in a tooltip. */
+.model-meta{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:3px;max-width:900px}
+.model-meta span{display:inline-flex;align-items:center;min-height:22px;padding:3px 7px;border:1px solid #30384a;border-radius:6px;background:#1a202c;color:#aeb8ca;font-size:9px;line-height:1.45}
+.model-meta span:nth-child(2){color:#c8c0ff;border-color:#403a65;background:#24213a}
+.model-meta span:nth-child(3){color:#b5e0c8;border-color:#2b4a3d;background:#192b25}
+@media(max-width:720px){.model-meta{gap:4px}.model-meta span{font-size:9px;padding:3px 6px}}
