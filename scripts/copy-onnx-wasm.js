@@ -25,7 +25,7 @@ for (const file of files) {
 // GatherBlockQuantizedのCPUカーネルを含まないため、WASM fallback用に
 // 同一バージョンの通常WASMランタイム一式も同梱する。
 mkdirSync(v4TargetDir, { recursive: true });
-for (const file of ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) {
+for (const file of ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm', 'ort-wasm-simd-threaded.asyncify.mjs', 'ort-wasm-simd-threaded.asyncify.wasm']) {
   const source = join(v4SourceDir, file);
   const target = join(v4TargetDir, file);
   if (!existsSync(source)) {
