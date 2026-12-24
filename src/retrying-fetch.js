@@ -19,7 +19,7 @@ export function createRetryingFetch(fetchImpl = globalThis.fetch, onRetry = () =
   const maxRetries = Number.isInteger(options.maxRetries) ? Math.max(0, options.maxRetries) : 2;
   const wait = options.wait || (ms => new Promise(resolve => setTimeout(resolve, ms)));
 
-  return async (input, init = {}) => {
+  const retryingFetch = async (input, init = {}) => {
     const method = String(init.method || input?.method || 'GET').toUpperCase();
     if (method !== 'GET' && method !== 'HEAD') return fetchImpl(input, init);
 
@@ -40,4 +40,6 @@ export function createRetryingFetch(fetchImpl = globalThis.fetch, onRetry = () =
       }
     }
   };
+  Object.defineProperty(retryingFetch, '__lumoRetryingFetch', { value: true });
+  return retryingFetch;
 }
