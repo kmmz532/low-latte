@@ -41,6 +41,19 @@ test('Diffusers.js generation tasks are catalogued with their model licenses and
   }
 });
 
+test('Granite 4.0 350M is catalogued as a Japanese-capable WebGPU model', () => {
+  const id = 'onnx-community/granite-4.0-350m-ONNX-web';
+  const model = MODEL_OPTIONS.chat.find(item => item.id === id);
+  assert.ok(model);
+  const profile = getChatModelProfile(model);
+  assert.equal(profile.japanese, true);
+  assert.equal(profile.country, 'アメリカ');
+  assert.equal(profile.developer, 'IBM');
+  assert.match(profile.size, /350 MB/);
+  assert.match(profile.quant, /FP16/);
+  assert.match(profile.description, /Apache-2\.0/);
+});
+
 test('Japanese model metadata identifies domestic models and their size', () => {
   const japanese = getModelDetails('onnx-community/llm-jp-3-150m-instruct3-ONNX');
   assert.equal(japanese.country, '日本');
