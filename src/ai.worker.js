@@ -1,6 +1,6 @@
 import { pipeline, env, TextStreamer } from '@huggingface/transformers';
 import { getDeviceProfile, getModelRuntimeAdvice, getPreferredInferenceBackend, probeWebGpuCompute } from './device-capabilities.js';
-import { createRetryingFetch } from './retrying-fetch.js';
+import { createRetryingFetch, isDownloadNetworkError } from './retrying-fetch.js';
 
 env.allowLocalModels = false;
 env.useBrowserCache = true;
@@ -175,6 +175,21 @@ function createModelLoadError(task, webgpuError, wasmError, phase, loadContext =
       online: self.navigator?.onLine ?? null
     }
   };
+  const downloadNetworkError = [webgpuError, wasmError].find(isDownloadNetworkError);
+  if (downloadNetworkError && phase === 'download' && loadContext.lastProgress?.status !== 'done') {
+    const progress = loadContext.lastProgress;
+    diagnostic.failure = {
+      category: 'model-download-network',
+      stage: 'モデルファイルのダウンロード',
+      summary: 'モデルファイルの取得中にネットワーク接続が切断されました。WebGPU/WASMの演算処理ではありません。',
+      file: progress?.file || null,
+      loadedBytes: progress?.loaded ?? null,
+      totalBytes: progress?.total ?? null,
+      progressPercent: progress?.progress ?? null,
+      backendFallbackUseful: false,
+      certainty: 'ダウンロード中の通信エラー'
+    };
+  }
   const isNumericRuntimeFailure = [webgpuError, wasmError].filter(Boolean).some(error =>
     typeof error === 'number' || (typeof error?.message === 'string' && /^\d+$/.test(error.message))
   );
@@ -472,6 +487,16 @@ async function getPipeline(task, requestId, preferredDevice) {
   } catch (error) {
     if (error?.name === 'AbortError') throw error;
     const webgpuError = device === 'webgpu' ? error : null;
+    if (device === 'webgpu' && isDownloadNetworkError(error) && lastProgress?.status !== 'done') {
+      // モデル取得中の通信エラーは実行バックエンドの問題ではない。
+      // WASMへ切り替えて同じ巨大ファイルを再取得する無駄を避ける。
+      throw createModelLoadError(task, webgpuError, null, 'download', {
+        ...loadContext,
+        failedDevice: 'download',
+        lastProgress,
+        elapsedMs: Date.now() - loadContext.startedAt
+      }, ['webgpu-download'], activeRuntimeEnv, activeRuntimeName);
+    }
     if (device === 'webgpu') {
       // WebGPU失敗時はWASMも試し、両方の原因を診断情報として保持する。
       device = 'wasm';
