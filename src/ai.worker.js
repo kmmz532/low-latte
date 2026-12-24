@@ -1,5 +1,6 @@
 import { pipeline, env, TextStreamer } from '@huggingface/transformers';
 import { getDeviceProfile, getModelRuntimeAdvice, getPreferredInferenceBackend } from './device-capabilities.js';
+import { createRetryingFetch } from './retrying-fetch.js';
 
 env.allowLocalModels = false;
 env.useBrowserCache = true;
@@ -326,6 +327,9 @@ async function getPipeline(task, requestId, preferredDevice) {
         runtimeEnv.allowLocalModels = false;
         runtimeEnv.useBrowserCache = true;
         runtimeEnv.useWasmCache = true;
+        if (typeof runtimeEnv.fetch === 'function' && !runtimeEnv.fetch.__lumoRetryingFetch) {
+          runtimeEnv.fetch = createRetryingFetch(runtimeEnv.fetch, detail => emitRuntimeLog(requestId, 'model.fetch.retry', detail));
+        }
         // v4のAsyncify WASMもCDNではなく、同梱した同一オリジン版を使う。
         if (runtimeEnv.backends?.onnx?.wasm) {
           runtimeEnv.backends.onnx.wasm.wasmPaths = {
