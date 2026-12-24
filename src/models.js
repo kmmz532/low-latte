@@ -197,7 +197,7 @@ export function getTaskModelDetails(modelId, taskId) {
 
 export function getChatModelProfile(model) {
   const id = model.id;
-  const japanese = /sarashina|tinyswallow|qwen|lfm2\.5|llm-jp|hourai|makellm/i.test(id);
+  const japanese = /tinyswallow|qwen|lfm2\.5|llm-jp|hourai|makellm/i.test(id);
   const experimental = /Instruct-ONNX|DQ-ONNX|OpenELM|Apertus|granite|hourai|makellm/i.test(id);
   const params = id.match(/(\d+(?:\.\d+)?)([BM])/i);
   const size = params ? Number(params[1]) * (params[2].toUpperCase() === 'M' ? 1 : 1000) : 9999;
