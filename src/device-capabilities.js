@@ -45,6 +45,9 @@ export function getModelParameterCountB(modelId = '') {
 export function getModelRuntimeAdvice(modelId, profile) {
   const parametersB = getModelParameterCountB(modelId);
   // GGUF models use the isolated wllama/llama.cpp runtime, not Transformers.js.
+  if (/^onnx-community\/granite-4\.0-350m-ONNX-web$/i.test(modelId) && !profile?.webgpuAvailable) {
+    return { compatible: false, level: 'unsupported', parametersB, reason: 'このモデルはTransformers.js v4のWebGPU実行が必要です。WebGPU対応端末で利用してください。' };
+  }
   if (/^Sido\/makellm-/i.test(modelId)) {
     const isSentencePiece = /makellm-ja-spm-/i.test(modelId);
     return {
