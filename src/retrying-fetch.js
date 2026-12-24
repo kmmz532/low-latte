@@ -16,6 +16,7 @@ function getRetryDelay(response, attempt) {
  * Streaming-body failures after a Response has been returned are left untouched.
  */
 export function createRetryingFetch(fetchImpl = globalThis.fetch, onRetry = () => {}, options = {}) {
+  if (fetchImpl?.__lumoRetryingFetch) return fetchImpl;
   const maxRetries = Number.isInteger(options.maxRetries) ? Math.max(0, options.maxRetries) : 2;
   const wait = options.wait || (ms => new Promise(resolve => setTimeout(resolve, ms)));
 
