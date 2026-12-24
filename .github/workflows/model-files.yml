@@ -1,0 +1,32 @@
+name: Model file availability
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 18 * * 1'
+  push:
+    branches: [main]
+    paths:
+      - 'src/models.js'
+      - 'scripts/check-model-files.mjs'
+      - '.github/workflows/model-files.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: model-file-availability
+  cancel-in-progress: true
+
+jobs:
+  check-model-files:
+    name: Check model repository files (metadata only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check required files on Hugging Face
+        run: node scripts/check-model-files.mjs
