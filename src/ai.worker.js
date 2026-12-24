@@ -669,7 +669,7 @@ async function getPipeline(task, requestId, preferredDevice) {
     if (device === 'webgpu') {
       // LFM2.5 Q4のCPUフォールバックはWebGPU bundle内の縮小CPUカーネルに
       // 依存させず、専用WASM bundleへ引き渡す。
-      if (isTransformersV4Model && phase === 'loading' && lastProgress?.status === 'done') {
+      if (isGranite4 || (isLfm25 && phase === 'loading' && lastProgress?.status === 'done')) {
         throw createModelLoadError(task, webgpuError, null, phase, {
           ...loadContext,
           failedDevice: 'webgpu',
