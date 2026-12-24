@@ -1,0 +1,138 @@
+name: 蓬莱2.5 GGUF変換・検証・公開
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/hourai-gguf.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hourai-gguf-release
+  cancel-in-progress: false
+
+jobs:
+  convert-test-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: ソースを取得
+        uses: actions/checkout@v4
+
+      - name: Pythonをセットアップ
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 変換依存関係をインストール
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch transformers sentencepiece protobuf numpy huggingface_hub safetensors
+
+      - name: llama.cppを取得
+        run: git clone --depth 1 https://github.com/ggml-org/llama.cpp.git
+
+      - name: 元モデル・ライセンス・構成を検証して取得
+        run: |
+          python - <<'PY'
+          from huggingface_hub import HfApi, snapshot_download
+          import json
+
+          repo_id = "WariHima/hourai2.5-90m-base-ja"
+          info = HfApi().model_info(repo_id, files_metadata=True)
+          card = info.card_data
+          license_id = getattr(card, "license", None) if card else None
+          if isinstance(card, dict):
+              license_id = card.get("license")
+          print(f"Repository: {info.id}")
+          print(f"Revision: {info.sha}")
+          print(f"License: {license_id}")
+          if info.id.lower() != repo_id.lower():
+              raise SystemExit(f"Unexpected repository identity: {info.id}")
+          if license_id != "cc-by-sa-4.0":
+              raise SystemExit(f"License verification failed: expected cc-by-sa-4.0, got {license_id!r}")
+          snapshot_download(repo_id=repo_id, revision=info.sha, local_dir="source-model")
+          with open("source-model/config.json", encoding="utf-8") as f:
+              config = json.load(f)
+          print("Architecture:", config.get("model_type"), config.get("architectures"))
+          print("Config:", json.dumps(config, ensure_ascii=False, indent=2))
+          if config.get("model_type") != "qwen3_next":
+              raise SystemExit("Unexpected architecture; refusing to convert.")
+          PY
+
+      - name: GGUF F16へ変換
+        run: |
+          python llama.cpp/convert_hf_to_gguf.py source-model \
+            --outfile hourai2.5-90m-base-ja.f16.gguf \
+            --outtype f16 \
+            --model-name "Hourai 2.5 90M Base JA"
+
+      - name: llama.cppをビルド
+        run: |
+          cmake -S llama.cpp -B llama.cpp/build -DGGML_NATIVE=OFF -DLLAMA_CURL=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build llama.cpp/build --config Release --parallel 2 --target llama-quantize llama-cli
+
+      - name: Q8_0へ量子化
+        run: |
+          llama.cpp/build/bin/llama-quantize \
+            hourai2.5-90m-base-ja.f16.gguf \
+            hourai2.5-90m-base-ja.q8_0.gguf Q8_0
+
+      - name: CPUロード・推論スモークテスト
+        run: |
+          llama.cpp/build/bin/llama-cli \
+            --model hourai2.5-90m-base-ja.q8_0.gguf \
+            --ctx-size 512 --threads 2 --n-predict 8 --temp 0 \
+            --prompt "こんにちは。" \
+            --no-display-prompt > smoke-test.txt
+          test -s smoke-test.txt
+          cat smoke-test.txt
+
+      - name: 帰属・ライセンス・ハッシュ情報を作成
+        run: |
+          cat > ATTRIBUTION-HOURAI.txt <<'EOF'
+          蓬莱2.5 90M Base JA — GGUF Q8_0変換版
+
+          Original model:
+          WariHima/hourai2.5-90m-base-ja
+          https://huggingface.co/WariHima/hourai2.5-90m-base-ja
+
+          Original creator: WariHima
+          Original license: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+          License text: https://creativecommons.org/licenses/by-sa/4.0/
+
+          Changes:
+          Original BF16 Safetensors weights were converted to GGUF F16 and quantized to Q8_0
+          using llama.cpp. No fine-tuning or other model training was performed.
+
+          This is a Base model, not an instruction-tuned assistant. Chat behavior and output quality
+          may be limited. The original model card and CC BY-SA 4.0 terms apply to this adapted version.
+          EOF
+          sha256sum hourai2.5-90m-base-ja.q8_0.gguf > SHA256SUMS.txt
+
+      - name: GitHub Releaseへ公開
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: hourai2.5-90m-gguf-v1
+          name: 蓬莱2.5 90M Base JA — GGUF Q8_0
+          target_commitish: main
+          make_latest: false
+          overwrite_files: true
+          body: |
+            蓬莱2.5 90M Base JA のGGUF Q8_0変換版です。
+
+            - Original: [WariHima/hourai2.5-90m-base-ja](https://huggingface.co/WariHima/hourai2.5-90m-base-ja)
+            - Creator: WariHima
+            - License: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+            - Changes: BF16 SafetensorsからGGUF F16への形式変換、およびQ8_0量子化
+            - Note: Baseモデルであり、Instruct調整済みモデルではありません。
+
+            ライセンス検証、変換、CPUロード・推論スモークテストを通過した成果物のみ公開します。
+            帰属表示とSHA-256は添付ファイルを参照してください。
+          files: |
+            hourai2.5-90m-base-ja.q8_0.gguf
+            ATTRIBUTION-HOURAI.txt
+            SHA256SUMS.txt
