@@ -95,6 +95,25 @@ export function getPreferredInferenceBackend(modelId, profile, requested = 'auto
 }
 
 
+/** LFM2.5's browser WebGPU quantization uses FP16 shader operations. */
+export function shouldUseWasmForLfm25(task, webGpuProbe) {
+  return task?.id === 'chat'
+    && /(?:onnx-community|LiquidAI)\/LFM2\.5-/i.test(String(task?.model || ''))
+    && webGpuProbe?.shaderF16Supported === false;
+}
+
+/** Identifies ONNX Runtime WebGPU failures caused by a missing shader-f16 feature. */
+export function isWebGpuShaderF16Unsupported(error) {
+  const messages = [
+    typeof error === 'string' ? error : null,
+    error?.message,
+    error?.cause?.message,
+    String(error)
+  ].filter(Boolean).join(' ');
+  return /requires f16 but the device does not support it|device does not support (?:the )?(?:shader-)?f16|shader-f16.{0,40}(?:unsupported|not supported|unavailable)/i.test(messages);
+}
+
+
 /**
  * Tests a real, tiny WebGPU compute submission. API presence alone is not
  * enough: adapter/device creation and command execution can still fail.
@@ -108,11 +127,13 @@ export async function probeWebGpuCompute(navigatorLike = {}) {
   }
 
   let device;
+  let shaderF16Supported = null;
   try {
     const adapter = await gpu.requestAdapter({ powerPreference: 'low-power' });
     if (!adapter) {
-      return { supported: false, status: 'adapter-unavailable', reason: 'GPUアダプターを取得できません。' };
+      return { supported: false, status: 'adapter-unavailable', reason: 'GPUアダプターを取得できません。', shaderF16Supported: null };
     }
+    shaderF16Supported = typeof adapter.features?.has === 'function' ? adapter.features.has('shader-f16') : null;
     device = await adapter.requestDevice();
     const lostPromise = device.lost;
     const shader = device.createShaderModule({
@@ -139,6 +160,7 @@ export async function probeWebGpuCompute(navigatorLike = {}) {
         supported: false,
         status: 'device-lost-during-probe',
         reason: lost.info?.message || 'GPUデバイスがテスト中に失われました。',
+        shaderF16Supported,
         adapterInfo: adapter.info ? {
           vendor: adapter.info.vendor || null,
           architecture: adapter.info.architecture || null,
@@ -150,6 +172,7 @@ export async function probeWebGpuCompute(navigatorLike = {}) {
     return {
       supported: true,
       status: 'compute-ready',
+      shaderF16Supported,
       adapterInfo: adapter.info ? {
         vendor: adapter.info.vendor || null,
         architecture: adapter.info.architecture || null,
@@ -166,6 +189,7 @@ export async function probeWebGpuCompute(navigatorLike = {}) {
     return {
       supported: false,
       status: 'compute-failed',
+      shaderF16Supported,
       reason: error?.message || String(error),
       errorName: error?.name || null
     };
