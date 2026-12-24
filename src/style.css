@@ -589,3 +589,17 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]) {
 /* チャットのモデル復旧操作 */
 .message-recovery-actions{display:flex;flex-direction:column;align-items:flex-start;gap:7px;margin:12px 0;padding:11px;border:1px solid rgba(139,124,255,.35);border-radius:10px;background:rgba(139,124,255,.07)}
 .message-recovery-actions small{color:var(--text-secondary,#aab1c5);font-size:11px;line-height:1.5}
+
+.chat-model-option:disabled {
+  cursor: not-allowed;
+  opacity: .48;
+}
+.chat-model-compatibility {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.chat-model-compatibility.is-unsupported { color: var(--danger, #e06b6b); }
+.chat-model-compatibility.is-caution { color: var(--warning, #d6a64a); }
