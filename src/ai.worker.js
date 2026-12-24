@@ -1,6 +1,6 @@
 import { pipeline, env, TextStreamer } from '@huggingface/transformers';
 import wllamaWasmUrl from '@wllama/wllama/esm/wasm/wllama.wasm?url';
-import { getDeviceProfile, getModelRuntimeAdvice, getPreferredInferenceBackend, probeWebGpuCompute } from './device-capabilities.js';
+import { getDeviceProfile, getModelRuntimeAdvice, getPreferredInferenceBackend, isWebGpuShaderF16Unsupported, probeWebGpuCompute, shouldUseWasmForLfm25 } from './device-capabilities.js';
 import { createRetryingFetch, isDownloadNetworkError } from './retrying-fetch.js';
 
 env.allowLocalModels = false;
@@ -328,6 +328,8 @@ async function getPipeline(task, requestId, preferredDevice) {
   const autoBackendSelection = !preferredDevice || preferredDevice === 'auto';
   let requested = getPreferredInferenceBackend(task.model, DEVICE_PROFILE, preferredDevice || 'auto');
   const modelKey = task.id + ':' + task.model;
+  const isLfm25 = /(?:onnx-community|LiquidAI)\/LFM2\.5-/i.test(task.model);
+  const isLfm25Japanese = /LFM2\.5-1\.2B-JP-202606/i.test(task.model);
   if (autoBackendSelection && requested === 'webgpu' && webGpuModelFailures.has(modelKey)) {
     requested = 'wasm';
     emitRuntimeLog(requestId, 'device.webgpu.model-known-unstable', {
@@ -366,6 +368,41 @@ async function getPipeline(task, requestId, preferredDevice) {
       requested = 'wasm';
     }
   }
+
+  if (requested === 'webgpu' && webGpuProbe?.supported && shouldUseWasmForLfm25(task, webGpuProbe)) {
+    if (isLfm25Japanese) {
+      const error = new Error('このGPUはshader-f16に対応していません。この日本語1.2BモデルはQ4F16のWebGPU実行専用で、CPU用モデルがないため実行できません。軽量モデルを選択してください。');
+      error.diagnostic = {
+        model: task.model,
+        task: task.id,
+        phase: 'preflight',
+        attemptedBackends: ['webgpu-adapter-feature-check'],
+        failure: {
+          category: 'webgpu-shader-f16-unavailable',
+          summary: 'GPUアダプターがshader-f16を提供していません。Q4F16 WebGPUモデルを実行できず、このモデルにはWASM fallback用の量子化形式もありません。',
+          requiredFeature: 'shader-f16',
+          requiredBackend: 'webgpu',
+          fallbackAvailable: false,
+          certainty: 'GPUアダプターの機能一覧でshader-f16非対応を確認'
+        },
+        environment: { deviceProfile: DEVICE_PROFILE, webGpuProbe }
+      };
+      throw error;
+    }
+    emitRuntimeLog(requestId, 'device.webgpu.shader-f16-fallback', {
+      model: task.model,
+      requiredFeature: 'shader-f16',
+      selectedBackend: 'wasm',
+      fallbackDtype: 'q4',
+      reason: 'GPUアダプターがshader-f16を提供していないため、FP16演算を必要としないWASM量子化モデルへ切り替え'
+    });
+    emitPhase('fallback', 'GPUがFP16シェーダーに非対応のためWASMへ切り替えています', {
+      device: 'wasm',
+      previousDevice: 'webgpu'
+    });
+    requested = 'wasm';
+  }
+
   const modelAdvice = task.id === 'chat' ? getModelRuntimeAdvice(task.model, DEVICE_PROFILE) : { compatible: true, level: 'normal' };
   if (!modelAdvice.compatible) {
     const error = new Error('このモデルは端末の推定メモリ枠を超えるため、スマホでの読み込みを中止しました。軽量モデルを選択してください。');
@@ -404,8 +441,6 @@ async function getPipeline(task, requestId, preferredDevice) {
     'onnx-community/Llama-3.2-1B-Instruct-q4f16': 'q4f16'
   };
   const isPlamoTranslate = task.id === 'translate' && task.model === 'RemydreScarlet/plamo-3-translate-0.8b-onnx';
-  const isLfm25 = /(?:onnx-community|LiquidAI)\/LFM2\.5-/i.test(task.model);
-  const isLfm25Japanese = /LFM2\.5-1\.2B-JP-202606/i.test(task.model);
   let phase = 'ランタイム初期化';
   let lastProgress = null;
   const loadContext = {
@@ -731,7 +766,7 @@ async function handleMessage(message) {
       const supportsThinking = /^onnx-community\/Qwen3-/i.test(task.model);
       const thinkingMode = supportsThinking && data.thinkingMode === true;
       const isLfm25 = /(?:onnx-community|LiquidAI)\/LFM2\.5-/i.test(task.model);
-      const isLfm25MobileFallbackCandidate = isLfm25 && !/LFM2\.5-1\.2B-JP-202606/i.test(task.model);
+      const isLfm25WasmFallbackCandidate = isLfm25 && !/LFM2\.5-1\.2B-JP-202606/i.test(task.model);
       const generationOptions = {
         max_new_tokens: thinkingMode ? 384 : (isLfm25 ? 180 : 220),
         temperature: thinkingMode ? 0.6 : (isLfm25 ? 0.1 : 0.7),
@@ -757,23 +792,27 @@ async function handleMessage(message) {
       try {
         // Buffer GPU tokens until completion. If the GPU is lost, partial output is discarded
         // before retrying on WASM, preventing duplicated or mixed answers in the chat.
-        generated = await runChat(instance, device === 'webgpu' && isLfm25MobileFallbackCandidate);
-        if (device === 'webgpu' && isLfm25MobileFallbackCandidate && streamedText) {
+        generated = await runChat(instance, device === 'webgpu' && isLfm25WasmFallbackCandidate);
+        if (device === 'webgpu' && isLfm25WasmFallbackCandidate && streamedText) {
           self.postMessage({ requestId, type: 'chunk', text: streamedText });
         }
       } catch (gpuError) {
-        if (!(device === 'webgpu' && isLfm25MobileFallbackCandidate && isWebGpuDeviceLost(gpuError))) throw gpuError;
+        const gpuDeviceLost = isWebGpuDeviceLost(gpuError);
+        const gpuF16Unsupported = isWebGpuShaderF16Unsupported(gpuError);
+        if (!(device === 'webgpu' && isLfm25WasmFallbackCandidate && (gpuDeviceLost || gpuF16Unsupported))) throw gpuError;
         webGpuModelFailures.add(pipelineKey);
-        emitRuntimeLog(requestId, 'onnx.generation.webgpu-device-lost', {
+        const fallbackReason = gpuF16Unsupported ? 'shader-f16が利用できない' : 'GPUデバイスが失われた';
+        emitRuntimeLog(requestId, gpuF16Unsupported ? 'onnx.generation.webgpu-f16-unsupported' : 'onnx.generation.webgpu-device-lost', {
           error: describeRuntimeError(gpuError),
           fallback: 'wasm',
-          fallbackDtype: 'q4f32'
+          fallbackDtype: 'q4',
+          requiredFeature: gpuF16Unsupported ? 'shader-f16' : null
         });
         self.postMessage({
           requestId,
           type: 'phase',
           stage: 'fallback',
-          status: 'GPUデバイスが失われたため、WASMへ切り替えて再試行しています',
+          status: fallbackReason + 'ため、WASMへ切り替えて再試行しています',
           device: 'wasm',
           previousDevice: 'webgpu'
         });
@@ -795,13 +834,17 @@ async function handleMessage(message) {
             webgpu: describeRuntimeError(gpuError),
             wasm: describeRuntimeError(wasmError),
             failure: {
-              category: 'webgpu-device-lost-wasm-fallback-failed',
-              summary: 'WebGPUデバイス喪失後、WASMへの切り替えにも失敗しました。',
+              category: gpuF16Unsupported ? 'webgpu-shader-f16-wasm-fallback-failed' : 'webgpu-device-lost-wasm-fallback-failed',
+              summary: gpuF16Unsupported
+                ? 'WebGPUのshader-f16エラー後、WASMへの切り替えにも失敗しました。'
+                : 'WebGPUデバイス喪失後、WASMへの切り替えにも失敗しました。',
               likelyCauses: [
-                'WebGPU側のGPUデバイス喪失（ブラウザ・GPUドライバー・GPUリソース管理）',
+                gpuF16Unsupported
+                  ? 'GPUアダプターまたはONNX Runtimeがshader-f16を有効にできない'
+                  : 'WebGPU側のGPUデバイス喪失（ブラウザ・GPUドライバー・GPUリソース管理）',
                 'WASM側のモデル実行エラーまたは端末メモリ不足'
               ],
-              certainty: 'WebGPUデバイス喪失は確定、WASM側の原因は未確定'
+              certainty: gpuF16Unsupported ? 'shader-f16非対応エラーは確定、WASM側の原因は未確定' : 'WebGPUデバイス喪失は確定、WASM側の原因は未確定'
             }
           };
           throw fallbackFailure;
