@@ -64,12 +64,10 @@ test('task model details provide useful information for native speech', () => {
 });
 
 
-test('PLaMo 3 Translate is available as an experimental translation model', () => {
-  const model = MODEL_OPTIONS.translate.find(item => item.id === 'RemydreScarlet/plamo-3-translate-0.8b-onnx');
-  assert.ok(model);
-  const details = getTaskModelDetails(model.id, 'translate');
-  assert.equal(details.country, '日本');
-  assert.match(details.focus, /53言語/);
+test('incomplete model repositories are not offered as downloadable models', () => {
+  const modelIds = Object.values(MODEL_OPTIONS).flat().map(model => model.id);
+  assert.ok(!modelIds.includes('RemydreScarlet/plamo-3-translate-0.8b-onnx'));
+  assert.ok(!modelIds.includes('onnx-community/sarashina2.2-0.5b-instruct-v0.1-ONNX'));
 });
 
 
