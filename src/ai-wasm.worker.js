@@ -22,7 +22,7 @@ let active = false;
 self.addEventListener('message', async event => {
   if (active) return;
   active = true;
-  const { requestId, task, data = {} } = event.data || {};
+  const { requestId, task, data = {}, action = 'chat' } = event.data || {};
   const send = (type, payload = {}) => self.postMessage({ requestId, type, ...payload });
   let lastProgress = null;
   try {
@@ -48,7 +48,8 @@ self.addEventListener('message', async event => {
       }
     });
     send('loaded', { device: 'wasm' });
-    send('phase', { stage: 'generating', status: 'WASMで回答を再生成しています', device: 'wasm' });
+    if (action === 'load') return;
+    send('phase', { stage: 'generating', status: 'WASMで回答を生成しています', device: 'wasm' });
     const supportsThinking = /^onnx-community\/Qwen3-/i.test(task.model);
     const thinkingMode = supportsThinking && data.thinkingMode === true;
     const generationOptions = {
