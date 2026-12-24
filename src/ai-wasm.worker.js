@@ -64,12 +64,7 @@ self.addEventListener('message', async event => {
     const lastMessage = Array.isArray(content) ? content.at(-1) : null;
     const rawAnswer = lastMessage?.content || String(content || streamedText);
     const thinkMatch = thinkingMode ? rawAnswer.match(/<think>([\\s\\S]*?)<\\/think>/i) : null;
-    send('result', {
-      result: {
-        answer: thinkMatch ? rawAnswer.replace(thinkMatch[0], '').trim() : rawAnswer.replace(/<\\/?think>/gi, '').trim(),
-        thinking: lastMessage?.reasoning_content || (thinkMatch ? thinkMatch[1].trim() : '')
-      }
-    });
+    send('result', { generated });
   } catch (error) {
     send('error', {
       error: error?.message || String(error),
