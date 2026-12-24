@@ -40,6 +40,11 @@ export default defineConfig({
             options: { cacheName: 'lumo-onnx-runtime', cacheableResponse: { statuses: [0, 200] }, expiration: { maxEntries: 4, maxAgeSeconds: 31536000 } }
           },
           {
+            urlPattern: /\/assets\/.*wllama.*\.wasm$/i,
+            handler: 'CacheFirst',
+            options: { cacheName: 'lumo-wllama-runtime', cacheableResponse: { statuses: [0, 200] }, expiration: { maxEntries: 2, maxAgeSeconds: 31536000 } }
+          },
+          {
             urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
             handler: 'CacheFirst',
             options: { cacheName: 'lumo-fonts', expiration: { maxEntries: 12, maxAgeSeconds: 31536000 } }
