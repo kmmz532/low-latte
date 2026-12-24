@@ -16,7 +16,7 @@ export function getDeviceProfile(navigatorLike = {}) {
     maxChatParametersB = deviceMemoryGB <= 2 ? 0.25
       : deviceMemoryGB <= 4 ? 0.5
         : deviceMemoryGB <= 6 ? 0.8
-          : deviceMemoryGB <= 8 ? 1.2 : 2;
+          : deviceMemoryGB <= 8 ? 1 : 2;
   } else if (isMobile) {
     // Safari and some embedded browsers hide deviceMemory; stay conservative.
     maxChatParametersB = 0.4;
