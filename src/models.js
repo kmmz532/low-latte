@@ -90,7 +90,7 @@ export function getModelDetails(modelId) {
     'Xenova/OpenELM-270M-Instruct': {country:'アメリカ',developer:'Apple',focus:'研究・軽量推論',description:'Appleが公開した効率重視の小型言語モデル。実験的な用途にも。'},
     'onnx-community/LFM2.5-350M-ONNX': {country:'アメリカ',developer:'Liquid AI',focus:'エッジ向け・日本語を含む9言語',description:'350Mパラメータの端末向けモデル。WebGPU向けQ4F16は約255MB、CPU fallback向けQ4は約294MB（通常WASMランタイム）。Transformers.js v4で実行します。'},
     'onnx-community/llm-jp-3-150m-instruct3-ONNX': {country:'日本',developer:'LLM-jp（国立情報学研究所・大学等の研究者コミュニティ）',focus:'日本語・軽量な指示追従',description:'150Mパラメータの日本語対応Instruct3モデル。ONNX版のQ4F16重みは約159MB、Q4は約268MB。まずは短い会話・簡単な指示向けに比較します。コンテキスト上限4096。'},
-    'WariHima/hourai2.5-90m-base-ja': {country:'日本',developer:'WariHima（個人開発）',focus:'日本語専用・超小型Baseモデル',description:'約92.4Mパラメータ。Qwen3-Next系アーキテクチャのBaseモデルで、チャット形式を採用していますがInstruct調整済みではありません。Safetensors配布で、現行ONNXランタイムでは未対応。'},
+    'WariHima/hourai2.5-90m-base-ja': {country:'日本',developer:'WariHima（個人開発）',focus:'日本語専用・超小型Baseモデル',description:'約92.4Mパラメータ。Qwen3-Next系アーキテクチャのBaseモデルで、チャット形式を採用していますがInstruct調整済みではありません。Safetensors配布のため、現時点ではブラウザ推論用GGUFへの変換が必要です。'},
     'Sido/makellm-ja-char-75m-chat': {country:'日本',developer:'Sido（内田勉・個人開発）',focus:'日本語の雑談・挨拶',description:'約75Mパラメータの文字単位GPT-2チャット調整モデル。wllama/llama.cppでGGUFをブラウザ実行します。事実性は低く、雑談・挨拶の実験向けです。'},
     'Sido/makellm-ja-char-200m-chat': {country:'日本',developer:'Sido（内田勉・個人開発）',focus:'日本語のキャラクター会話',description:'約209.5Mパラメータの文字単位GPT-2チャットモデル。wllama/llama.cppでGGUFをブラウザ実行します。知識回答や計算には不向きな雑談特化モデルです。'},
     'Sido/makellm-ja-spm-200m-2x-8k': {country:'日本',developer:'Sido（内田勉・個人開発）',focus:'日本語チャット・8Kコンテキスト',description:'約238Mパラメータの日本語フルスクラッチモデル。wllama/llama.cppでGGUFをブラウザ実行します。Q8_0を使用しますが、作者の評価用SentencePiece経路とはトークン化が異なる可能性がある実験枠です。'},
@@ -115,7 +115,7 @@ export function getModelDetails(modelId) {
   const params = match ? Number(match[1]) * (match[2].toUpperCase() === 'M' ? 0.001 : 1) : null;
   const estimate = params == null ? null : params * 0.72 + 0.08;
   const format = n => n >= 1 ? n.toFixed(1) + ' GB' : Math.round(n * 1024) + ' MB';
-  const size = modelId.includes('llm-jp-3-150m') ? '約159 MB（WebGPU Q4F16）/ 約268 MB（Q4）' : modelId.includes('hourai2.5-90m') ? '重み形式・容量は要確認' : modelId.includes('makellm-ja-char-75m') ? 'GGUF・容量は配布ファイル参照' : modelId.includes('makellm-ja-char-200m') ? 'GGUF・容量は配布ファイル参照' : modelId.includes('makellm-ja-spm-200m') ? '約135 MB（GGUF Q4_0）/ 約254 MB（Q8）' : modelId.includes('LFM2.5-350M') ? '約255 MB（WebGPU Q4F16）/ 約294 MB（WASM Q4）' : modelId.includes('LFM2.5-1.2B-JP') ? '約744 MB（WebGPU Q4F16）' : modelId.includes('TinySwallow') ? '約1.06 GB' : estimate == null ? '要確認' : format(Math.max(0.08, estimate * 0.82)) + '〜' + format(estimate * 1.18);
+  const size = modelId.includes('llm-jp-3-150m') ? '約159 MB（WebGPU Q4F16）/ 約268 MB（Q4）' : modelId.includes('hourai2.5-90m') ? '重み形式・容量は要確認' : modelId.includes('makellm-ja-char-75m') ? '約150 MB（GGUF F16）' : modelId.includes('makellm-ja-char-200m') ? '約232 MB（GGUF Q8_0）' : modelId.includes('makellm-ja-spm-200m') ? '約135 MB（GGUF Q4_0）/ 約254 MB（Q8）' : modelId.includes('LFM2.5-350M') ? '約255 MB（WebGPU Q4F16）/ 約294 MB（WASM Q4）' : modelId.includes('LFM2.5-1.2B-JP') ? '約744 MB（WebGPU Q4F16）' : modelId.includes('TinySwallow') ? '約1.06 GB' : estimate == null ? '要確認' : format(Math.max(0.08, estimate * 0.82)) + '〜' + format(estimate * 1.18);
   const quant = modelId.includes('q4f16') || modelId.includes('Qwen3-0.6B-ONNX') ? 'Q4 + FP16（設定）' : 'Q4（設定）';
   return { ...known, origin:known.country + '・' + known.developer, quant, size, estimateNote:'推定値。実際のダウンロード容量は配布ファイルにより異なります。' };
 }
