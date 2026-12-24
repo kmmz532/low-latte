@@ -538,7 +538,17 @@ async function getPipeline(task, requestId, preferredDevice) {
     }
   };
   // モバイルでは新モデルを読み込む前に古いモデルを解放し、メモリの二重確保を防ぐ。
-  while (pipelines.size + ggufPipelines.size >= MAX_CACHED_PIPELINES) await disposePipeline(pipelines.keys().next().value);
+  while (pipelines.size + ggufPipelines.size >= MAX_CACHED_PIPELINES) {
+    if (ggufPipelines.size) {
+      const oldest = ggufPipelines.keys().next().value;
+      const entry = ggufPipelines.get(oldest);
+      ggufPipelines.delete(oldest);
+      try { await entry.instance.exit(); } catch {}
+      self.postMessage({ type: 'unloaded', pipelineKey: oldest });
+    } else {
+      await disposePipeline(pipelines.keys().next().value);
+    }
+  }
   let device = isPlamoTranslate ? 'wasm' : requested;
   if (isLfm25Japanese && device !== 'webgpu') {
     const error = new Error('この日本語1.2BモデルはQ4F16のWebGPU実行向けです。WASMでは1.2GB級の別形式が必要になるため、この端末設定では読み込みを開始しません。');
