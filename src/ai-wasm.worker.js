@@ -60,10 +60,6 @@ self.addEventListener('message', async event => {
       ...generationOptions,
       ...(streamer ? { streamer } : {})
     });
-    const content = generated[0]?.generated_text;
-    const lastMessage = Array.isArray(content) ? content.at(-1) : null;
-    const rawAnswer = lastMessage?.content || String(content || streamedText);
-    const thinkMatch = thinkingMode ? rawAnswer.match(/<think>([\\s\\S]*?)<\\/think>/i) : null;
     send('result', { generated });
   } catch (error) {
     send('error', {
