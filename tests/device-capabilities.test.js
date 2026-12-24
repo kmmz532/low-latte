@@ -30,7 +30,7 @@ test('unknown mobile memory uses a conservative model budget', () => {
 test('small-memory mobile devices reject oversized chat models before download', () => {
   const profile = getDeviceProfile({ userAgent: 'Android', deviceMemory: 4, hardwareConcurrency: 8 });
   assert.equal(getModelRuntimeAdvice('onnx-community/LFM2.5-350M-ONNX', profile).compatible, true);
-  assert.equal(getModelRuntimeAdvice('onnx-community/Qwen2.5-0.5B-Instruct', profile).compatible, false);
+  assert.equal(getModelRuntimeAdvice('onnx-community/Qwen2.5-1.5B-Instruct', profile).compatible, false);
 });
 
 test('parameter counts parse billions and millions correctly', () => {
