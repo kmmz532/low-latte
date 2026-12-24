@@ -1,5 +1,5 @@
 import { pipeline, env, TextStreamer } from '@huggingface/transformers';
-import { getDeviceProfile, getModelRuntimeAdvice, getPreferredInferenceBackend } from './device-capabilities.js';
+import { getDeviceProfile, getModelRuntimeAdvice, getPreferredInferenceBackend, probeWebGpuCompute } from './device-capabilities.js';
 import { createRetryingFetch } from './retrying-fetch.js';
 
 env.allowLocalModels = false;
@@ -97,6 +97,13 @@ self.addEventListener('unhandledrejection', event => {
 const DEVICE_PROFILE = getDeviceProfile(self.navigator || {});
 const isMobile = DEVICE_PROFILE.isMobile;
 const MAX_CACHED_PIPELINES = DEVICE_PROFILE.maxCachedPipelines;
+let webGpuProbePromise;
+const webGpuModelFailures = new Set();
+
+async function getWebGpuProbe() {
+  if (!webGpuProbePromise) webGpuProbePromise = probeWebGpuCompute(self.navigator || {});
+  return webGpuProbePromise;
+}
 
 function describeRuntimeError(error, depth = 0) {
   if (error == null) return null;
@@ -153,6 +160,7 @@ function createModelLoadError(task, webgpuError, wasmError, phase, loadContext =
       hardwareConcurrency: self.navigator?.hardwareConcurrency ?? null,
       deviceMemory: self.navigator?.deviceMemory ?? null,
       deviceProfile: DEVICE_PROFILE,
+      webGpuProbe,
       secureContext: self.isSecureContext ?? null,
       crossOriginIsolated: self.crossOriginIsolated ?? null,
       webAssembly: typeof WebAssembly !== 'undefined',
@@ -223,8 +231,47 @@ async function getPipeline(task, requestId, preferredDevice) {
     pipelines.set(key, cached);
     return cached;
   }
-  const requested = getPreferredInferenceBackend(task.model, DEVICE_PROFILE, preferredDevice || 'auto');
   const autoBackendSelection = !preferredDevice || preferredDevice === 'auto';
+  let requested = getPreferredInferenceBackend(task.model, DEVICE_PROFILE, preferredDevice || 'auto');
+  const modelKey = task.id + ':' + task.model;
+  if (autoBackendSelection && requested === 'webgpu' && webGpuModelFailures.has(modelKey)) {
+    requested = 'wasm';
+    emitRuntimeLog(requestId, 'device.webgpu.model-known-unstable', {
+      model: task.model,
+      selectedBackend: 'wasm',
+      reason: 'このWorkerセッションで同じモデルのWebGPU実行が失敗済み'
+    });
+  }
+  let webGpuProbe = null;
+  if (requested === 'webgpu') {
+    webGpuProbe = await getWebGpuProbe();
+    emitRuntimeLog(requestId, 'device.webgpu.compute-probe', webGpuProbe);
+    if (!webGpuProbe.supported) {
+      if (isLfm25Japanese) {
+        const error = new Error('この端末ではWebGPUの基本演算テストに失敗したため、日本語1.2Bモデルを実行できません。軽量モデルを選択してください。');
+        error.diagnostic = {
+          model: task.model,
+          task: task.id,
+          phase: 'preflight',
+          attemptedBackends: ['webgpu-probe'],
+          failure: {
+            category: 'webgpu-compute-probe-failed',
+            summary: webGpuProbe.reason,
+            certainty: '基本的なWebGPU演算テストで失敗'
+          },
+          environment: { deviceProfile: DEVICE_PROFILE, webgpuProbe }
+        };
+        throw error;
+      }
+      emitRuntimeLog(requestId, 'device.webgpu.probe-fallback', {
+        model: task.model,
+        previousBackend: 'webgpu',
+        nextBackend: 'wasm',
+        reason: webGpuProbe.reason
+      });
+      requested = 'wasm';
+    }
+  }
   const modelAdvice = task.id === 'chat' ? getModelRuntimeAdvice(task.model, DEVICE_PROFILE) : { compatible: true, level: 'normal' };
   if (!modelAdvice.compatible) {
     const error = new Error('このモデルは端末の推定メモリ枠を超えるため、スマホでの読み込みを中止しました。軽量モデルを選択してください。');
@@ -383,6 +430,7 @@ async function getPipeline(task, requestId, preferredDevice) {
       attempt.elapsedMs = Date.now() - attempt.startedAt;
       attempt.status = 'failure';
       attempt.error = describeRuntimeError(error);
+      if (device === 'webgpu' && isWebGpuDeviceLost(error)) webGpuModelFailures.add(key);
       attempt.runtime = getOnnxRuntimeInfo(runtimeEnv, runtimeName);
       emitRuntimeLog(requestId, 'onnx.pipeline.create.failure', {
         model: task.model, device, dtype, elapsedMs: attempt.elapsedMs,
@@ -586,6 +634,7 @@ async function handleMessage(message) {
         }
       } catch (gpuError) {
         if (!(device === 'webgpu' && isLfm25MobileFallbackCandidate && isWebGpuDeviceLost(gpuError))) throw gpuError;
+        webGpuModelFailures.add(pipelineKey);
         emitRuntimeLog(requestId, 'onnx.generation.webgpu-device-lost', {
           error: describeRuntimeError(gpuError),
           fallback: 'wasm',
