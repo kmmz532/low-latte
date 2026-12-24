@@ -63,8 +63,23 @@ jobs:
           require_cc_by_sa_4(info, "Original model")
           tokenizer_info = api.model_info("ku-nlp/gpt2-small-japanese-char")
           require_cc_by_sa_4(tokenizer_info, "Tokenizer")
-          dataset_info = api.dataset_info("OmniAICreator/Japanese-Wikipedia-202506")
-          require_cc_by_sa_4(dataset_info, "Training dataset")
+          dataset_id = "OmniAICreator/Japanese-Wikipedia-202506"
+          dataset_info = api.dataset_info(dataset_id)
+          if dataset_info.id.lower() != dataset_id.lower():
+              raise SystemExit(f"Unexpected training dataset identity: {dataset_info.id}")
+          dataset_card = dataset_info.card_data
+          dataset_license = getattr(dataset_card, "license", None) if dataset_card else None
+          if isinstance(dataset_card, dict):
+              dataset_license = dataset_card.get("license")
+          print(f"Training dataset: {dataset_info.id} / declared license={dataset_license!r}")
+          if dataset_license and dataset_license not in ("cc-by-sa-4.0", "cc-by-sa-3.0"):
+              raise SystemExit(f"Unexpected training dataset license: {dataset_license!r}")
+          if not dataset_license:
+              print(
+                  "NOTICE: The dataset card does not declare a separate license. "
+                  "Its description identifies a Japanese Wikipedia snapshot; "
+                  "see Wikimedia Foundation Terms of Use. The dataset itself is not redistributed."
+              )
           print(f"Model revision: {info.sha}")
           if info.id.lower() != repo_id.lower():
               raise SystemExit(f"Unexpected repository identity: {info.id}")
@@ -127,11 +142,12 @@ jobs:
           Training data disclosed by the original model card:
           OmniAICreator/Japanese-Wikipedia-202506
           https://huggingface.co/datasets/OmniAICreator/Japanese-Wikipedia-202506
-          License: CC BY-SA 4.0
-          The dataset card identifies the contents as Japanese Wikipedia as of 2025-06-01.
-          Wikipedia contributors are credited under the CC BY-SA terms.
-          https://huggingface.co/datasets/OmniAICreator/Japanese-Wikipedia-202506
-          The dataset is not redistributed with this release.
+          Dataset card license metadata: not separately declared.
+          The dataset card describes the contents as a Japanese Wikipedia snapshot as of 2025-06-01.
+          Wikimedia Foundation Terms of Use license text contributions under CC BY-SA 4.0 and GFDL;
+          reuse must follow the applicable source-page license and attribution requirements.
+          https://foundation.wikimedia.org/wiki/Terms_of_Use/ja
+          The dataset itself is not redistributed with this release.
 
           Changes:
           Original BF16 Safetensors weights were converted to GGUF F16 and quantized to Q8_0
