@@ -203,7 +203,7 @@ export class IrodoriTTS {
   // Rectified-flow Euler + independent CFG (text + speaker). Verified vs PyTorch.
   async rfLoop(text, spk, seqLen, {
     numSteps = 40, cfgText = 3.0, cfgSpk = 5.0, cfgMinT = 0.5, cfgMaxT = 1.0,
-    initScale = 0.999, seed = 0, x0 = null,
+    initScale = 0.999, seed = 0, x0 = null, onProgress = null,
   } = {}) {
     const S = seqLen, D = LATENT_DIM, SD = S * D;
     let xt = x0 ? Float32Array.from(x0) : gaussianNoise(SD, seed);
@@ -257,6 +257,7 @@ export class IrodoriTTS {
       const nxt = new Float32Array(SD);
       for (let j = 0; j < SD; j++) nxt[j] = xt[j] + v[j] * dt;
       xt = nxt;
+      if (typeof onProgress === 'function') onProgress({ step: i + 1, total: numSteps });
     }
     return xt; // (1, S, 32)
   }
