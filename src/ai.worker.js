@@ -538,7 +538,7 @@ async function getPipeline(task, requestId, preferredDevice) {
     }
   };
   // モバイルでは新モデルを読み込む前に古いモデルを解放し、メモリの二重確保を防ぐ。
-  while (pipelines.size >= MAX_CACHED_PIPELINES) await disposePipeline(pipelines.keys().next().value);
+  while (pipelines.size + ggufPipelines.size >= MAX_CACHED_PIPELINES) await disposePipeline(pipelines.keys().next().value);
   let device = isPlamoTranslate ? 'wasm' : requested;
   if (isLfm25Japanese && device !== 'webgpu') {
     const error = new Error('この日本語1.2BモデルはQ4F16のWebGPU実行向けです。WASMでは1.2GB級の別形式が必要になるため、この端末設定では読み込みを開始しません。');
@@ -696,8 +696,19 @@ async function handleMessage(message) {
   activeRequestId = requestId;
   try {
     if (action === 'dispose') {
-      await disposePipeline(data.pipelineKey);
+      const ggufEntry = ggufPipelines.get(data.pipelineKey);
+      if (ggufEntry) {
+        ggufPipelines.delete(data.pipelineKey);
+        await ggufEntry.instance.exit();
+        self.postMessage({ type: 'unloaded', pipelineKey: data.pipelineKey });
+      } else {
+        await disposePipeline(data.pipelineKey);
+      }
       self.postMessage({ requestId, type: 'result', result: { disposed: true } });
+      return;
+    }
+    if (task?.id === 'chat' && GGUF_CHAT_MODELS[task.model]) {
+      await handleGgufChat(task, data, requestId, action);
       return;
     }
     let { instance, device } = await getPipeline(task, requestId, preferredDevice);
