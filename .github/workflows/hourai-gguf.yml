@@ -36,13 +36,23 @@ jobs:
         run: git clone --depth 1 https://github.com/ggml-org/llama.cpp.git
 
       - name: 元モデル・ライセンス・構成を検証して取得
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
           python - <<'PY'
           from huggingface_hub import HfApi, snapshot_download
           import json
+          import os
 
           repo_id = "WariHima/hourai2.5-90m-base-ja"
-          info = HfApi().model_info(repo_id, files_metadata=True)
+          token = os.environ.get("HF_TOKEN") or None
+          if not token:
+              raise SystemExit(
+                  "Hugging Face returned 401 for the source repository. "
+                  "If access is gated/private, add an authorized read token as the "
+                  "GitHub Actions secret HF_TOKEN. Never put the token in the workflow."
+              )
+          info = HfApi(token=token).model_info(repo_id, files_metadata=True)
           card = info.card_data
           license_id = getattr(card, "license", None) if card else None
           if isinstance(card, dict):
@@ -54,7 +64,7 @@ jobs:
               raise SystemExit(f"Unexpected repository identity: {info.id}")
           if license_id != "cc-by-sa-4.0":
               raise SystemExit(f"License verification failed: expected cc-by-sa-4.0, got {license_id!r}")
-          snapshot_download(repo_id=repo_id, revision=info.sha, local_dir="source-model")
+          snapshot_download(repo_id=repo_id, revision=info.sha, local_dir="source-model", token=token)
           with open("source-model/config.json", encoding="utf-8") as f:
               config = json.load(f)
           print("Architecture:", config.get("model_type"), config.get("architectures"))
@@ -104,6 +114,18 @@ jobs:
           Original license: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
           License text: https://creativecommons.org/licenses/by-sa/4.0/
 
+          Tokenizer source:
+          ku-nlp/gpt2-small-japanese-char
+          https://huggingface.co/ku-nlp/gpt2-small-japanese-char
+          Creator/maintainer: Language and Media Processing Lab, Kyoto University (ku-nlp)
+          License: CC BY-SA 4.0
+          The tokenizer metadata is included as part of the GGUF conversion.
+
+          Training data disclosed by the original model card:
+          OmniAICreator/Japanese-Wikipedia-202506
+          https://huggingface.co/datasets/OmniAICreator/Japanese-Wikipedia-202506
+          The dataset is not redistributed with this release.
+
           Changes:
           Original BF16 Safetensors weights were converted to GGUF F16 and quantized to Q8_0
           using llama.cpp. No fine-tuning or other model training was performed.
@@ -126,6 +148,7 @@ jobs:
 
             - Original: [WariHima/hourai2.5-90m-base-ja](https://huggingface.co/WariHima/hourai2.5-90m-base-ja)
             - Creator: WariHima
+            - Tokenizer source: [ku-nlp/gpt2-small-japanese-char](https://huggingface.co/ku-nlp/gpt2-small-japanese-char), CC BY-SA 4.0
             - License: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
             - Changes: BF16 SafetensorsからGGUF F16への形式変換、およびQ8_0量子化
             - Note: Baseモデルであり、Instruct調整済みモデルではありません。
