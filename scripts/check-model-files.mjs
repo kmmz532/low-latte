@@ -23,7 +23,7 @@ async function inspectModel(modelId) {
   let lastError;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      response = await fetch(url, { headers: { 'user-agent': 'Lumo-Model-File-Check/1.3' } });
+      response = await fetch(url, { headers: { 'user-agent': 'Lumo-Model-File-Check/1.4' } });
       if (response.status !== 429 && response.status < 500) break;
     } catch (error) {
       lastError = error;
@@ -77,9 +77,9 @@ for (const result of results) {
   if (result.status === 'pass') {
     console.log('PASS ' + result.modelId + ' (' + result.fileCount + ' files)');
   } else if (result.status === 'missing') {
-    console.error(['MISSING ' + result.modelId, ...result.errors.map(error => '  - ' + error)].join('\n'));
+    console.log(['MISSING ' + result.modelId, ...result.errors.map(error => '  - ' + error)].join('\n'));
   } else {
-    console.warn('WARN ' + result.modelId + ': ' + result.reason + '（ファイル不足とは判定しません）');
+    console.log('WARN ' + result.modelId + ': ' + result.reason + '（ファイル不足とは判定しません）');
   }
 }
 
@@ -87,5 +87,5 @@ const passed = results.filter(result => result.status === 'pass').length;
 const missing = results.filter(result => result.status === 'missing').length;
 const unverified = results.filter(result => result.status === 'unverified').length;
 console.log('[model-files] PASS ' + passed + ' / MISSING ' + missing + ' / UNVERIFIED ' + unverified + ' / TOTAL ' + results.length);
-if (unverified) console.warn('[model-files] 一部モデルは確認できませんでした。認証・通信エラーをファイル不足として扱っていません。');
+if (unverified) console.log('[model-files] 一部モデルは確認できませんでした。認証・通信エラーをファイル不足として扱っていません。');
 if (missing) process.exitCode = 1;
