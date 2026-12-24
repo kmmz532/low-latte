@@ -10,6 +10,9 @@ export const TASKS = [
   { id: 'embedding', name: '特徴量抽出', desc: '文章をベクトルに変換', icon: 'fa-vector-square', group: '解析', color: 'pink', model: 'Xenova/all-MiniLM-L6-v2', task: 'feature-extraction' },
   { id: 'image-classify', name: '画像分類', desc: '画像に写っているものをAIが判定', icon: 'fa-camera', group: '画像AI', color: 'blue', model: 'Xenova/vit-base-patch16-224', task: 'image-classification' },
   { id: 'image-caption', name: '画像説明', desc: '画像の内容を自然な文章で説明', icon: 'fa-image', group: '画像AI', color: 'pink', model: 'Xenova/vit-gpt2-image-captioning', task: 'image-to-text' },
+  { id: 'image-generate', name: '画像生成', desc: '文章からオリジナル画像を生成', icon: 'fa-wand-magic-sparkles', group: '画像生成', color: 'violet', model: 'prism-ml/bonsai-image-ternary-4B-mlx-2bit', task: 'text-to-image' },
+  { id: 'video-generate', name: '動画生成', desc: '文章から短い動画を生成（実験）', icon: 'fa-film', group: '動画生成', color: 'blue', model: 'Wan-AI/Wan2.1-T2V-1.3B-Diffusers', task: 'text-to-video' },
+  { id: 'music-generate', name: '音楽生成', desc: '説明文や歌詞から音楽を生成（実験）', icon: 'fa-music', group: '音楽生成', color: 'pink', model: 'ACE-Music/acestep-v15-xl-turbo-diffusers', task: 'text-to-music' },
   { id: 'audio-transcribe', name: '音声文字起こし', desc: '音声ファイルやマイク録音をテキスト化', icon: 'fa-file-audio', group: '音声AI', color: 'green', model: 'Xenova/whisper-tiny', task: 'automatic-speech-recognition' },
   { id: 'audio-speech', name: '音声合成', desc: 'テキストを音声に変換して再生・保存', icon: 'fa-volume-high', group: '音声AI', color: 'amber', model: 'native-ja', task: 'text-to-speech' },
 ];
@@ -72,6 +75,15 @@ export const MODEL_OPTIONS = {
   {id:'Xenova/vit-gpt2-image-captioning',label:'ViT-GPT2（軽量）'},
   {id:'Xenova/blip-image-captioning-base',label:'BLIP Base'}
 ],
+ 'image-generate': [
+  {id:'prism-ml/bonsai-image-ternary-4B-mlx-2bit',label:'Bonsai Image 4B（Apache-2.0・約3.9GB）'}
+ ],
+ 'video-generate': [
+  {id:'Wan-AI/Wan2.1-T2V-1.3B-Diffusers',label:'Wan 2.1 1.3B（Apache-2.0・約6.7GB）'}
+ ],
+ 'music-generate': [
+  {id:'ACE-Music/acestep-v15-xl-turbo-diffusers',label:'ACE-Step 1.5 XL Turbo（MIT・約10.8GB）'}
+ ],
  'audio-transcribe': [
   {id:'Xenova/whisper-tiny',label:'Whisper Tiny（超軽量）'},
   {id:'Xenova/whisper-base',label:'Whisper Base（標準）'},
@@ -81,7 +93,7 @@ export const MODEL_OPTIONS = {
  'audio-speech': [{id:'native-ja',label:'端末の日本語音声（追加モデル不要）'}]
 };
 
-export const GROUPS = ['すべて', '生成AI', '文章AI', '解析', '画像AI', '音声AI'];
+export const GROUPS = ['すべて', '生成AI', '文章AI', '解析', '画像AI', '画像生成', '動画生成', '音楽生成', '音声AI'];
 
 
 export function getModelDetails(modelId) {
@@ -130,6 +142,9 @@ export function getTaskModelDetails(modelId, taskId) {
     embedding: { focus:'文章ベクトル・意味検索', description:'文章を数値ベクトルへ変換します。類似検索やクラスタリングの前処理に利用できます。' },
     'image-classify': { focus:'画像分類', description:'画像全体を学習済みカテゴリへ分類します。物体の位置検出ではありません。' },
     'image-caption': { focus:'画像の説明文生成', description:'画像の内容を自然文で説明します。細部や文字の読み取りは保証されません。' },
+    'image-generate': { focus:'テキストから画像を生成', description:'Bonsai Image 4B。Diffusers.jsのWebGPUパイプラインで画像を生成します。Apache-2.0。初回ダウンロード約3.9GB。PC向けで、GPUの対応確認を通過してから取得します。' },
+    'video-generate': { focus:'テキストから短い動画を生成', description:'Wan 2.1 1.3B。Diffusers.js対応のWebGPU動画生成モデル。Apache-2.0。モデル約6.7GB。非常に高負荷な実験機能です。' },
+    'music-generate': { focus:'テキストから音楽を生成', description:'ACE-Step 1.5 XL Turbo。Diffusers.js対応の音楽生成モデル。MIT。モデル約10.8GB。非常に高負荷な実験機能です。' },
     'audio-transcribe': { focus:'音声認識・文字起こし', description:'音声をテキストへ変換します。音質・話者・言語によって精度が変わります。' },
     'audio-speech': { focus:'端末標準の音声合成', description:'OS・ブラウザに搭載された音声エンジンを使います。追加のAIモデルは取得しません。' }
   };
@@ -149,10 +164,17 @@ export function getTaskModelDetails(modelId, taskId) {
   else if (/multilingual-e5/.test(modelId)) { originalDeveloper = 'Microsoft'; country = 'アメリカ'; }
   else if (/bge-small/.test(modelId)) { originalDeveloper = 'BAAI'; country = '中国'; }
   else if (/resnet-50/.test(modelId)) { originalDeveloper = 'Microsoft Research'; country = 'アメリカ'; }
-  if (taskId === 'audio-speech') { originalDeveloper = 'OS・ブラウザ標準音声エンジン'; country = '端末依存'; }
+  if (taskId === 'image-generate') { originalDeveloper = 'Prism ML'; country = '要確認'; }
+  else if (taskId === 'video-generate') { originalDeveloper = 'Wan AI Team'; country = '中国'; }
+  else if (taskId === 'music-generate') { originalDeveloper = 'ACE-Step Contributors'; country = '要確認'; }
+  else if (taskId === 'audio-speech') { originalDeveloper = 'OS・ブラウザ標準音声エンジン'; country = '端末依存'; }
   const params = modelId.match(/(\d+(?:\.\d+)?)([BM])/i);
   const amount = params ? Number(params[1]) * (params[2].toUpperCase() === 'M' ? 0.001 : 1) : null;
-  const size = taskId === 'audio-speech' ? '追加DLなし' : amount == null ? 'モデルカードで要確認' : '約' + (amount * 1.05 + 0.12).toFixed(2) + ' GB（概算）';
+  const size = taskId === 'audio-speech' ? '追加DLなし'
+    : taskId === 'image-generate' ? '約3.9 GB'
+      : taskId === 'video-generate' ? '約6.7 GB'
+        : taskId === 'music-generate' ? '約10.8 GB'
+          : amount == null ? 'モデルカードで要確認' : '約' + (amount * 1.05 + 0.12).toFixed(2) + ' GB（概算）';
   return {
     country, developer: originalDeveloper, distribution: developer,
     origin: country + '・' + originalDeveloper, focus: profile.focus,
