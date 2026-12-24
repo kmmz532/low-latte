@@ -77,3 +77,21 @@ test('Japanese lightweight model candidates are listed without replacing the def
   assert.equal(makellm.japanese, true);
   assert.match(makellm.size, /135 MB/);
 });
+
+
+test('Japanese experimental model cards expose country and developer information', () => {
+  const ids = [
+    'onnx-community/llm-jp-3-150m-instruct3-ONNX',
+    'WariHima/hourai2.5-90m-base-ja',
+    'Sido/makellm-ja-char-75m-chat',
+    'Sido/makellm-ja-char-200m-chat',
+    'Sido/makellm-ja-spm-200m-2x-8k'
+  ];
+  for (const id of ids) {
+    const details = getModelDetails(id);
+    assert.equal(details.country, '日本', id);
+    assert.ok(details.developer && details.developer !== '要確認', id);
+  }
+  assert.match(getModelDetails('Sido/makellm-ja-char-75m-chat').developer, /内田勉/);
+  assert.match(getModelDetails('WariHima/hourai2.5-90m-base-ja').developer, /WariHima/);
+});
