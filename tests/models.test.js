@@ -60,3 +60,20 @@ test('official Japanese LFM2.5 1.2B ONNX model is listed with its WebGPU size', 
   assert.match(profile.size, /744 MB/);
   assert.match(profile.description, /Transformers.js v4/);
 });
+
+
+test('Japanese lightweight model candidates are listed without replacing the default model', () => {
+  const ids = MODEL_OPTIONS.chat.map(model => model.id);
+  assert.ok(ids.includes('onnx-community/LFM2.5-350M-ONNX'));
+  assert.ok(ids.includes('onnx-community/llm-jp-3-150m-instruct3-ONNX'));
+  assert.ok(ids.includes('WariHima/hourai2.5-90m-base-ja'));
+  assert.ok(ids.includes('Sido/makellm-ja-char-75m-chat'));
+  assert.ok(ids.includes('Sido/makellm-ja-char-200m-chat'));
+  assert.ok(ids.includes('Sido/makellm-ja-spm-200m-2x-8k'));
+  const llmJp = getChatModelProfile(MODEL_OPTIONS.chat.find(model => model.id === 'onnx-community/llm-jp-3-150m-instruct3-ONNX'));
+  assert.equal(llmJp.japanese, true);
+  assert.match(llmJp.size, /159 MB/);
+  const makellm = getChatModelProfile(MODEL_OPTIONS.chat.find(model => model.id === 'Sido/makellm-ja-spm-200m-2x-8k'));
+  assert.equal(makellm.japanese, true);
+  assert.match(makellm.size, /135 MB/);
+});
