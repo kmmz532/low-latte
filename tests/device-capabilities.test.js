@@ -30,6 +30,13 @@ test('unknown mobile memory uses a conservative model budget', () => {
   assert.equal(getModelRuntimeAdvice('onnx-community/Qwen2.5-0.5B-Instruct', profile).compatible, false);
 });
 
+test('Granite 4.0 350M requires WebGPU before it can be selected', () => {
+  const withoutGpu = getDeviceProfile({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64)', deviceMemory: 16 });
+  const withGpu = getDeviceProfile({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64)', deviceMemory: 16, gpu: {} });
+  assert.equal(getModelRuntimeAdvice('onnx-community/granite-4.0-350m-ONNX-web', withoutGpu).compatible, false);
+  assert.equal(getModelRuntimeAdvice('onnx-community/granite-4.0-350m-ONNX-web', withGpu).compatible, true);
+});
+
 test('small-memory mobile devices reject oversized chat models before download', () => {
   const profile = getDeviceProfile({ userAgent: 'Android', deviceMemory: 4, hardwareConcurrency: 8 });
   assert.equal(getModelRuntimeAdvice('onnx-community/LFM2.5-350M-ONNX', profile).compatible, true);
