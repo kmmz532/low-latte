@@ -323,6 +323,7 @@ async function getPipeline(task, requestId, preferredDevice) {
     'onnx-community/Qwen3-0.6B-ONNX': 'q4f16',
     'onnx-community/Qwen3-0.6B-DQ-ONNX': 'q4f16',
     'onnx-community/LFM2.5-350M-ONNX': 'q4f16',
+    'onnx-community/llm-jp-3-150m-instruct3-ONNX': 'q4f16',
     'onnx-community/Llama-3.2-1B-Instruct-q4f16': 'q4f16'
   };
   const isPlamoTranslate = task.id === 'translate' && task.model === 'RemydreScarlet/plamo-3-translate-0.8b-onnx';
@@ -341,11 +342,14 @@ async function getPipeline(task, requestId, preferredDevice) {
   loadContext.attempts = [];
   const create = async device => {
     emitPhase('loading', 'ランタイムを初期化しています', { device });
+    const isLlmJp150m = task.model === 'onnx-community/llm-jp-3-150m-instruct3-ONNX';
     const dtype = isPlamoTranslate
       ? 'q4f16'
       : isLfm25
         ? (device === 'wasm' && !isLfm25Japanese ? 'q4' : 'q4f16')
-        : task.id === 'chat' ? (MODEL_DTYPES[task.model] || 'q4') : 'q8';
+        : isLlmJp150m && device === 'wasm'
+          ? 'q4'
+          : task.id === 'chat' ? (MODEL_DTYPES[task.model] || 'q4') : 'q8';
     let runtimeEnv = env;
     let runtimeName = (isPlamoTranslate || isLfm25) ? 'transformers-v4' : 'transformers-v3';
     const attempt = { device, dtype, runtimeName, startedAt: Date.now() };
