@@ -1,4 +1,5 @@
 import { pipeline, env, TextStreamer } from '@huggingface/transformers';
+import { getDeviceProfile, getModelRuntimeAdvice, getPreferredInferenceBackend } from './device-capabilities.js';
 
 env.allowLocalModels = false;
 env.useBrowserCache = true;
@@ -92,9 +93,9 @@ self.addEventListener('unhandledrejection', event => {
     });
   } catch {}
 });
-const isMobile = /Android|iPhone|iPad|iPod/i.test(self.navigator?.userAgent || '')
-  || (self.navigator?.platform === 'MacIntel' && (self.navigator?.maxTouchPoints || 0) > 1);
-const MAX_CACHED_PIPELINES = isMobile ? 1 : 2;
+const DEVICE_PROFILE = getDeviceProfile(self.navigator || {});
+const isMobile = DEVICE_PROFILE.isMobile;
+const MAX_CACHED_PIPELINES = DEVICE_PROFILE.maxCachedPipelines;
 
 function describeRuntimeError(error, depth = 0) {
   if (error == null) return null;
@@ -150,6 +151,7 @@ function createModelLoadError(task, webgpuError, wasmError, phase, loadContext =
       maxTouchPoints: self.navigator?.maxTouchPoints ?? null,
       hardwareConcurrency: self.navigator?.hardwareConcurrency ?? null,
       deviceMemory: self.navigator?.deviceMemory ?? null,
+      deviceProfile: DEVICE_PROFILE,
       secureContext: self.isSecureContext ?? null,
       crossOriginIsolated: self.crossOriginIsolated ?? null,
       webAssembly: typeof WebAssembly !== 'undefined',
@@ -220,8 +222,37 @@ async function getPipeline(task, requestId, preferredDevice) {
     pipelines.set(key, cached);
     return cached;
   }
-  const preferred = self.navigator?.gpu ? 'webgpu' : 'wasm';
-  const requested = !preferredDevice || preferredDevice === 'auto' ? preferred : preferredDevice;
+  const requested = getPreferredInferenceBackend(task.model, DEVICE_PROFILE, preferredDevice || 'auto');
+  const modelAdvice = task.id === 'chat' ? getModelRuntimeAdvice(task.model, DEVICE_PROFILE) : { compatible: true, level: 'normal' };
+  if (!modelAdvice.compatible) {
+    const error = new Error('このモデルは端末の推定メモリ枠を超えるため、スマホでの読み込みを中止しました。軽量モデルを選択してください。');
+    error.diagnostic = {
+      model: task.model,
+      task: task.id,
+      phase: 'preflight',
+      attemptedBackends: [],
+      failure: {
+        category: 'device-memory-budget-exceeded',
+        summary: modelAdvice.reason,
+        modelParametersB: modelAdvice.parametersB,
+        maxRecommendedParametersB: modelAdvice.maxChatParametersB,
+        certainty: 'ブラウザが公開する端末メモリ情報に基づく保守的な推定'
+      },
+      environment: {
+        userAgent: self.navigator?.userAgent || null,
+        deviceProfile: DEVICE_PROFILE,
+        webgpuAvailable: Boolean(self.navigator?.gpu),
+        crossOriginIsolated: self.crossOriginIsolated ?? null
+      }
+    };
+    throw error;
+  }
+  emitRuntimeLog(requestId, 'device.inference-profile', {
+    profile: DEVICE_PROFILE,
+    model: task.model,
+    modelAdvice,
+    requestedBackend: requested
+  });
   const MODEL_DTYPES = {
     'onnx-community/Qwen3-0.6B-ONNX': 'q4f16',
     'onnx-community/Qwen3-0.6B-DQ-ONNX': 'q4f16',
