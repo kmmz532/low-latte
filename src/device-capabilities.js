@@ -47,10 +47,10 @@ export function getModelRuntimeAdvice(modelId, profile) {
   // GGUF variants require llama.cpp plus model-specific tokenizer support.
   // Hourai 2.5 is a Qwen3-Next safetensors Base model, not an ONNX export.
   // Keep them visible in the catalog, but never route them into Transformers.js.
-  if (/^Sido\\/makellm-/i.test(modelId)) {
+  if (/^Sido\/makellm-/i.test(modelId)) {
     return { compatible: false, level: 'unsupported', parametersB, reason: 'GGUFと専用トークナイザーに対応する別ランタイムがまだありません。' };
   }
-  if (/^WariHima\\/hourai2\\.5-90m-base-ja$/i.test(modelId)) {
+  if (/^WariHima\/hourai2\.5-90m-base-ja$/i.test(modelId)) {
     return { compatible: false, level: 'unsupported', parametersB, reason: 'Safetensors形式のQwen3-Next Baseモデルです。現行ONNXランタイムでは実行できません。' };
   }
   if (!profile?.isMobile) return { compatible: true, level: 'normal', parametersB };
