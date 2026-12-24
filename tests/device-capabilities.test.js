@@ -40,9 +40,9 @@ test('parameter counts parse billions and millions correctly', () => {
   assert.equal(getModelParameterCountB('unknown-model'), null);
 });
 
-test('mobile LFM2.5 350M defaults to the isolated CPU runtime in auto mode', () => {
+test('mobile devices with WebGPU available try GPU first in auto mode', () => {
   const profile = getDeviceProfile({ userAgent: 'Android', deviceMemory: 8, gpu: {} });
-  assert.equal(getPreferredInferenceBackend('onnx-community/LFM2.5-350M-ONNX', profile, 'auto'), 'wasm');
+  assert.equal(getPreferredInferenceBackend('onnx-community/LFM2.5-350M-ONNX', profile, 'auto'), 'webgpu');
   assert.equal(getPreferredInferenceBackend('onnx-community/Qwen2.5-0.5B-Instruct', profile, 'auto'), 'webgpu');
   assert.equal(getPreferredInferenceBackend('onnx-community/LFM2.5-350M-ONNX', profile, 'webgpu'), 'webgpu');
 });
