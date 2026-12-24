@@ -117,6 +117,7 @@ export function getModelDetails(modelId) {
     'onnx-community/Qwen2.5-1.5B-Instruct': {country:'中国',developer:'Alibaba Cloud（Qwenチーム）',focus:'汎用・多言語',description:'小型モデルの中では比較的余裕があり、会話や文章作成向け。'},
     'onnx-community/SmolLM2-1.7B-Instruct': {country:'フランス',developer:'Hugging Face',focus:'汎用・文章生成',description:'SmolLM2シリーズの上位サイズ。軽さと応答品質のバランス型。'},
     'onnx-community/Llama-3.2-1B-Instruct-q4f16': {country:'アメリカ',developer:'Meta',focus:'汎用・多言語',description:'Llama 3.2の小型指示モデル。幅広い会話タスク向け。'},
+    'onnx-community/granite-4.0-350m-ONNX-web': {country:'アメリカ',developer:'IBM',focus:'多言語・日本語を含む12言語',description:'Granite 4.0の350Mモデル。Transformers.js v4のGraniteMoeHybrid実装を使うWebGPU専用モデル。Apache-2.0。Q4F16重みは約350MB。'},
     'onnx-community/granite-4.0-1b-ONNX-web': {country:'アメリカ',developer:'IBM',focus:'汎用・業務タスク',description:'IBM Graniteシリーズの小型モデル。業務文書や指示処理の候補。'},
     'onnx-community/Apertus-v1.1-1.5B-Instruct-ONNX': {country:'スイス',developer:'Swiss AI Initiative（ETH Zürich・EPFL等）',focus:'多言語・研究',description:'スイスの研究機関を中心に開発されたオープンな多言語モデル。'},
     'onnx-community/LFM2-2.6B-ONNX': {country:'アメリカ',developer:'Liquid AI',focus:'汎用・高容量',description:'Liquid AIの大きめのモデル。端末メモリに余裕がある場合向け。'},
