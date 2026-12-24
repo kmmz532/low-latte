@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRetryingFetch } from '../src/retrying-fetch.js';
+import { createRetryingFetch, isDownloadNetworkError } from '../src/retrying-fetch.js';
 
 const immediate = async () => {};
 
@@ -55,4 +55,12 @@ test('retry wrapper marks itself to avoid nested retry loops', () => {
   const first = createRetryingFetch(async () => new Response('ok'));
   const second = createRetryingFetch(first);
   assert.equal(second.__lumoRetryingFetch, true);
+});
+
+
+test('classifies transport failures separately from backend failures', () => {
+  assert.equal(isDownloadNetworkError(new TypeError('network error')), true);
+  assert.equal(isDownloadNetworkError(new TypeError('Failed to fetch')), true);
+  assert.equal(isDownloadNetworkError(new Error('WebGPU device lost')), false);
+  assert.equal(isDownloadNetworkError(new TypeError('Invalid model tensor')), false);
 });
