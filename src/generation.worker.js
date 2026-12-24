@@ -144,9 +144,13 @@ async function generate(message) {
         progress_callback: progressCallback
       });
       if (!audios?.[0]) throw new Error('音楽が生成されませんでした。');
+      const audioBlob = await audios[0].toBlob();
+      if (!(audioBlob instanceof Blob) || audioBlob.size === 0) {
+        throw new Error('音楽データをBlobへ変換できませんでした。もう一度生成してください。');
+      }
       result = {
         kind: 'audio',
-        blob: audios[0].toBlob(),
+        blob: audioBlob,
         mimeType: 'audio/wav',
         filename: 'lumo-generated-music.wav',
         sampleRate: audios[0].sampling_rate,
