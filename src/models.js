@@ -39,7 +39,6 @@ export const MODEL_OPTIONS = {
   {id:'onnx-community/granite-4.0-1b-ONNX-web',label:'IBM Granite 4.0 1B（多言語・珍しい）'},
   {id:'onnx-community/Apertus-v1.1-1.5B-Instruct-ONNX',label:'Apertus 1.5B（多言語・研究向け）'},
   {id:'onnx-community/LFM2-2.6B-ONNX',label:'Liquid LFM2 2.6B（高性能・大容量）'},
-  {id:'onnx-community/sarashina2.2-0.5b-instruct-v0.1-ONNX',label:'Sarashina 2.2 0.5B（日本製・日本語特化）'},
   {id:'onnx-community/TinySwallow-1.5B-Instruct-ONNX',label:'TinySwallow 1.5B（日本発・日本語強化）'},
   {id:'onnx-community/Qwen2-0.5B-Instruct-ONNX',label:'Qwen2 0.5B（軽量・旧世代）'}
 ],
@@ -57,7 +56,6 @@ export const MODEL_OPTIONS = {
  translate: [
   {id:'Xenova/opus-mt-ja-en',label:'OPUS-MT 日本語→英語'},
   {id:'Xenova/opus-mt-en-ja',label:'OPUS-MT 英語→日本語'},
-  {id:'RemydreScarlet/plamo-3-translate-0.8b-onnx',label:'PLaMo 3 Translate 0.8B（多言語・実験）'}
 ],
  embedding: [
   {id:'Xenova/all-MiniLM-L6-v2',label:'MiniLM L6（軽量・英語）'},
@@ -152,15 +150,13 @@ export function getTaskModelDetails(modelId, taskId) {
     'audio-speech': { focus:'端末標準の音声合成', description:'OS・ブラウザに搭載された音声エンジンを使います。追加のAIモデルは取得しません。' },
     'audio-speech-irodori': { focus:'日本語音声合成・参照音声対応', description:'Irodori-TTS 500M-v3のFP16 ONNX版。参照音声を使った音声合成に対応します。モデルとTokenizerはブラウザ内で処理し、音声データをサーバーへ送信しません。MIT / Apache-2.0。初回ダウンロードは約1.26GB。' }
   };
-  const profile = taskId === 'translate' && /plamo-3-translate-0\.8b-onnx/i.test(modelId)
-    ? { focus:'53言語対応・翻訳専用', description:'PLaMo 3 Translate 0.8BのONNX変換版。翻訳先の言語を指定でき、入力元の言語は自動判定します。Transformers.js v4を使う実験的な統合です。' }
-    : taskId === 'audio-speech' && modelId === 'irodori-tts-500m-v3' ? profiles['audio-speech-irodori']
-      : profiles[taskId] || { focus:'モデルカードを確認', description:'用途や対応言語は配布元のモデルカードで確認してください。' };
+  const profile = taskId === 'audio-speech' && modelId === 'irodori-tts-500m-v3'
+    ? profiles['audio-speech-irodori']
+    : profiles[taskId] || { focus:'モデルカードを確認', description:'用途や対応言語は配布元のモデルカードで確認してください。' };
   const developer = modelId.startsWith('Xenova/') ? 'Xenova（Transformers.js向け配布）' : modelId.split('/')[0] || 'モデルカード参照';
   let originalDeveloper = 'モデルカード参照';
   let country = '要確認';
-  if (/plamo-3-translate-0\.8b-onnx/i.test(modelId)) { originalDeveloper = 'Preferred Networks（PFN）'; country = '日本'; }
-  else if (/opus-mt/.test(modelId)) { originalDeveloper = 'Helsinki-NLP'; country = 'フィンランド'; }
+  if (/opus-mt/.test(modelId)) { originalDeveloper = 'Helsinki-NLP'; country = 'フィンランド'; }
   else if (/whisper-/.test(modelId)) { originalDeveloper = 'OpenAI'; country = 'アメリカ'; }
   else if (/blip-image-captioning/.test(modelId)) { originalDeveloper = 'Salesforce Research'; country = 'アメリカ'; }
   else if (/vit-base-patch16/.test(modelId)) { originalDeveloper = 'Google'; country = 'アメリカ'; }
@@ -207,7 +203,7 @@ export function getChatModelProfile(model) {
   const params = id.match(/(\d+(?:\.\d+)?)([BM])/i);
   const size = params ? Number(params[1]) * (params[2].toUpperCase() === 'M' ? 1 : 1000) : 9999;
   const tier = size <= 400 ? '超軽量' : size <= 1000 ? '軽量' : '標準';
-  const recommended = /LFM2\.5-(?:350M|1\.2B-JP)|Qwen2\.5-0\.5B|sarashina2\.2|TinySwallow/i.test(id);
+  const recommended = /LFM2\.5-(?:350M|1\.2B-JP)|Qwen2\.5-0\.5B|TinySwallow/i.test(id);
   const details = getModelDetails(id);
   return { tier, japanese, experimental, recommended, thinking: /^onnx-community\/Qwen3-/i.test(id), ...details };
 }
