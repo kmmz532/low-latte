@@ -44,3 +44,10 @@ export function createRetryingFetch(fetchImpl = globalThis.fetch, onRetry = () =
   Object.defineProperty(retryingFetch, '__lumoRetryingFetch', { value: true });
   return retryingFetch;
 }
+
+/** Identifies transport failures that must not trigger a backend fallback. */
+export function isDownloadNetworkError(error) {
+  if (!error || typeof error !== 'object') return false;
+  const message = String(error.message || '').toLowerCase();
+  return error.name === 'TypeError' && /network error|failed to fetch|load failed|networkerror/.test(message);
+}
