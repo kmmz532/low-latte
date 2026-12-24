@@ -4,7 +4,8 @@ import {
   getDeviceProfile,
   getModelParameterCountB,
   getModelRuntimeAdvice,
-  getPreferredInferenceBackend
+  getPreferredInferenceBackend,
+  probeWebGpuCompute
 } from '../src/device-capabilities.js';
 
 test('Galaxy-class Android device gets a bounded mobile inference profile', () => {
@@ -51,4 +52,57 @@ test('desktop inference backend selection remains unchanged', () => {
   assert.equal(profile.isMobile, false);
   assert.equal(getPreferredInferenceBackend('onnx-community/LFM2.5-350M-ONNX', profile, 'auto'), 'webgpu');
   assert.equal(getModelRuntimeAdvice('onnx-community/Qwen2.5-1.5B-Instruct', profile).compatible, true);
+});
+
+
+test('WebGPU probe verifies adapter, device and compute submission', async () => {
+  const calls = [];
+  const device = {
+    lost: new Promise(() => {}),
+    createShaderModule: descriptor => { calls.push('shader'); return descriptor; },
+    createComputePipelineAsync: async descriptor => { calls.push('pipeline'); return descriptor; },
+    createCommandEncoder: () => ({
+      beginComputePass: () => ({
+        setPipeline: () => calls.push('setPipeline'),
+        dispatchWorkgroups: () => calls.push('dispatch'),
+        end: () => calls.push('end')
+      }),
+      finish: () => ({})
+    }),
+    queue: {
+      submit: () => calls.push('submit'),
+      onSubmittedWorkDone: async () => calls.push('complete')
+    },
+    destroy: () => calls.push('destroy')
+  };
+  const result = await probeWebGpuCompute({
+    gpu: { requestAdapter: async () => ({
+      info: { vendor: 'test-gpu', architecture: 'test' },
+      limits: { maxBufferSize: 1024 },
+      requestDevice: async () => device
+    }) }
+  });
+  assert.equal(result.supported, true);
+  assert.equal(result.status, 'compute-ready');
+  assert.deepEqual(calls, ['shader', 'pipeline', 'setPipeline', 'dispatch', 'end', 'submit', 'complete', 'destroy']);
+});
+
+test('WebGPU probe reports unavailable adapter and destroys failed devices', async () => {
+  const unavailable = await probeWebGpuCompute({ gpu: { requestAdapter: async () => null } });
+  assert.equal(unavailable.supported, false);
+  assert.equal(unavailable.status, 'adapter-unavailable');
+
+  let destroyed = false;
+  const failed = await probeWebGpuCompute({
+    gpu: { requestAdapter: async () => ({
+      requestDevice: async () => ({
+        lost: new Promise(() => {}),
+        createShaderModule: () => { throw new Error('shader failure'); },
+        destroy: () => { destroyed = true; }
+      })
+    }) }
+  });
+  assert.equal(failed.supported, false);
+  assert.equal(failed.status, 'compute-failed');
+  assert.equal(destroyed, true);
 });
