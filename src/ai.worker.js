@@ -335,6 +335,7 @@ async function disposePipeline(key) {
 }
 
 async function getPipeline(task, requestId, preferredDevice) {
+  const emitPhase = (stage, status, extra = {}) => self.postMessage({ requestId, type: 'phase', stage, status, ...extra });
   const key = task.id + ':' + task.model;
   if (pipelines.has(key)) {
     const cached = pipelines.get(key);
@@ -465,7 +466,6 @@ async function getPipeline(task, requestId, preferredDevice) {
     dtype: isPlamoTranslate ? 'q4f16' : task.id === 'chat' ? (MODEL_DTYPES[task.model] || 'q4') : 'q8',
     startedAt: Date.now()
   };
-  const emitPhase = (stage, status, extra = {}) => self.postMessage({ requestId, type: 'phase', stage, status, ...extra });
   let activeRuntimeEnv = env;
   let activeRuntimeName = 'transformers-v3';
   loadContext.attempts = [];
