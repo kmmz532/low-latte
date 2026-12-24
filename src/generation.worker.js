@@ -1,4 +1,5 @@
 import { DiffusionPipeline, Generator, WanPipeline, AceStepPipeline, export_to_video } from '@huggingface/diffusers';
+import { normalizeGenerationSeed } from './generation-utils.js';
 
 let activePipeline = null;
 let activeModelId = null;
@@ -23,8 +24,8 @@ async function disposePipeline() {
   try { await current.dispose(); } catch {}
 }
 
-function seedGenerator() {
-  return new Generator().manual_seed(Math.floor(Math.random() * 0x7fffffff));
+function seedGenerator(seed) {
+  return new Generator().manual_seed(seed);
 }
 
 async function getPipeline(task, requestId) {
@@ -82,6 +83,7 @@ async function generate(message) {
     const prompt = String(data.prompt || '').trim();
     if (!prompt) throw new Error('生成内容を入力してください。');
 
+    const seed = normalizeGenerationSeed(data.seed);
     const pipe = await getPipeline(task, requestId);
     phase(requestId, 'generating', '生成を開始しています');
     const progressCallback = (stage, step, total) => {
@@ -98,7 +100,7 @@ async function generate(message) {
         height: resolution,
         width: resolution,
         num_inference_steps: 4,
-        generator: seedGenerator(),
+        generator: seedGenerator(seed),
         progress_callback: progressCallback
       });
       if (!images?.[0]) throw new Error('画像が生成されませんでした。');
@@ -109,7 +111,7 @@ async function generate(message) {
         filename: 'lumo-generated-image.png',
         width: images[0].width,
         height: images[0].height,
-        width: images[0].width
+        seed
       };
     } else if (task.id === 'video-generate') {
       const { frames } = await pipe({
@@ -119,7 +121,7 @@ async function generate(message) {
         num_frames: 17,
         num_inference_steps: 30,
         guidance_scale: 5,
-        generator: seedGenerator(),
+        generator: seedGenerator(seed),
         progress_callback: progressCallback
       });
       if (!frames?.[0]?.length) throw new Error('動画フレームが生成されませんでした。');
@@ -129,7 +131,8 @@ async function generate(message) {
         mimeType: 'video/mp4',
         filename: 'lumo-generated-video.mp4',
         frames: frames[0].length,
-        fps: 16
+        fps: 16,
+        seed
       };
     } else {
       const { audios } = await pipe({
@@ -137,7 +140,7 @@ async function generate(message) {
         lyrics: String(data.lyrics || ''),
         audio_duration: 20,
         bpm: 100,
-        generator: seedGenerator(),
+        generator: seedGenerator(seed),
         progress_callback: progressCallback
       });
       if (!audios?.[0]) throw new Error('音楽が生成されませんでした。');
@@ -149,7 +152,8 @@ async function generate(message) {
         sampleRate: audios[0].sampling_rate,
         duration: audios[0].audio?.length && audios[0].sampling_rate
           ? audios[0].audio.length / audios[0].sampling_rate
-          : 20
+          : 20,
+        seed
       };
     }
 
