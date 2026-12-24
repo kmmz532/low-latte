@@ -431,6 +431,41 @@ async function disposeAfterDeviceLoss(pipelineKey) {
   }
 }
 
+async function runIsolatedWasmChat(task, data, requestId) {
+  const fallbackWorker = new Worker(new URL('./ai-wasm.worker.js', import.meta.url), { type: 'module' });
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (callback, value) => {
+      if (settled) return;
+      settled = true;
+      fallbackWorker.terminate();
+      callback(value);
+    };
+    fallbackWorker.addEventListener('message', event => {
+      const message = event.data || {};
+      const { type, ...payload } = message;
+      if (type === 'result') {
+        finish(resolve, payload.generated);
+        return;
+      }
+      if (type === 'error') {
+        const error = new Error(payload.error || 'WASM専用Workerで推論できませんでした');
+        error.name = payload.errorName || 'Error';
+        error.diagnostic = payload.diagnostic || null;
+        finish(reject, error);
+        return;
+      }
+      self.postMessage({ requestId, ...message });
+    });
+    fallbackWorker.addEventListener('error', event => {
+      const error = new Error(event.message || 'WASM専用Workerが異常終了しました');
+      error.diagnostic = { phase: 'wasm-worker-runtime', filename: event.filename || null, lineno: event.lineno || null };
+      finish(reject, error);
+    }, { once: true });
+    fallbackWorker.postMessage({ requestId, task, data });
+  });
+}
+
 async function handleMessage(message) {
   const { requestId, action, task, data = {}, preferredDevice } = message;
   activeRequestId = requestId;
@@ -497,9 +532,11 @@ async function handleMessage(message) {
         });
         await disposeAfterDeviceLoss(pipelineKey);
         try {
-          ({ instance, device } = await getPipeline(task, requestId, 'wasm'));
-          self.postMessage({ requestId, type: 'loaded', device, pipelineKey });
-          generated = await runChat(instance, false);
+          // A separate Worker gets a fresh ONNX Runtime singleton. The parent
+          // WebGPU worker has already initialized its Asyncify runtime and cannot
+          // safely swap WASM binaries after device loss.
+          generated = await runIsolatedWasmChat(task, data, requestId);
+          device = 'wasm';
         } catch (wasmError) {
           const fallbackFailure = wasmError instanceof Error ? wasmError : new Error(String(wasmError));
           fallbackFailure.diagnostic = {
