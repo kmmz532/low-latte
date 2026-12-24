@@ -22,7 +22,7 @@ self.addEventListener('message', async event => {
   const send = (type, payload = {}) => self.postMessage({ requestId, type, ...payload });
   try {
     send('phase', { stage: 'loading', status: 'WASM専用ランタイムを初期化しています', device: 'wasm' });
-    const isLfm25 = /(?:onnx-community|LiquidAI)\\/LFM2\\.5-/i.test(task.model);
+    const isLfm25 = /(?:onnx-community|LiquidAI)\/LFM2\.5-/i.test(task.model);
     const dtype = isLfm25 ? 'q4' : 'q4';
     const instance = await pipeline(task.task, task.model, {
       device: 'wasm',
@@ -37,7 +37,7 @@ self.addEventListener('message', async event => {
     });
     send('loaded', { device: 'wasm' });
     send('phase', { stage: 'generating', status: 'WASMで回答を再生成しています', device: 'wasm' });
-    const supportsThinking = /^onnx-community\\/Qwen3-/i.test(task.model);
+    const supportsThinking = /^onnx-community\/Qwen3-/i.test(task.model);
     const thinkingMode = supportsThinking && data.thinkingMode === true;
     const generationOptions = {
       max_new_tokens: isLfm25 ? 180 : (thinkingMode ? 384 : 220),
