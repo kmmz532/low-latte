@@ -5,7 +5,9 @@ import {
   getModelParameterCountB,
   getModelRuntimeAdvice,
   getPreferredInferenceBackend,
-  probeWebGpuCompute
+  isWebGpuShaderF16Unsupported,
+  probeWebGpuCompute,
+  shouldUseWasmForLfm25
 } from '../src/device-capabilities.js';
 
 test('Galaxy-class Android device gets a bounded mobile inference profile', () => {
@@ -78,13 +80,52 @@ test('WebGPU probe verifies adapter, device and compute submission', async () =>
   const result = await probeWebGpuCompute({
     gpu: { requestAdapter: async () => ({
       info: { vendor: 'test-gpu', architecture: 'test' },
+      features: new Set(['shader-f16']),
       limits: { maxBufferSize: 1024 },
       requestDevice: async () => device
     }) }
   });
   assert.equal(result.supported, true);
   assert.equal(result.status, 'compute-ready');
+  assert.equal(result.shaderF16Supported, true);
   assert.deepEqual(calls, ['shader', 'pipeline', 'setPipeline', 'dispatch', 'end', 'submit', 'complete', 'destroy']);
+});
+
+
+test('LFM2.5 routes to WASM before loading when the adapter lacks shader-f16', () => {
+  const task = { id: 'chat', model: 'onnx-community/LFM2.5-350M-ONNX' };
+  assert.equal(shouldUseWasmForLfm25(task, { supported: true, shaderF16Supported: false }), true);
+  assert.equal(shouldUseWasmForLfm25(task, { supported: true, shaderF16Supported: true }), false);
+  assert.equal(shouldUseWasmForLfm25({ ...task, id: 'summarize' }, { shaderF16Supported: false }), false);
+  assert.equal(shouldUseWasmForLfm25({ id: 'chat', model: 'onnx-community/Qwen2.5-0.5B-Instruct' }, { shaderF16Supported: false }), false);
+});
+
+test('WebGPU FP16 shader errors are identified without matching unrelated failures', () => {
+  assert.equal(isWebGpuShaderF16Unsupported(new Error('Program Sub requires f16 but the device does not support it.')), true);
+  assert.equal(isWebGpuShaderF16Unsupported(new Error('device lost')), false);
+  assert.equal(isWebGpuShaderF16Unsupported(new Error('wrapper', { cause: new Error('device does not support shader-f16') })), true);
+});
+
+test('WebGPU probe reports whether shader-f16 is available', async () => {
+  const makeDevice = () => ({
+    lost: new Promise(() => {}),
+    createShaderModule: descriptor => descriptor,
+    createComputePipelineAsync: async descriptor => descriptor,
+    createCommandEncoder: () => ({
+      beginComputePass: () => ({ setPipeline() {}, dispatchWorkgroups() {}, end() {} }),
+      finish: () => ({})
+    }),
+    queue: { submit() {}, onSubmittedWorkDone: async () => {} },
+    destroy() {}
+  });
+  const result = await probeWebGpuCompute({
+    gpu: { requestAdapter: async () => ({
+      features: new Set(),
+      requestDevice: async () => makeDevice()
+    }) }
+  });
+  assert.equal(result.supported, true);
+  assert.equal(result.shaderF16Supported, false);
 });
 
 test('WebGPU probe reports unavailable adapter and destroys failed devices', async () => {
