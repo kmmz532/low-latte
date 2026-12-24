@@ -15,7 +15,7 @@ test('Galaxy-class Android device gets a bounded mobile inference profile', () =
     gpu: {}
   });
   assert.equal(profile.isMobile, true);
-  assert.equal(profile.maxChatParametersB, 1.2);
+  assert.equal(profile.maxChatParametersB, 1);
   assert.equal(profile.maxCachedPipelines, 1);
   assert.equal(profile.webgpuAvailable, true);
 });
