@@ -361,6 +361,8 @@ async function getPipeline(task, requestId, preferredDevice) {
   let requested = getPreferredInferenceBackend(task.model, DEVICE_PROFILE, preferredDevice || 'auto');
   const modelKey = task.id + ':' + task.model;
   const isLfm25 = /(?:onnx-community|LiquidAI)\/LFM2\.5-/i.test(task.model);
+  const isGranite4 = /^onnx-community\/granite-4\.0-350m-ONNX-web$/i.test(task.model);
+  const isTransformersV4Model = isLfm25 || isGranite4;
   const isLfm25Japanese = /LFM2\.5-1\.2B-JP-202606/i.test(task.model);
   if (autoBackendSelection && requested === 'webgpu' && webGpuModelFailures.has(modelKey)) {
     requested = 'wasm';
@@ -375,7 +377,7 @@ async function getPipeline(task, requestId, preferredDevice) {
     webGpuProbe = await getWebGpuProbe();
     emitRuntimeLog(requestId, 'device.webgpu.compute-probe', webGpuProbe);
     if (!webGpuProbe.supported) {
-      if (/(?:onnx-community|LiquidAI)\/LFM2\.5-1\.2B-JP-202606/i.test(task.model)) {
+      if (isLfm25Japanese || isGranite4) {
         const error = new Error('この端末ではWebGPUの基本演算テストに失敗したため、日本語1.2Bモデルを実行できません。軽量モデルを選択してください。');
         error.diagnostic = {
           model: task.model,
@@ -401,6 +403,11 @@ async function getPipeline(task, requestId, preferredDevice) {
     }
   }
 
+  if (requested === 'webgpu' && webGpuProbe?.supported && isGranite4 && webGpuProbe.shaderF16Supported === false) {
+    const error = new Error('このGPUはshader-f16に対応していないため、Granite 4.0 350Mを実行できません。');
+    error.diagnostic = { model: task.model, task: task.id, phase: 'preflight', attemptedBackends: ['webgpu-adapter-feature-check'], failure: { category: 'webgpu-shader-f16-unavailable', summary: 'Granite 4.0 350MのQ4F16実行にはshader-f16が必要です。', requiredFeature: 'shader-f16', requiredBackend: 'webgpu', fallbackAvailable: false, certainty: 'GPUアダプターの機能一覧でshader-f16非対応を確認' }, environment: { deviceProfile: DEVICE_PROFILE, webGpuProbe } };
+    throw error;
+  }
   if (requested === 'webgpu' && webGpuProbe?.supported && shouldUseWasmForLfm25(task, webGpuProbe)) {
     if (isLfm25Japanese) {
       const error = new Error('このGPUはshader-f16に対応していません。この日本語1.2BモデルはQ4F16のWebGPU実行専用で、CPU用モデルがないため実行できません。軽量モデルを選択してください。');
@@ -470,7 +477,8 @@ async function getPipeline(task, requestId, preferredDevice) {
     'onnx-community/Qwen3-0.6B-DQ-ONNX': 'q4f16',
     'onnx-community/LFM2.5-350M-ONNX': 'q4f16',
     'onnx-community/llm-jp-3-150m-instruct3-ONNX': 'q4f16',
-    'onnx-community/Llama-3.2-1B-Instruct-q4f16': 'q4f16'
+    'onnx-community/Llama-3.2-1B-Instruct-q4f16': 'q4f16',
+    'onnx-community/granite-4.0-350m-ONNX-web': 'q4f16'
   };
   let phase = 'ランタイム初期化';
   let lastProgress = null;
@@ -487,11 +495,12 @@ async function getPipeline(task, requestId, preferredDevice) {
     const isLlmJp150m = task.model === 'onnx-community/llm-jp-3-150m-instruct3-ONNX';
     const dtype = isLfm25
       ? (device === 'wasm' && !isLfm25Japanese ? 'q4' : 'q4f16')
+      : isGranite4 ? 'q4f16'
       : isLlmJp150m && device === 'wasm'
         ? 'q4'
         : task.id === 'chat' ? (MODEL_DTYPES[task.model] || 'q4') : 'q8';
     let runtimeEnv = env;
-    let runtimeName = isLfm25 ? 'transformers-v4' : 'transformers-v3';
+    let runtimeName = isTransformersV4Model ? 'transformers-v4' : 'transformers-v3';
     const attempt = { device, dtype, runtimeName, startedAt: Date.now() };
     loadContext.attempts.push(attempt);
     const options = {
@@ -520,8 +529,8 @@ async function getPipeline(task, requestId, preferredDevice) {
     };
     try {
       let instance;
-      if (isLfm25) {
-        // LFM2.5はTransformers.js v4のLFM2実装・ONNX演算子対応を使う。
+      if (isTransformersV4Model) {
+        // LFM2.5とGranite 4.0はTransformers.js v4の専用アーキテクチャ実装を使う。
         // WASM fallbackではCPU向けのQ4モデルと通常WASMランタイムを組み合わせる。
         const transformersV4 = await import('@huggingface/transformers-v4');
         runtimeEnv = transformersV4.env;
@@ -617,8 +626,10 @@ async function getPipeline(task, requestId, preferredDevice) {
     }
   }
   let device = requested;
-  if (isLfm25Japanese && device !== 'webgpu') {
-    const error = new Error('この日本語1.2BモデルはQ4F16のWebGPU実行向けです。WASMでは1.2GB級の別形式が必要になるため、この端末設定では読み込みを開始しません。');
+  if ((isLfm25Japanese || isGranite4) && device !== 'webgpu') {
+    const error = new Error(isGranite4
+      ? 'Granite 4.0 350MはTransformers.js v4のWebGPU実行専用です。WebGPUを有効にしてください。'
+      : 'この日本語1.2BモデルはQ4F16のWebGPU実行向けです。WASMでは1.2GB級の別形式が必要になるため、この端末設定では読み込みを開始しません。');
     error.diagnostic = {
       model: task.model,
       task: task.id,
@@ -626,7 +637,7 @@ async function getPipeline(task, requestId, preferredDevice) {
       attemptedBackends: [],
       failure: {
         category: 'unsupported-backend',
-        summary: '選択された実行環境では、このモデルに適した量子化形式を使用できません。',
+        summary: isGranite4 ? 'Granite 4.0 350MはWebGPU専用です。' : '選択された実行環境では、このモデルに適した量子化形式を使用できません。',
         requiredBackend: 'webgpu',
         requiredDtype: 'q4f16',
         certainty: '確定'
@@ -658,7 +669,7 @@ async function getPipeline(task, requestId, preferredDevice) {
     if (device === 'webgpu') {
       // LFM2.5 Q4のCPUフォールバックはWebGPU bundle内の縮小CPUカーネルに
       // 依存させず、専用WASM bundleへ引き渡す。
-      if (isLfm25 && phase === 'loading' && lastProgress?.status === 'done') {
+      if (isTransformersV4Model && phase === 'loading' && lastProgress?.status === 'done') {
         throw createModelLoadError(task, webgpuError, null, phase, {
           ...loadContext,
           failedDevice: 'webgpu',
@@ -669,8 +680,8 @@ async function getPipeline(task, requestId, preferredDevice) {
       // WebGPU失敗時は通常モデルではWASMも試し、両方の原因を診断情報として保持する。
       device = 'wasm';
       emitPhase('fallback', 'WebGPUに失敗したためWASMへ切り替えています', { device, previousDevice: 'webgpu', error: describeRuntimeError(error) });
-      if (isLfm25Japanese) {
-        // 1.2B JPのQ4F16はWebGPU向け。1.2GB級のQ4F32を自動DLするCPU fallbackは行わない。
+      if (isLfm25Japanese || isGranite4) {
+        // 1.2B JPとGranite 4.0のQ4F16はWebGPU向け。1.2GB級のQ4F32を自動DLするCPU fallbackは行わない。
         throw createModelLoadError(task, webgpuError, null, phase, {
           ...loadContext,
           failedDevice: device,
