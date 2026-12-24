@@ -9,6 +9,7 @@ on:
     paths:
       - 'src/models.js'
       - 'scripts/check-model-files.mjs'
+      - 'tests/model-file-check.test.js'
       - 'scripts/model-file-rules.mjs'
       - 'tests/model-file-rules.test.js'
       - '.github/workflows/model-files.yml'
