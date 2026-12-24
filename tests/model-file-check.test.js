@@ -32,3 +32,9 @@ test('makellm requires GGUF weights rather than generic Transformers files', () 
   ]);
   assert.deepEqual(inspectFiles(['model-q8_0.gguf'], 'Sido/makellm-ja-char-75m-chat', 'chat'), []);
 });
+
+test('image captioning requires tokenizer data as well as processor metadata', () => {
+  assert.deepEqual(inspectFiles(['config.json', 'preprocessor_config.json', 'onnx/model.onnx'], 'Xenova/vit-gpt2-image-captioning', 'image-caption'), [
+    'Tokenizerデータ（tokenizer.json / tokenizer.model / vocab.json 等）'
+  ]);
+});
