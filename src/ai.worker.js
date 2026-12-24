@@ -624,7 +624,17 @@ async function getPipeline(task, requestId, preferredDevice) {
       }, ['webgpu-download'], activeRuntimeEnv, activeRuntimeName);
     }
     if (device === 'webgpu') {
-      // WebGPU失敗時はWASMも試し、両方の原因を診断情報として保持する。
+      // LFM2.5 Q4のCPUフォールバックはWebGPU bundle内の縮小CPUカーネルに
+      // 依存させず、専用WASM bundleへ引き渡す。
+      if (isLfm25 && phase === 'loading' && lastProgress?.status === 'done') {
+        throw createModelLoadError(task, webgpuError, null, phase, {
+          ...loadContext,
+          failedDevice: 'webgpu',
+          lastProgress,
+          elapsedMs: Date.now() - loadContext.startedAt
+        }, ['webgpu'], activeRuntimeEnv, activeRuntimeName);
+      }
+      // WebGPU失敗時は通常モデルではWASMも試し、両方の原因を診断情報として保持する。
       device = 'wasm';
       emitPhase('fallback', 'WebGPUに失敗したためWASMへ切り替えています', { device, previousDevice: 'webgpu', error: describeRuntimeError(error) });
       if (isLfm25Japanese) {
@@ -701,8 +711,11 @@ async function disposeAfterDeviceLoss(pipelineKey) {
   }
 }
 
-async function runIsolatedWasmChat(task, data, requestId) {
-  const fallbackWorker = new Worker(new URL('./ai-wasm.worker.js', import.meta.url), { type: 'module' });
+async function runIsolatedWasmChat(task, data, requestId, action = 'chat') {
+  // This worker is built separately against onnxruntime-web/wasm, not the
+  // WebGPU bundle. The latter omits the CPU GatherBlockQuantized kernel.
+  const workerUrl = new URL('../ai-wasm-worker/ai-wasm.worker.js', self.location.href);
+  const fallbackWorker = new Worker(workerUrl, { type: 'module' });
   return new Promise((resolve, reject) => {
     let settled = false;
     const finish = (callback, value) => {
@@ -726,13 +739,14 @@ async function runIsolatedWasmChat(task, data, requestId) {
         return;
       }
       self.postMessage({ requestId, ...message });
+      if (type === 'loaded' && action === 'load') finish(resolve, { device: 'wasm' });
     });
     fallbackWorker.addEventListener('error', event => {
       const error = new Error(event.message || 'WASM専用Workerが異常終了しました');
       error.diagnostic = { phase: 'wasm-worker-runtime', filename: event.filename || null, lineno: event.lineno || null };
       finish(reject, error);
     }, { once: true });
-    fallbackWorker.postMessage({ requestId, task, data });
+    fallbackWorker.postMessage({ requestId, task, data, action });
   });
 }
 
@@ -756,7 +770,47 @@ async function handleMessage(message) {
       await handleGgufChat(task, data, requestId, action);
       return;
     }
-    let { instance, device } = await getPipeline(task, requestId, preferredDevice);
+    const isLfm25Chat = task?.id === 'chat' && /(?:onnx-community|LiquidAI)\/LFM2\.5-(?!1\.2B-JP-202606)/i.test(String(task?.model || ''));
+    const requestedBackend = getPreferredInferenceBackend(task.model, DEVICE_PROFILE, preferredDevice || 'auto');
+    if (isLfm25Chat && requestedBackend === 'wasm') {
+      emitRuntimeLog(requestId, 'onnx.pipeline.isolated-wasm-selected', {
+        model: task.model,
+        reason: 'WASM専用ビルドでGatherBlockQuantizedのCPUカーネルを使用'
+      });
+      emitPhase('loading', 'CPU専用ONNX Runtimeでモデルを読み込んでいます', { device: 'wasm' });
+      const generated = await runIsolatedWasmChat(task, data, requestId, action);
+      if (action === 'load') return;
+      const content = generated?.[0]?.generated_text;
+      const lastMessage = Array.isArray(content) ? content.at(-1) : null;
+      const rawAnswer = lastMessage?.content || String(content || '');
+      self.postMessage({ requestId, type: 'result', result: { answer: rawAnswer.replace(/<\/?think>/gi, '').trim(), thinking: lastMessage?.reasoning_content || '' } });
+      return;
+    }
+    let pipelineResult;
+    try {
+      pipelineResult = await getPipeline(task, requestId, preferredDevice);
+    } catch (error) {
+      const needsIsolatedWasm = isLfm25Chat
+        && error?.diagnostic?.phase === 'loading'
+        && error?.diagnostic?.loadContext?.lastProgress?.status === 'done';
+      if (!needsIsolatedWasm) throw error;
+      emitRuntimeLog(requestId, 'onnx.pipeline.isolated-wasm-fallback', {
+        model: task.model,
+        reason: error.message || String(error),
+        previousBackend: 'webgpu'
+      });
+      emitPhase('fallback', 'WebGPU用ランタイムでの初期化に失敗したため、CPU専用ランタイムへ切り替えています', {
+        device: 'wasm', previousDevice: 'webgpu'
+      });
+      const generated = await runIsolatedWasmChat(task, data, requestId, action);
+      if (action === 'load') return;
+      const content = generated?.[0]?.generated_text;
+      const lastMessage = Array.isArray(content) ? content.at(-1) : null;
+      const rawAnswer = lastMessage?.content || String(content || '');
+      self.postMessage({ requestId, type: 'result', result: { answer: rawAnswer.replace(/<\/?think>/gi, '').trim(), thinking: lastMessage?.reasoning_content || '' } });
+      return;
+    }
+    let { instance, device } = pipelineResult;
     const pipelineKey = task.id + ':' + task.model;
     self.postMessage({ requestId, type: 'loaded', device, pipelineKey });
     if (action === 'load') return;
@@ -821,7 +875,7 @@ async function handleMessage(message) {
           // A separate Worker gets a fresh ONNX Runtime singleton. The parent
           // WebGPU worker has already initialized its Asyncify runtime and cannot
           // safely swap WASM binaries after device loss.
-          generated = await runIsolatedWasmChat(task, data, requestId);
+          generated = await runIsolatedWasmChat(task, data, requestId, 'chat');
           device = 'wasm';
         } catch (wasmError) {
           const fallbackFailure = wasmError instanceof Error ? wasmError : new Error(String(wasmError));
