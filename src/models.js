@@ -179,9 +179,14 @@ export function getTaskModelDetails(modelId, taskId) {
     country, developer: originalDeveloper, distribution: developer,
     origin: country + '・' + originalDeveloper, focus: profile.focus,
     description: profile.description,
-    quant: taskId === 'audio-speech' ? '端末標準' : 'Q8（Worker設定）',
+    quant: taskId === 'audio-speech' ? '端末標準'
+      : taskId === 'image-generate' ? '2-bit MLX形式（Diffusers.js対応）'
+        : ['video-generate', 'music-generate'].includes(taskId) ? '配布元のモデル形式'
+          : 'Q8（Worker設定）',
     size,
-    estimateNote: '容量は概算です。実際の取得サイズはONNX構成・追加ファイル・量子化方式により異なります。'
+    estimateNote: ['image-generate', 'video-generate', 'music-generate'].includes(taskId)
+      ? 'Diffusers.jsの公式対応モデル。実際のGPUメモリ使用量はダウンロード容量とは異なります。'
+      : '容量は概算です。実際の取得サイズはONNX構成・追加ファイル・量子化方式により異なります。'
   };
 }
 
