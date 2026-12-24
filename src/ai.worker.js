@@ -224,6 +224,7 @@ async function getPipeline(task, requestId, preferredDevice) {
     return cached;
   }
   const requested = getPreferredInferenceBackend(task.model, DEVICE_PROFILE, preferredDevice || 'auto');
+  const autoBackendSelection = !preferredDevice || preferredDevice === 'auto';
   const modelAdvice = task.id === 'chat' ? getModelRuntimeAdvice(task.model, DEVICE_PROFILE) : { compatible: true, level: 'normal' };
   if (!modelAdvice.compatible) {
     const error = new Error('このモデルは端末の推定メモリ枠を超えるため、スマホでの読み込みを中止しました。軽量モデルを選択してください。');
@@ -444,6 +445,32 @@ async function getPipeline(task, requestId, preferredDevice) {
           elapsedMs: Date.now() - loadContext.startedAt,
           fallbackDtype: isLfm25 ? 'q4' : loadContext.dtype
         }, ['webgpu', 'wasm'], activeRuntimeEnv, activeRuntimeName);
+      }
+    } else if (
+      device === 'wasm'
+      && autoBackendSelection
+      && isLfm25
+      && !isLfm25Japanese
+      && DEVICE_PROFILE.webgpuAvailable
+      && lastProgress?.status === 'done'
+    ) {
+      // CPUモデルの取得とWASM初期化が完了した後のセッション生成失敗に限り、
+      // 同じモデルのWebGPU向け量子化形式を試す。通信失敗時は重複DLしない。
+      const wasmError = error;
+      device = 'webgpu';
+      emitPhase('fallback', 'WASMのモデル初期化に失敗したためWebGPUを試しています', {
+        device, previousDevice: 'wasm', error: describeRuntimeError(wasmError)
+      });
+      try {
+        instance = await create(device);
+      } catch (webgpuError) {
+        throw createModelLoadError(task, webgpuError, wasmError, phase, {
+          ...loadContext,
+          failedDevice: device,
+          lastProgress,
+          elapsedMs: Date.now() - loadContext.startedAt,
+          fallbackDtype: 'q4f16'
+        }, ['wasm', 'webgpu'], activeRuntimeEnv, activeRuntimeName);
       }
     } else {
       throw createModelLoadError(task, null, error, phase, {
