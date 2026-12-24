@@ -779,10 +779,11 @@ function App() {
             && diagnostic?.webgpu?.thrownType === 'number'
             && diagnostic?.wasm?.thrownType === 'number');
         const userFacingDetail = isUnsupportedBackend
-          ? 'このモデルに適した実行環境が選択されていません。モデルの説明に記載された対応バックエンドを選択してください。'
-          : isOnnxInitFailure
-            ? 'モデルファイルの取得後、ブラウザ用AIエンジンの初期化に失敗しました。通信エラーとは限りません。WebGPU・WASMそれぞれの実行形式、ONNX演算子の互換性、端末メモリを診断情報から確認します。'
-            : detail;
+          ? 'このモデルは現在の実行環境に対応していません。別のモデルを選んでください。'
+          : diagnostic?.failure?.summary
+            || (isOnnxInitFailure
+              ? 'モデルは取得できましたが、AIエンジンの初期化に失敗しました。別のモデルを試してください。'
+              : 'モデルの読み込みに失敗しました。別のモデルを試すか、技術的な診断情報を確認してください。');
         const recoveryModel = selectedChatModel.id === 'onnx-community/Qwen3-0.6B-DQ-ONNX'
           ? 'onnx-community/LFM2.5-350M-ONNX' : null;
         diagnostic.runtimeLogs = [
