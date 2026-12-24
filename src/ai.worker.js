@@ -197,6 +197,23 @@ function createModelLoadError(task, webgpuError, wasmError, phase, loadContext =
       certainty: 'ダウンロード中の通信エラー'
     };
   }
+  const missingGatherBlockKernel = [webgpuError, wasmError].filter(Boolean).find(error =>
+    /Could not find an implementation for GatherBlockQuantized\(1\)/i.test(String(error?.message || error))
+  );
+  if (missingGatherBlockKernel && phase === 'loading') {
+    diagnostic.failure = {
+      category: 'onnx-runtime-missing-gather-block-quantized-kernel',
+      stage: 'ONNXセッション生成',
+      operator: 'com.microsoft.GatherBlockQuantized',
+      summary: 'WebGPU向けONNX RuntimeビルドにCPU側のGatherBlockQuantizedカーネルが含まれていません。CPU推論は通常WASM専用ビルドへ分離して実行する必要があります。',
+      likelyCauses: [
+        'WebGPU版ONNX Runtimeのreduced operator buildでCPUカーネル登録が欠落',
+        'WebGPU用とWASM用のONNX Runtimeバンドルが同じWorker内で共有されている'
+      ],
+      isolatedWasmFallback: true,
+      certainty: 'エラー本文で演算子実装の欠落を確認'
+    };
+  }
   const isNumericRuntimeFailure = [webgpuError, wasmError].filter(Boolean).some(error =>
     typeof error === 'number' || (typeof error?.message === 'string' && /^\d+$/.test(error.message))
   );
@@ -466,10 +483,6 @@ async function getPipeline(task, requestId, preferredDevice) {
     let runtimeName = (isPlamoTranslate || isLfm25) ? 'transformers-v4' : 'transformers-v3';
     const attempt = { device, dtype, runtimeName, startedAt: Date.now() };
     loadContext.attempts.push(attempt);
-    emitRuntimeLog(requestId, 'onnx.pipeline.create.start', {
-      model: task.model, task: task.task, device, dtype,
-      runtime: getOnnxRuntimeInfo(runtimeEnv, runtimeName)
-    });
     const options = {
       device,
       dtype,
@@ -544,12 +557,21 @@ async function getPipeline(task, requestId, preferredDevice) {
           model: task.model
         });
         attempt.runtime = getOnnxRuntimeInfo(runtimeEnv, runtimeName);
+        emitRuntimeLog(requestId, 'onnx.pipeline.create.start', {
+          model: task.model, task: task.task, device, dtype,
+          runtime: attempt.runtime
+        });
         instance = await transformersV4.pipeline(
           isPlamoTranslate ? 'text-generation' : task.task,
           task.model,
           options
         );
       } else {
+        attempt.runtime = getOnnxRuntimeInfo(runtimeEnv, runtimeName);
+        emitRuntimeLog(requestId, 'onnx.pipeline.create.start', {
+          model: task.model, task: task.task, device, dtype,
+          runtime: attempt.runtime
+        });
         instance = await pipeline(task.task, task.model, options);
       }
       attempt.elapsedMs = Date.now() - attempt.startedAt;
