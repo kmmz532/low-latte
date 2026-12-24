@@ -90,7 +90,10 @@ export const MODEL_OPTIONS = {
   {id:'Xenova/whisper-small',label:'Whisper Small（高精度）'},
   {id:'Xenova/whisper-medium',label:'Whisper Medium（高精度・大容量）'}
 ],
- 'audio-speech': [{id:'native-ja',label:'端末の日本語音声（追加モデル不要）'}]
+ 'audio-speech': [
+  {id:'native-ja',label:'端末の日本語音声（追加モデル不要）'},
+  {id:'irodori-tts-500m-v3',label:'Irodori-TTS 500M-v3（日本語・WebGPU・約1.26GB）'}
+ ]
 };
 
 export const GROUPS = ['すべて', '生成AI', '文章AI', '解析', '画像AI', '画像生成', '動画生成', '音楽生成', '音声AI'];
@@ -146,11 +149,13 @@ export function getTaskModelDetails(modelId, taskId) {
     'video-generate': { focus:'テキストから短い動画を生成', description:'Wan 2.1 1.3B。Diffusers.js対応のWebGPU動画生成モデル。Apache-2.0。モデル約6.7GB。非常に高負荷な実験機能です。' },
     'music-generate': { focus:'テキストから音楽を生成', description:'ACE-Step 1.5 XL Turbo。Diffusers.js対応の音楽生成モデル。MIT。モデル約10.8GB。非常に高負荷な実験機能です。' },
     'audio-transcribe': { focus:'音声認識・文字起こし', description:'音声をテキストへ変換します。音質・話者・言語によって精度が変わります。' },
-    'audio-speech': { focus:'端末標準の音声合成', description:'OS・ブラウザに搭載された音声エンジンを使います。追加のAIモデルは取得しません。' }
+    'audio-speech': { focus:'端末標準の音声合成', description:'OS・ブラウザに搭載された音声エンジンを使います。追加のAIモデルは取得しません。' },
+    'audio-speech-irodori': { focus:'日本語音声合成・参照音声対応', description:'Irodori-TTS 500M-v3のFP16 ONNX版。参照音声を使った音声合成に対応します。モデルとTokenizerはブラウザ内で処理し、音声データをサーバーへ送信しません。MIT / Apache-2.0。初回ダウンロードは約1.26GB。' }
   };
   const profile = taskId === 'translate' && /plamo-3-translate-0\.8b-onnx/i.test(modelId)
     ? { focus:'53言語対応・翻訳専用', description:'PLaMo 3 Translate 0.8BのONNX変換版。翻訳先の言語を指定でき、入力元の言語は自動判定します。Transformers.js v4を使う実験的な統合です。' }
-    : profiles[taskId] || { focus:'モデルカードを確認', description:'用途や対応言語は配布元のモデルカードで確認してください。' };
+    : taskId === 'audio-speech' && modelId === 'irodori-tts-500m-v3' ? profiles['audio-speech-irodori']
+      : profiles[taskId] || { focus:'モデルカードを確認', description:'用途や対応言語は配布元のモデルカードで確認してください。' };
   const developer = modelId.startsWith('Xenova/') ? 'Xenova（Transformers.js向け配布）' : modelId.split('/')[0] || 'モデルカード参照';
   let originalDeveloper = 'モデルカード参照';
   let country = '要確認';
@@ -167,11 +172,13 @@ export function getTaskModelDetails(modelId, taskId) {
   if (taskId === 'image-generate') { originalDeveloper = 'Prism ML'; country = '要確認'; }
   else if (taskId === 'video-generate') { originalDeveloper = 'Wan AI Team'; country = '中国'; }
   else if (taskId === 'music-generate') { originalDeveloper = 'ACE-Step Contributors'; country = '要確認'; }
-  else if (taskId === 'audio-speech') { originalDeveloper = 'OS・ブラウザ標準音声エンジン'; country = '端末依存'; }
+  else if (taskId === 'audio-speech' && modelId === 'irodori-tts-500m-v3') { originalDeveloper = 'Aratako（Irodori-TTS）'; country = '日本'; }
+  else if (taskId === 'audio-speech' && modelId === 'native-ja') { originalDeveloper = 'OS・ブラウザ標準音声エンジン'; country = '端末依存'; }
   const params = modelId.match(/(\d+(?:\.\d+)?)([BM])/i);
   const amount = params ? Number(params[1]) * (params[2].toUpperCase() === 'M' ? 0.001 : 1) : null;
-  const size = taskId === 'audio-speech' ? '追加DLなし'
-    : taskId === 'image-generate' ? '約3.9 GB'
+  const size = taskId === 'audio-speech' && modelId === 'native-ja' ? '追加DLなし'
+    : taskId === 'audio-speech' && modelId === 'irodori-tts-500m-v3' ? '約1.26 GB（FP16 ONNX一式）'
+      : taskId === 'image-generate' ? '約3.9 GB'
       : taskId === 'video-generate' ? '約6.7 GB'
         : taskId === 'music-generate' ? '約10.8 GB'
           : amount == null ? 'モデルカードで要確認' : '約' + (amount * 1.05 + 0.12).toFixed(2) + ' GB（概算）';
@@ -179,14 +186,17 @@ export function getTaskModelDetails(modelId, taskId) {
     country, developer: originalDeveloper, distribution: developer,
     origin: country + '・' + originalDeveloper, focus: profile.focus,
     description: profile.description,
-    quant: taskId === 'audio-speech' ? '端末標準'
-      : taskId === 'image-generate' ? '2-bit MLX形式（Diffusers.js対応）'
+    quant: taskId === 'audio-speech' && modelId === 'native-ja' ? '端末標準'
+      : taskId === 'audio-speech' && modelId === 'irodori-tts-500m-v3' ? 'FP16 ONNX'
+        : taskId === 'image-generate' ? '2-bit MLX形式（Diffusers.js対応）'
         : ['video-generate', 'music-generate'].includes(taskId) ? '配布元のモデル形式'
           : 'Q8（Worker設定）',
     size,
     estimateNote: ['image-generate', 'video-generate', 'music-generate'].includes(taskId)
       ? 'Diffusers.jsの公式対応モデル。実際のGPUメモリ使用量はダウンロード容量とは異なります。'
-      : '容量は概算です。実際の取得サイズはONNX構成・追加ファイル・量子化方式により異なります。'
+      : taskId === 'audio-speech' && modelId === 'irodori-tts-500m-v3'
+        ? 'モデル一式はHugging FaceのFP16 ONNXディレクトリを固定リビジョンから取得。参照音声の利用には本人の同意が必要です。'
+        : '容量は概算です。実際の取得サイズはONNX構成・追加ファイル・量子化方式により異なります。'
   };
 }
 
