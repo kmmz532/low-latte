@@ -1,10 +1,6 @@
 name: 蓬莱2.5 GGUF変換・検証・公開
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/hourai-gguf.yml'
   workflow_dispatch:
 
 permissions:
