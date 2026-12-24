@@ -2,7 +2,7 @@
 
 ## 実装状況
 
-- [x] 画像生成（Diffusers.js / Bonsai Image）: UI・専用Worker・GPU事前チェック・進捗・保存を実装。CI確認待ち。
+- [x] 画像生成（Diffusers.js / Bonsai Image）: UI・専用Worker・GPU事前チェック・進捗・保存を実装。CIのテスト・ビルド成功。Pagesデプロイは該当runでキャンセルされ、公開反映は未確認。
 - [x] 動画生成（Wan 2.1）: 実験UI・専用Worker経路を追加。MP4書き出しと実機互換性は未検証。
 - [x] 音楽生成（ACE-Step）: 実験UI・専用Worker経路を追加。長時間モデルロードと実機推論は未検証。
 - [ ] 日本語AI音声合成（Irodori-TTS）: ONNX一式・専用ランタイム・Tokenizerの分離統合が必要。次段階で実装する。
@@ -49,6 +49,15 @@
 - 512 / 768 / 1024 の正方形解像度を選択できる4ステップのテキストから画像生成。初期値はGPU負荷を抑える512×512。
 - Diffusers.js公式の対応モデル一覧に掲載されているモデルを使用。GPUバッファ上限の事前チェックを利用する。
 - 量子化モデルでも実行時GPUメモリはダウンロードサイズと一致しない。Diffusers.jsの `checkAvailability` でモデルとGPUバッファ上限を確認し、`device_map: 'cpu'` とCPU offloadを併用する。GPUメモリ不足時はサイズを下げる案内と診断情報を表示する。実機の負荷検証は引き続き必要。
+
+### 次の画像機能候補 — Kandinsky ImageSR 2.0
+
+- Diffusers.jsの公式対応パイプライン `ModularPipeline` を使う画像高解像度化。2× / 4× の拡大と元解像度の補正に対応。
+- GGUF配布 `kandinskylab/Kandinsky-ImageSR-2.0-GGUF` は約4.4 GB、MIT。公式ブログでDiffusers.js対応を確認。
+- 既存Bonsaiの512〜1024px生成とは別タスクとして追加する。アップロード画像のプレビュー、入力画像の寸法・ファイルサイズ制限、出力寸法の事前表示、GPU対応確認、CPU offload/破棄、失敗時診断を先に設計する。
+- `ModularPipeline` は通常の `DiffusionPipeline` とロード・呼び出し方が異なるため、現行の生成Workerへ単純にモデルIDだけ追加しない。専用経路と実機検証が必要。
+
+参照: https://huggingface.co/blog/diffusersjs
 
 ### 動画生成 — Wan 2.1 1.3B
 
