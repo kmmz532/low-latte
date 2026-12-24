@@ -247,7 +247,7 @@ async function getPipeline(task, requestId, preferredDevice) {
     const dtype = isPlamoTranslate
       ? 'q4f16'
       : isLfm25
-        ? (device === 'wasm' && !isLfm25Japanese ? 'q4f32' : 'q4f16')
+        ? (device === 'wasm' && !isLfm25Japanese ? 'q4' : 'q4f16')
         : task.id === 'chat' ? (MODEL_DTYPES[task.model] || 'q4') : 'q8';
     let runtimeEnv = env;
     let runtimeName = (isPlamoTranslate || isLfm25) ? 'transformers-v4' : 'transformers-v3';
@@ -298,8 +298,17 @@ async function getPipeline(task, requestId, preferredDevice) {
         if (runtimeEnv.backends?.onnx?.wasm && isMobile) {
           runtimeEnv.backends.onnx.wasm.numThreads = 1;
         }
-        // v4は同梱されたONNX Runtimeの既定CDNパスを使用する。
-        // v3用WASMを誤って流用するとABI不一致になるため、ここでは上書きしない。
+        if (isLfm25 && device === 'wasm') {
+          // Transformers.js v4のWebGPUビルド付属Asyncify WASMは
+          // GatherBlockQuantizedのCPUカーネルを含まない。
+          // 同じONNX Runtimeバージョンの通常WASMビルドへ切り替える。
+          runtimeEnv.backends.onnx.wasm.wasmPaths = {
+            mjs: new URL('../onnx-runtime-v4/ort-wasm-simd-threaded.mjs', self.location.href).href,
+            wasm: new URL('../onnx-runtime-v4/ort-wasm-simd-threaded.wasm', self.location.href).href
+          };
+        }
+        // WebGPU時はv4既定のAsyncifyランタイムを使用する。
+        // WASM fallback時のみ、同一バージョンの通常WASMランタイムへ切り替える。
         if (transformersV4.LogLevel) runtimeEnv.logLevel = transformersV4.LogLevel.DEBUG;
         emitRuntimeLog(requestId, 'runtime.selected', {
           runtimeName,
@@ -391,7 +400,7 @@ async function getPipeline(task, requestId, preferredDevice) {
           failedDevice: device,
           lastProgress,
           elapsedMs: Date.now() - loadContext.startedAt,
-          fallbackDtype: isLfm25 ? 'q4f32' : loadContext.dtype
+          fallbackDtype: isLfm25 ? 'q4' : loadContext.dtype
         }, ['webgpu', 'wasm'], activeRuntimeEnv, activeRuntimeName);
       }
     } else {
