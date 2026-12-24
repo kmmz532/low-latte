@@ -247,7 +247,7 @@ async function getPipeline(task, requestId, preferredDevice) {
     webGpuProbe = await getWebGpuProbe();
     emitRuntimeLog(requestId, 'device.webgpu.compute-probe', webGpuProbe);
     if (!webGpuProbe.supported) {
-      if (isLfm25Japanese) {
+      if (/(?:onnx-community|LiquidAI)\/LFM2\.5-1\.2B-JP-202606/i.test(task.model)) {
         const error = new Error('この端末ではWebGPUの基本演算テストに失敗したため、日本語1.2Bモデルを実行できません。軽量モデルを選択してください。');
         error.diagnostic = {
           model: task.model,
