@@ -76,3 +76,83 @@ export function getPreferredInferenceBackend(modelId, profile, requested = 'auto
   if (profile?.isMobile && /(?:onnx-community|LiquidAI)\/LFM2\.5-350M-ONNX/i.test(modelId)) return 'wasm';
   return profile?.webgpuAvailable ? 'webgpu' : 'wasm';
 }
+
+
+/**
+ * Tests a real, tiny WebGPU compute submission. API presence alone is not
+ * enough: adapter/device creation and command execution can still fail.
+ * This is a baseline capability probe, not a guarantee that a specific
+ * ONNX model or operator set will run reliably.
+ */
+export async function probeWebGpuCompute(navigatorLike = {}) {
+  const gpu = navigatorLike.gpu;
+  if (!gpu?.requestAdapter) {
+    return { supported: false, status: 'unavailable', reason: 'WebGPU APIがありません。' };
+  }
+
+  let device;
+  try {
+    const adapter = await gpu.requestAdapter({ powerPreference: 'low-power' });
+    if (!adapter) {
+      return { supported: false, status: 'adapter-unavailable', reason: 'GPUアダプターを取得できません。' };
+    }
+    device = await adapter.requestDevice();
+    const lostPromise = device.lost;
+    const shader = device.createShaderModule({
+      code: '@compute @workgroup_size(1) fn main() {}'
+    });
+    const pipeline = await device.createComputePipelineAsync({
+      layout: 'auto',
+      compute: { module: shader, entryPoint: 'main' }
+    });
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(pipeline);
+    pass.dispatchWorkgroups(1);
+    pass.end();
+    device.queue.submit([encoder.finish()]);
+    await device.queue.onSubmittedWorkDone();
+
+    const lost = await Promise.race([
+      lostPromise.then(info => ({ lost: true, info })),
+      Promise.resolve({ lost: false })
+    ]);
+    if (lost.lost) {
+      return {
+        supported: false,
+        status: 'device-lost-during-probe',
+        reason: lost.info?.message || 'GPUデバイスがテスト中に失われました。',
+        adapterInfo: adapter.info ? {
+          vendor: adapter.info.vendor || null,
+          architecture: adapter.info.architecture || null,
+          device: adapter.info.device || null,
+          description: adapter.info.description || null
+        } : null
+      };
+    }
+    return {
+      supported: true,
+      status: 'compute-ready',
+      adapterInfo: adapter.info ? {
+        vendor: adapter.info.vendor || null,
+        architecture: adapter.info.architecture || null,
+        device: adapter.info.device || null,
+        description: adapter.info.description || null
+      } : null,
+      limits: {
+        maxBufferSize: adapter.limits?.maxBufferSize ?? null,
+        maxStorageBufferBindingSize: adapter.limits?.maxStorageBufferBindingSize ?? null,
+        maxComputeWorkgroupStorageSize: adapter.limits?.maxComputeWorkgroupStorageSize ?? null
+      }
+    };
+  } catch (error) {
+    return {
+      supported: false,
+      status: 'compute-failed',
+      reason: error?.message || String(error),
+      errorName: error?.name || null
+    };
+  } finally {
+    try { device?.destroy?.(); } catch {}
+  }
+}
