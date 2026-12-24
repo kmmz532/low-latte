@@ -667,8 +667,8 @@ async function getPipeline(task, requestId, preferredDevice) {
       }, ['webgpu-download'], activeRuntimeEnv, activeRuntimeName);
     }
     if (device === 'webgpu') {
-      // LFM2.5 Q4のCPUフォールバックはWebGPU bundle内の縮小CPUカーネルに
-      // 依存させず、専用WASM bundleへ引き渡す。
+      // LFM2.5 Q4はWebGPU bundle内の縮小CPUカーネルに依存させず、
+      // 専用WASM bundleへ引き渡す。Granite 4.0はWebGPU専用のためfallbackしない。
       if (isGranite4 || (isLfm25 && phase === 'loading' && lastProgress?.status === 'done')) {
         throw createModelLoadError(task, webgpuError, null, phase, {
           ...loadContext,
@@ -680,8 +680,8 @@ async function getPipeline(task, requestId, preferredDevice) {
       // WebGPU失敗時は通常モデルではWASMも試し、両方の原因を診断情報として保持する。
       device = 'wasm';
       emitPhase('fallback', 'WebGPUに失敗したためWASMへ切り替えています', { device, previousDevice: 'webgpu', error: describeRuntimeError(error) });
-      if (isLfm25Japanese || isGranite4) {
-        // 1.2B JPとGranite 4.0のQ4F16はWebGPU向け。1.2GB級のQ4F32を自動DLするCPU fallbackは行わない。
+      if (isLfm25Japanese) {
+        // 1.2B JPのQ4F16はWebGPU向け。1.2GB級のQ4F32を自動DLするCPU fallbackは行わない。
         throw createModelLoadError(task, webgpuError, null, phase, {
           ...loadContext,
           failedDevice: device,
