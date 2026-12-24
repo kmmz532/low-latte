@@ -98,11 +98,13 @@ const DEVICE_PROFILE = getDeviceProfile(self.navigator || {});
 const isMobile = DEVICE_PROFILE.isMobile;
 const MAX_CACHED_PIPELINES = DEVICE_PROFILE.maxCachedPipelines;
 let webGpuProbePromise;
+let latestWebGpuProbe = null;
 const webGpuModelFailures = new Set();
 
 async function getWebGpuProbe() {
   if (!webGpuProbePromise) webGpuProbePromise = probeWebGpuCompute(self.navigator || {});
-  return webGpuProbePromise;
+  latestWebGpuProbe = await webGpuProbePromise;
+  return latestWebGpuProbe;
 }
 
 function describeRuntimeError(error, depth = 0) {
@@ -160,7 +162,7 @@ function createModelLoadError(task, webgpuError, wasmError, phase, loadContext =
       hardwareConcurrency: self.navigator?.hardwareConcurrency ?? null,
       deviceMemory: self.navigator?.deviceMemory ?? null,
       deviceProfile: DEVICE_PROFILE,
-      webGpuProbe,
+      webGpuProbe: latestWebGpuProbe,
       secureContext: self.isSecureContext ?? null,
       crossOriginIsolated: self.crossOriginIsolated ?? null,
       webAssembly: typeof WebAssembly !== 'undefined',
