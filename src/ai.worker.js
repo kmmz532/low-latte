@@ -182,6 +182,21 @@ function createModelLoadError(task, webgpuError, wasmError, phase, loadContext =
       online: self.navigator?.onLine ?? null
     }
   };
+  const missingModelFileError = [webgpuError, wasmError].filter(Boolean).find(error =>
+    /Could not locate file:/i.test(String(error?.message || error))
+  );
+  if (missingModelFileError) {
+    const match = String(missingModelFileError.message || missingModelFileError).match(/\/([^/\\"?]+)(?:["?]|$)/);
+    const missingFile = match?.[1] || 'モデル設定ファイル';
+    diagnostic.failure = {
+      category: 'model-file-missing',
+      stage: 'モデルファイルの確認',
+      summary: `モデル配布元に必要なファイル（${missingFile}）がありません。別のモデルを選んでください。`,
+      file: missingFile,
+      backendFallbackUseful: false,
+      certainty: '配布元からファイルが見つからないことを確認'
+    };
+  }
   const downloadNetworkError = [webgpuError, wasmError].find(isDownloadNetworkError);
   if (downloadNetworkError && phase === 'download' && loadContext.lastProgress?.status !== 'done') {
     const progress = loadContext.lastProgress;
@@ -236,9 +251,8 @@ function createModelLoadError(task, webgpuError, wasmError, phase, loadContext =
   const summary = error => error
     ? (error.name || 'Error') + ': ' + (error.message || String(error)) + (error.code != null ? ' (code: ' + error.code + ')' : '')
     : 'not attempted';
-  const message = webgpuError
-    ? 'モデルを読み込めませんでした。WebGPU: ' + summary(webgpuError) + ' / WASM: ' + summary(wasmError)
-    : 'WASMでモデルを読み込めませんでした: ' + summary(wasmError);
+  // 画面には短い要約だけを返し、詳細な例外・スタックは diagnostic に保持する。
+  const message = diagnostic.failure?.summary || 'モデルを読み込めませんでした。技術的な診断情報を確認してください。';
   const result = new Error(message);
   result.code = wasmError?.code ?? webgpuError?.code ?? null;
   result.diagnostic = diagnostic;
