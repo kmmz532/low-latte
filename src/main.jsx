@@ -1,4 +1,5 @@
 import React, { Component, useEffect, useId, useMemo, useRef, useState } from 'react';
+import packageJson from '../package.json';
 import { createRoot, createPortal } from 'react-dom/client';
 import './style.css';
 import '@fortawesome/fontawesome-free/css/all.min.css';
@@ -36,6 +37,7 @@ async function copyText(text) {
   return copied;
 }
 
+const APP_VERSION = packageJson.version;
 const LUMO_RUNTIME_LOG_LIMIT = 80;
 const lumoRuntimeLogs = [];
 function recordLumoRuntimeLog(type, detail) {
@@ -244,6 +246,10 @@ function App() {
   const streamRef = useRef(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [appRelease, setAppRelease] = useState(null);
+  const [appUpdateStatus, setAppUpdateStatus] = useState('更新情報を確認していません');
+  const [checkingAppUpdate, setCheckingAppUpdate] = useState(false);
+  const [appUpdateAvailable, setAppUpdateAvailable] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
   const [cachedModels, setCachedModels] = useState([]);
   const [refreshingModels, setRefreshingModels] = useState(false);
@@ -258,6 +264,41 @@ function App() {
   const ocrWorkerRef = useRef(null);
   const activeTaskBase = TASKS.find(t => t.id === active);
   const activeTask = activeTaskBase ? { ...activeTaskBase, model: selectedModels[activeTaskBase.id] || activeTaskBase.model } : null;
+
+
+  const applyReleaseInfo = release => {
+    setAppRelease(release);
+    const current = APP_VERSION.split('.').map(Number);
+    const latest = String(release.version || APP_VERSION).split('.').map(Number);
+    const newer = latest.some((part, index) => part > (current[index] || 0) && latest.slice(0, index).every((value, i) => value === (current[i] || 0)));
+    setAppUpdateAvailable(newer);
+    setAppUpdateStatus(newer ? `新しいバージョン v${release.version} を利用できます。` : `最新です（v${APP_VERSION}）`);
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${import.meta.env.BASE_URL}app-release.json?ts=${Date.now()}`, { cache: 'no-store' })
+      .then(response => { if (!response.ok) throw new Error(`HTTP ${response.status}`); return response.json(); })
+      .then(release => { if (!cancelled) applyReleaseInfo(release); })
+      .catch(() => { if (!cancelled) setAppUpdateStatus('更新情報を取得できませんでした。通信状態を確認してください。'); });
+    return () => { cancelled = true; };
+  }, []);
+
+  async function checkAppUpdate() {
+    setCheckingAppUpdate(true);
+    setAppUpdateStatus('更新を確認しています…');
+    try {
+      const registration = await navigator.serviceWorker?.getRegistration();
+      if (registration) await registration.update();
+      const response = await fetch(`${import.meta.env.BASE_URL}app-release.json?ts=${Date.now()}`, { cache: 'no-store' });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      applyReleaseInfo(await response.json());
+    } catch (updateError) {
+      setAppUpdateStatus('更新確認に失敗しました: ' + (updateError?.message || String(updateError)));
+    } finally {
+      setCheckingAppUpdate(false);
+    }
+  }
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -373,7 +414,7 @@ function App() {
       || (chatModelFilter === '標準' && profile.tier === '標準')
       || (chatModelFilter === '日本語' && profile.japanese)
       || (chatModelFilter === '実験' && profile.experimental);
-    const haystack = [model.label, model.id, profile.origin, profile.focus, profile.quant, profile.size].join(' ').toLowerCase();
+    const haystack = [model.label, model.id, profile.origin, profile.focus, profile.quant, profile.size, profile.developer, profile.country, profile.description].join(' ').toLowerCase();
     return matchesFilter && haystack.includes(chatModelQuery.toLowerCase());
   }), [chatModelFilter, chatModelQuery]);
   const selectedChatModel = MODEL_OPTIONS.chat.find(model => model.id === (selectedModels.chat || TASKS[0].model)) || MODEL_OPTIONS.chat[0];
@@ -828,7 +869,7 @@ function App() {
       {TASKS.slice(1).map(t => <button key={t.id} className={`nav-item ${active === t.id ? 'active' : ''}`} onClick={() => openTask(t.id)}><Icon name={t.icon} />{t.name}{loadedModels.includes(t.id + ':' + (selectedModels[t.id] || t.model)) && <span className="loaded-dot" />}</button>)}
       <div className="sidebar-spacer" />
       
-      <div className="sidebar-footer"><span>Lumo</span><span>v1.0.0</span></div>
+      <div className="sidebar-footer"><span>Lumo</span><span>v{APP_VERSION}</span></div>
     </aside>
     <main className="main">
       <header className="topbar"><button className="mobile-menu" onClick={() => setSidebarOpen(v => !v)} aria-label="メニュー"><Icon name="fa-bars" /></button><div className="breadcrumb">ワークスペース <Icon name="fa-chevron-right" /> <strong>{active === 'home' ? 'ホーム' : active === 'models' ? 'モデルライブラリ' : activeTask?.name}</strong></div><div className="top-actions"><button className="avatar" title="設定" aria-label="設定を開く" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(true)}><Icon name="fa-sliders" /></button></div></header>
@@ -903,7 +944,8 @@ function App() {
           <button type="button" className={'send-button' + (loading ? ' is-loading' : '')} disabled={!loading && !chatInput.trim() && !chatAttachments.length} onClick={loading ? cancelCurrentOperation : sendChat} aria-label={loading ? '生成を停止' : '送信'} title={loading ? '生成を停止' : '送信'}><Icon name={loading ? 'fa-stop' : 'fa-arrow-up'}/></button>
           {chatAttachments.length > 0 && <div className="chat-attachments" aria-label="添付ファイル">{chatAttachments.map(({ file, previewUrl }, index) => <div className="chat-attachment-chip" key={file.name + file.size + file.lastModified}>{previewUrl && <img src={previewUrl} alt=""/>}<Icon name={file.type.startsWith('image/') ? 'fa-image' : file.type === 'application/pdf' || /\.pdf$/i.test(file.name) ? 'fa-file-pdf' : 'fa-file-lines'}/><span>{file.name}</span><button type="button" onClick={() => setChatAttachments(current => { const removed = current[index]; if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl); return current.filter((_, itemIndex) => itemIndex !== index); })} aria-label={file.name + 'を削除'}><Icon name="fa-xmark"/></button></div>)}</div>}
         </div></div></section>}
-      {settingsOpen && <div className="settings-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setSettingsOpen(false); }}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title"><div className="settings-title"><div><span className="eyebrow muted-eyebrow">PREFERENCES</span><h2 id="settings-title">設定</h2></div><button className="icon-button" onClick={() => setSettingsOpen(false)} aria-label="閉じる"><Icon name="fa-xmark"/></button></div><div className="settings-section"><strong>AIの実行環境</strong><p>モデルを実行する環境を選択します。</p><div className="settings-options"><label><input type="radio" name="runtime" checked={preferredDevice === 'auto'} onChange={() => setPreferredDevice('auto')}/> 自動 <small>利用可能な環境を自動選択</small></label><label><input type="radio" name="runtime" checked={preferredDevice === 'webgpu'} onChange={() => setPreferredDevice('webgpu')}/> WebGPU <small>対応GPUで高速に実行</small></label><label><input type="radio" name="runtime" checked={preferredDevice === 'wasm'} onChange={() => setPreferredDevice('wasm')}/> WASM <small>GPUを使わずCPUで実行</small></label></div><div className="settings-current"><span>現在の検出状態</span><strong>{device}</strong><small>{runtimeStatus}</small></div></div><div className="settings-section"><strong>チャットのコンテキスト</strong><p>過去の会話からモデルに渡す量を調整します。画面上の履歴は消えません。</p><label className="settings-field">直近のメッセージ数<select value={chatMessageLimit} onChange={e => setChatMessageLimit(Number(e.target.value))}><option value={4}>4件</option><option value={8}>8件</option><option value={12}>12件</option><option value={16}>16件</option></select></label><label className="settings-field">文字数上限<select value={chatContextLimit} onChange={e => setChatContextLimit(Number(e.target.value))}><option value={3000}>約3,000文字</option><option value={6000}>約6,000文字</option><option value={9000}>約9,000文字</option><option value={12000}>約12,000文字</option></select></label></div><div className="settings-section"><strong>GitHub連携</strong><p>Blogitと同じGitHub OAuth App・認証中継を利用します。トークンはこのタブのセッション内だけに保持します。</p>{githubUser ? <div className="settings-current"><span>接続中</span><strong>{githubUser.login}</strong><button className="secondary-button" onClick={() => { disconnectGitHub(); setGithubUser(null); setGithubStatus('未接続'); }}>接続解除</button></div> : <button className="secondary-button" onClick={startGitHubOAuth}><i className="fa-brands fa-github" aria-hidden="true"/> GitHubに接続</button>}{githubStatus && <small>{githubStatus}</small>}<small>リポジトリ閲覧・検索・ファイル読込に対応。ファイルの作成・更新は実行前に確認します。</small></div><div className="settings-section"><strong>保存済みAIモデル</strong><p>一度ダウンロードしたモデルはこのブラウザのキャッシュから再利用します。モデル本体の登録は残したまま、キャッシュだけを消して次回読み込み時に再取得できます。</p><div className="settings-model-actions"><button className="secondary-button" disabled={refreshingModels} onClick={async () => { setRefreshingModels(true); try { setCachedModels(await listCachedModels()); } finally { setRefreshingModels(false); } }}>{refreshingModels ? '確認中…' : '一覧を更新'}</button><button className="secondary-button" onClick={async () => { try { const persisted = await requestPersistentStorage(); setStoragePersistence(persisted ? 'この端末のストレージ保持が許可されました。' : 'ブラウザが永続保存を許可しませんでした。通常のキャッシュとして保存されます。'); } catch (storageError) { setStoragePersistence('保存設定を変更できませんでした: ' + (storageError?.message || String(storageError))); } }}>この端末で保持する</button></div>{storagePersistence && <small role="status">{storagePersistence}</small>}{refreshingModels && cachedModels.length === 0 ? <small>保存済みモデルを確認しています…</small> : cachedModels.length ? <div className="settings-model-list">{cachedModels.map(model => <div className="settings-model-row" key={model.id}><div><strong>{model.id}</strong><small>{model.files} ファイルを保存</small></div><div className="settings-model-actions"><button className="secondary-button" disabled={Boolean(deletingModel) || clearingCache} onClick={async () => { if (!window.confirm(model.id + ' のキャッシュを削除して更新しますか？モデル一覧・選択設定は残ります。次回読み込み時にファイルを再ダウンロードします。読み込み中のAIモデルは解放されます。')) return; setDeletingModel(model.id); try { workerClientRef.current?.dispose(); workerClientRef.current = null; const removed = await deleteCachedModel(model.id); setCachedModels(await listCachedModels()); setStoragePersistence(model.id + ' のキャッシュを ' + removed + ' ファイル削除しました。次回読み込み時に再取得します。'); } catch (cacheError) { alert('キャッシュを更新できませんでした: ' + (cacheError?.message || String(cacheError))); } finally { setDeletingModel(''); } }}>{deletingModel === model.id ? '更新中…' : 'キャッシュ更新'}</button><button className="secondary-button" disabled={Boolean(deletingModel) || clearingCache} onClick={async () => { if (!window.confirm(model.id + ' の保存ファイルを削除しますか？次回利用時に再ダウンロードが必要です。')) return; setDeletingModel(model.id); try { workerClientRef.current?.dispose(); workerClientRef.current = null; await deleteCachedModel(model.id); setCachedModels(await listCachedModels()); } catch (cacheError) { alert('モデルを削除できませんでした: ' + (cacheError?.message || String(cacheError))); } finally { setDeletingModel(''); } }}>{deletingModel === model.id ? '処理中…' : '削除'}</button></div></div>)}</div> : <small>保存済みモデルはまだ見つかりません。モデルを一度読み込むとここに表示されます。</small>}<small>保存状況はブラウザの空き容量・自動削除ポリシーに左右されます。「この端末で保持する」で永続ストレージを要求できます。</small></div><div className="settings-section"><strong>アプリキャッシュ管理</strong><p>アプリ本体やService Workerのキャッシュに問題がある場合に使用します。保存済みモデルもすべて削除されます。</p><button className="secondary-button" disabled={clearingCache} onClick={async () => {
+      {settingsOpen && <div className="settings-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setSettingsOpen(false); }}><section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title"><div className="settings-title"><div><span className="eyebrow muted-eyebrow">PREFERENCES</span><h2 id="settings-title">設定</h2></div><button className="icon-button" onClick={() => setSettingsOpen(false)} aria-label="閉じる"><Icon name="fa-xmark"/></button></div>
+<div className="settings-section app-update-section"><strong>アプリの更新</strong><p>AIモデルとは別に、Lumo本体・画面・機能の更新を確認できます。更新はService Worker経由で適用されます。</p><div className="settings-current"><span>現在のバージョン</span><strong>v{APP_VERSION}</strong><small>{appRelease?.publishedAt ? `公開日: ${appRelease.publishedAt}` : 'バージョン情報'}</small></div><div className="settings-current"><span>最新バージョン</span><strong>{appRelease?.version ? `v${appRelease.version}` : '確認待ち'}</strong><small role="status">{appUpdateStatus}</small></div>{appRelease?.changes?.length > 0 && <div className="app-release-notes"><strong>最近の更新内容</strong><ul>{appRelease.changes.map((change, index) => <li key={index}>{change}</li>)}</ul></div>}<div className="settings-model-actions"><button className="secondary-button" disabled={checkingAppUpdate} onClick={checkAppUpdate}>{checkingAppUpdate ? '確認中…' : '更新を確認'}</button>{appUpdateAvailable && <button className="primary-button" onClick={async () => { try { const registration = await navigator.serviceWorker?.getRegistration(); await registration?.update(); } finally { window.location.reload(); } }}>今すぐ更新</button>}</div><small>通常は自動更新されます。「更新を確認」で配信状況を再確認できます。</small></div><div className="settings-section"><strong>AIの実行環境</strong><p>モデルを実行する環境を選択します。</p><div className="settings-options"><label><input type="radio" name="runtime" checked={preferredDevice === 'auto'} onChange={() => setPreferredDevice('auto')}/> 自動 <small>利用可能な環境を自動選択</small></label><label><input type="radio" name="runtime" checked={preferredDevice === 'webgpu'} onChange={() => setPreferredDevice('webgpu')}/> WebGPU <small>対応GPUで高速に実行</small></label><label><input type="radio" name="runtime" checked={preferredDevice === 'wasm'} onChange={() => setPreferredDevice('wasm')}/> WASM <small>GPUを使わずCPUで実行</small></label></div><div className="settings-current"><span>現在の検出状態</span><strong>{device}</strong><small>{runtimeStatus}</small></div></div><div className="settings-section"><strong>チャットのコンテキスト</strong><p>過去の会話からモデルに渡す量を調整します。画面上の履歴は消えません。</p><label className="settings-field">直近のメッセージ数<select value={chatMessageLimit} onChange={e => setChatMessageLimit(Number(e.target.value))}><option value={4}>4件</option><option value={8}>8件</option><option value={12}>12件</option><option value={16}>16件</option></select></label><label className="settings-field">文字数上限<select value={chatContextLimit} onChange={e => setChatContextLimit(Number(e.target.value))}><option value={3000}>約3,000文字</option><option value={6000}>約6,000文字</option><option value={9000}>約9,000文字</option><option value={12000}>約12,000文字</option></select></label></div><div className="settings-section"><strong>GitHub連携</strong><p>Blogitと同じGitHub OAuth App・認証中継を利用します。トークンはこのタブのセッション内だけに保持します。</p>{githubUser ? <div className="settings-current"><span>接続中</span><strong>{githubUser.login}</strong><button className="secondary-button" onClick={() => { disconnectGitHub(); setGithubUser(null); setGithubStatus('未接続'); }}>接続解除</button></div> : <button className="secondary-button" onClick={startGitHubOAuth}><i className="fa-brands fa-github" aria-hidden="true"/> GitHubに接続</button>}{githubStatus && <small>{githubStatus}</small>}<small>リポジトリ閲覧・検索・ファイル読込に対応。ファイルの作成・更新は実行前に確認します。</small></div><div className="settings-section"><strong>保存済みAIモデル</strong><p>一度ダウンロードしたモデルはこのブラウザのキャッシュから再利用します。モデル本体の登録は残したまま、キャッシュだけを消して次回読み込み時に再取得できます。</p><div className="settings-model-actions"><button className="secondary-button" disabled={refreshingModels} onClick={async () => { setRefreshingModels(true); try { setCachedModels(await listCachedModels()); } finally { setRefreshingModels(false); } }}>{refreshingModels ? '確認中…' : '一覧を更新'}</button><button className="secondary-button" onClick={async () => { try { const persisted = await requestPersistentStorage(); setStoragePersistence(persisted ? 'この端末のストレージ保持が許可されました。' : 'ブラウザが永続保存を許可しませんでした。通常のキャッシュとして保存されます。'); } catch (storageError) { setStoragePersistence('保存設定を変更できませんでした: ' + (storageError?.message || String(storageError))); } }}>この端末で保持する</button></div>{storagePersistence && <small role="status">{storagePersistence}</small>}{refreshingModels && cachedModels.length === 0 ? <small>保存済みモデルを確認しています…</small> : cachedModels.length ? <div className="settings-model-list">{cachedModels.map(model => <div className="settings-model-row" key={model.id}><div><strong>{model.id}</strong><small>{model.files} ファイルを保存</small></div><div className="settings-model-actions"><button className="secondary-button" disabled={Boolean(deletingModel) || clearingCache} onClick={async () => { if (!window.confirm(model.id + ' のキャッシュを削除して更新しますか？モデル一覧・選択設定は残ります。次回読み込み時にファイルを再ダウンロードします。読み込み中のAIモデルは解放されます。')) return; setDeletingModel(model.id); try { workerClientRef.current?.dispose(); workerClientRef.current = null; const removed = await deleteCachedModel(model.id); setCachedModels(await listCachedModels()); setStoragePersistence(model.id + ' のキャッシュを ' + removed + ' ファイル削除しました。次回読み込み時に再取得します。'); } catch (cacheError) { alert('キャッシュを更新できませんでした: ' + (cacheError?.message || String(cacheError))); } finally { setDeletingModel(''); } }}>{deletingModel === model.id ? '更新中…' : 'キャッシュ更新'}</button><button className="secondary-button" disabled={Boolean(deletingModel) || clearingCache} onClick={async () => { if (!window.confirm(model.id + ' の保存ファイルを削除しますか？次回利用時に再ダウンロードが必要です。')) return; setDeletingModel(model.id); try { workerClientRef.current?.dispose(); workerClientRef.current = null; await deleteCachedModel(model.id); setCachedModels(await listCachedModels()); } catch (cacheError) { alert('モデルを削除できませんでした: ' + (cacheError?.message || String(cacheError))); } finally { setDeletingModel(''); } }}>{deletingModel === model.id ? '処理中…' : '削除'}</button></div></div>)}</div> : <small>保存済みモデルはまだ見つかりません。モデルを一度読み込むとここに表示されます。</small>}<small>保存状況はブラウザの空き容量・自動削除ポリシーに左右されます。「この端末で保持する」で永続ストレージを要求できます。</small></div><div className="settings-section"><strong>アプリキャッシュ管理</strong><p>アプリ本体やService Workerのキャッシュに問題がある場合に使用します。保存済みモデルもすべて削除されます。</p><button className="secondary-button" disabled={clearingCache} onClick={async () => {
           if (clearingCache || !window.confirm('Lumoのアプリ・AIモデルのキャッシュをすべて削除して再読み込みします。よろしいですか？')) return;
           setClearingCache(true);
           try {
