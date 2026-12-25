@@ -455,7 +455,7 @@ function App() {
       || (chatModelFilter === '読込済み' && loaded);
     const haystack = [model.label, model.id, profile.origin, profile.focus, profile.quant, profile.size, profile.developer, profile.country, profile.description].join(' ').toLowerCase();
     return matchesFilter && haystack.includes(chatModelQuery.toLowerCase());
-  }), [chatModelFilter, chatModelQuery]);
+  }), [chatModelFilter, chatModelQuery, loadedModels, deviceProfile]);
   const selectedChatModel = MODEL_OPTIONS.chat.find(model => model.id === (selectedModels.chat || TASKS[0].model)) || MODEL_OPTIONS.chat[0];
   const selectedChatProfile = getChatModelProfile(selectedChatModel);
 
