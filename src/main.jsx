@@ -1020,8 +1020,13 @@ function App() {
             if (!SpeechRecognition) { setError('このブラウザは音声入力に対応していません。'); return; }
             if (voiceListening) { recognitionRef.current?.stop(); return; }
             const recognition = new SpeechRecognition();
+            const draftBeforeSpeech = chatInput;
             recognition.lang = 'ja-JP'; recognition.continuous = true; recognition.interimResults = true;
-            recognition.onresult = event => { const transcript = Array.from(event.results).map(result => result[0]?.transcript || '').join(''); setChatInput(transcript); };
+            recognition.onresult = event => {
+              const transcript = Array.from(event.results).map(result => result[0]?.transcript || '').join('');
+              const draft = draftBeforeSpeech.trimEnd();
+              setChatInput(draft ? draft + (transcript ? ' ' + transcript : '') : transcript);
+            };
             recognition.onerror = event => { setVoiceListening(false); if(event.error !== 'aborted') setError('音声入力に失敗しました: ' + event.error); };
             recognition.onend = () => setVoiceListening(false);
             recognitionRef.current = recognition;
