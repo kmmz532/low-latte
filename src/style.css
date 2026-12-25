@@ -635,3 +635,7 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]) {
 .chat-model-popover{min-height:0}.chat-model-filters button[aria-pressed="true"]{border-color:#7064c6;background:#292443;color:#d1caff}.chat-model-option:focus-visible,.chat-model-filters button:focus-visible{outline:2px solid #9b8cff;outline-offset:-2px}
 
 .chat-model-filters button{display:inline-flex;align-items:center;gap:5px}.chat-model-filters button small{font-size:9px;line-height:1;opacity:.72;font-variant-numeric:tabular-nums}.chat-model-filters button[aria-pressed="true"] small{opacity:1;color:inherit}
+
+
+/* Model storage dashboard */
+.storage-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 7px}.storage-overview>div{display:grid;gap:4px;min-width:0;padding:10px;border:1px solid var(--border-color,#343a4a);border-radius:9px;background:var(--surface-2,#171b26)}.storage-overview small{color:var(--text-secondary,#9ca6ba);font-size:10px}.storage-overview strong{font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.settings-model-row .model-runtime-state{color:#c6bfff}.settings-model-row>div:first-child{flex:1}
