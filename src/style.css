@@ -633,3 +633,5 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]) {
 
 /* Model chooser scrolling and category filters */
 .chat-model-popover{min-height:0}.chat-model-filters button[aria-pressed="true"]{border-color:#7064c6;background:#292443;color:#d1caff}.chat-model-option:focus-visible,.chat-model-filters button:focus-visible{outline:2px solid #9b8cff;outline-offset:-2px}
+
+.chat-model-filters button{display:inline-flex;align-items:center;gap:5px}.chat-model-filters button small{font-size:9px;line-height:1;opacity:.72;font-variant-numeric:tabular-nums}.chat-model-filters button[aria-pressed="true"] small{opacity:1;color:inherit}
