@@ -271,7 +271,8 @@ function App() {
   const [checkingAppUpdate, setCheckingAppUpdate] = useState(false);
   const [appUpdateAvailable, setAppUpdateAvailable] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
-  const [cachedModels, setCachedModels] = useState([]);\n  const [browserStorageInfo, setBrowserStorageInfo] = useState(null);
+  const [cachedModels, setCachedModels] = useState([]);
+  const [browserStorageInfo, setBrowserStorageInfo] = useState(null);
   const [refreshingModels, setRefreshingModels] = useState(false);
   const [deletingModel, setDeletingModel] = useState('');
   const [storagePersistence, setStoragePersistence] = useState('');
