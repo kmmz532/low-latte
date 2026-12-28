@@ -40,3 +40,24 @@
 - ブランチは別プロダクトを `main` から退避するときだけ作る。
 - 通常の機能追加でPull Requestを作らない。既存PRがある場合は確認してマージする。
 - UIはSimple is best。Androidアプリ風のMaterial Design 3を基準に、AI-Slopな装飾・説明・重複表示を避ける。
+
+
+---
+
+# 2026-12-29 / Web Debugger
+
+## 現在地
+
+- mainをLumo AI WorkspaceからWeb Debuggerへ置き換えた。
+- Lumo旧版は `lumo` ブランチ（退避SHA: `84a9ecc0a6c7ce3c5905e1b390a6fe66f20318c0`）に保存。
+- 現行アプリはHTML/CSS/Vanilla JS。npm依存なし。`npm run dev`、`npm test`、`npm run build`。
+- URL入力、iframeプレビュー、同一オリジンconsole計測、window error/rejection/resource計測、ログ検索・絞り込み・一時停止・コピーを実装。
+- クロスオリジンはページ側に連携スニペットが必要。Same-Origin Policyを回避しない。
+- GitHub ActionsはNode 22でテスト・静的ビルド後に `dist/` をPagesへデプロイする。
+- docs内の過去資料は削除・改名せず保存する。
+
+## 次の確認
+
+1. GitHub Actionsのtest/build/deploy結果を確認。
+2. GitHub Pages公開後、同一オリジンと外部サイトの連携スニペットを実ブラウザで確認。
+3. X-Frame-Options / CSPで埋め込み禁止のページは別タブで開く挙動を確認。
