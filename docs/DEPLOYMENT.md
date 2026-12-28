@@ -25,3 +25,10 @@ GitHub リポジトリの **Settings → Pages → Build and deployment → Sour
 - `./assets/index-<hash>.css`
 
 `./src/main.jsx` が読み込まれている場合は、Pages の Source が GitHub Actions 以外になっている可能性があります。Actions の **Build and deploy** ワークフローが成功していることも確認してください。
+
+
+---
+
+## 2026-12-29以降の現行デプロイ
+
+旧LumoのVite/PWA手順は履歴資料。現在のmainは依存なしの静的アプリで、GitHub Actionsが `npm test` → `npm run build` を実行し、`dist/` をGitHub Pagesへデプロイする。ローカル開発は `npm run dev`（127.0.0.1:4173）。
