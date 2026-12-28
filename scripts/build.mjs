@@ -1,0 +1,1 @@
+import{cp,mkdir,rm}from"node:fs/promises";const root=new URL("../",import.meta.url),out=new URL("../dist/",import.meta.url);await rm(out,{recursive:true,force:true});await mkdir(out,{recursive:true});await cp(new URL("index.html",root),new URL("index.html",out));await cp(new URL("src/",root),new URL("src/",out),{recursive:true});console.log("Built dist/");
