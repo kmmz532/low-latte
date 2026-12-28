@@ -51,3 +51,10 @@
 - データ編集GUI、スキーマ変更GUI、複数タブ競合、巨大DBの性能保証は未実装。
 - SQLite/sql.jsのIndexedDB保存はSQL実行ごとにDB全体を書き出す。大容量DBでは遅くなり、メモリを消費する。PGliteはIndexedDB VFSが変更ファイルをflushするが、起動時にDBファイル群をメモリへ読み込む。MariaDBはIDBFSの同期時にデータをIndexedDBへflushする。約17MBのWASM資産、メモリ使用量、COOP/COEPのブラウザ互換性は要検証。
 - SQLiteの拡張・仮想テーブル・カスタム関数など、sql.jsビルドに含まれない機能は使えない。
+
+
+---
+
+## 2026-12-29: Web Debuggerへの転換
+
+現在のmainの製品はWeb Debugger。Lumo AI Workspaceの仕様・調査・実験記録は履歴資料として保持し、現行製品の要件とは区別する。現行製品の決定は [Web Debuggerへの製品転換](decisions/2026-12-29-web-debugger-replacement.md) を参照。
