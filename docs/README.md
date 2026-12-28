@@ -16,3 +16,8 @@
 | 素材の帰属 | [素材管理](assets.md) |\n| ブラウザ内DBエンジン | [WASM調査](research/database-wasm.md) |
 
 整理前の資料は [Git履歴](https://github.com/kmmz532/low-latte/blob/1eccf8f3276846cb2463fcc19e9254953dd4161a/docs/README.md) から参照できる。不要な文書は統合・廃止し、同じ情報を繰り返し記録しない。
+
+
+## 2026-12-29
+
+- [Web Debuggerへの製品転換](decisions/2026-12-29-web-debugger-replacement.md) — Lumoからの置き換え、iframe計測方式、Same-Origin Policy、検証方針。
