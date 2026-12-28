@@ -2,6 +2,7 @@ import React, { Component, useEffect, useId, useMemo, useRef, useState } from 'r
 import packageJson from '../package.json';
 import { createRoot, createPortal } from 'react-dom/client';
 import './style.css';
+import DebugTool from './debug-tool.jsx';
 import '@fortawesome/fontawesome-free/css/all.min.css';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -952,13 +953,15 @@ function App() {
       <button className={`nav-item ${active === 'chat' ? 'active' : ''}`} onClick={() => openTask('chat')}><Icon name="fa-comments" />AIチャット <span className="nav-badge">AI</span></button>
       <button className="nav-item" onClick={() => {setActive('models');setSidebarOpen(false);}}><Icon name="fa-cubes" />モデルライブラリ</button>
       <div className="nav-label">ツール</div>
+      <button className={'nav-item ' + (active === 'debug' ? 'active' : '')} onClick={() => {setActive('debug');setSidebarOpen(false);}}><Icon name="fa-bug" />デバッグツール</button>
       {TASKS.slice(1).map(t => <button key={t.id} className={`nav-item ${active === t.id ? 'active' : ''}`} onClick={() => openTask(t.id)}><Icon name={t.icon} />{t.name}{loadedModels.includes(t.id + ':' + (selectedModels[t.id] || t.model)) && <span className="loaded-dot" />}</button>)}
       <div className="sidebar-spacer" />
       
       <div className="sidebar-footer"><span>Lumo</span><span>v{APP_VERSION}</span></div>
     </aside>
     <main className="main">
-      <header className="topbar"><button className="mobile-menu" onClick={() => setSidebarOpen(v => !v)} aria-label="メニュー"><Icon name="fa-bars" /></button><div className="breadcrumb">ワークスペース <Icon name="fa-chevron-right" /> <strong>{active === 'home' ? 'ホーム' : active === 'models' ? 'モデルライブラリ' : activeTask?.name}</strong></div><div className="top-actions"><button className="avatar" title="設定" aria-label="設定を開く" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(true)}><Icon name="fa-sliders" /></button></div></header>
+      <header className="topbar"><button className="mobile-menu" onClick={() => setSidebarOpen(v => !v)} aria-label="メニュー"><Icon name="fa-bars" /></button><div className="breadcrumb">ワークスペース <Icon name="fa-chevron-right" /> <strong>{active === 'home' ? 'ホーム' : active === 'models' ? 'モデルライブラリ' : active === 'debug' ? 'デバッグツール' : activeTask?.name}</strong></div><div className="top-actions"><button className="avatar" title="設定" aria-label="設定を開く" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(true)}><Icon name="fa-sliders" /></button></div></header>
+      {active === 'debug' && <DebugTool />}
       {active === 'home' && <section className="page">
         <div className="hero"><div className="hero-copy"><div className="eyebrow"><span className="pulse" /> YOUR PRIVATE AI STUDIO</div><h1>AIを、もっと自由に。<br/><span>ブラウザの中に。</span></h1><p>モデルを選んで、すぐに実行。データを外に送らない、あなただけのAIワークスペース。</p><button className="primary-button" onClick={() => openTask('chat')}>AIチャットを始める <Icon name="fa-arrow-right" /></button></div><div className="hero-art"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="core"><Icon name="fa-brain" /></div><span className="orbit-chip chip-one"><Icon name="fa-comment-dots" /></span><span className="orbit-chip chip-two"><Icon name="fa-image" /></span><span className="orbit-chip chip-three"><Icon name="fa-wave-square" /></span><span className="orbit-chip chip-four"><Icon name="fa-language" /></span></div><div className="hero-glow" /></div>
         <div className="section-title"><div><span className="eyebrow muted-eyebrow">EXPLORE TOOLS</span><h2>AIツール</h2><p>目的に合わせて、AI機能を選択できます。</p></div><button className="text-link" onClick={() => setActive('models')}>モデル一覧 <Icon name="fa-arrow-right" /></button></div>
