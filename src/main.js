@@ -49,48 +49,26 @@ function status(message, state = "idle") {
 }
 
 async function copyText(value) {
-  try {
-    if (navigator.clipboard?.writeText && window.isSecureContext) {
-      await navigator.clipboard.writeText(value);
-      return true;
-    }
-  } catch {
-    // Continue with the legacy clipboard command.
+  if (typeof value !== "string" || value.length === 0) {
+    return { ok: false, error: "コピー対象が空です。ブックマークレットの生成に失敗しています。" };
+  }
+  if (!window.isSecureContext) {
+    return { ok: false, error: "安全な接続ではないためコピーできません。HTTPSで開き直してください。" };
+  }
+  if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+    return { ok: false, error: "このブラウザではClipboard APIが利用できません。ブラウザを更新して再試行してください。" };
   }
 
-  // Mobile browsers often refuse to copy from off-screen or display:none fields.
-  // Keep the temporary selection inside the visible viewport for the synchronous
-  // execCommand fallback, then remove it immediately.
-  const temporary = document.createElement("textarea");
-  temporary.value = value;
-  temporary.setAttribute("readonly", "");
-  Object.assign(temporary.style, {
-    position: "fixed",
-    inset: "0 auto auto 0",
-    width: "100vw",
-    height: "40vh",
-    padding: "12px",
-    opacity: "0.01",
-    zIndex: "2147483647",
-    fontSize: "16px",
-    border: "0",
-    background: "transparent",
-    color: "transparent"
-  });
-  document.body.append(temporary);
-
-  let copied = false;
   try {
-    temporary.focus({ preventScroll: true });
-    temporary.select();
-    temporary.setSelectionRange(0, temporary.value.length);
-    copied = document.execCommand("copy");
-  } catch {
-    copied = false;
+    await navigator.clipboard.writeText(value);
+    return { ok: true };
+  } catch (error) {
+    const name = error && typeof error.name === "string" ? error.name : "ClipboardError";
+    const message = error && typeof error.message === "string" && error.message
+      ? ": " + error.message
+      : "";
+    return { ok: false, error: name + message };
   }
-  temporary.remove();
-
-  return copied;
 }
 
 function render() {
@@ -388,22 +366,24 @@ $("#copy-logs").addEventListener("click", async () => {
     entry.source + "] " + entry.message
   ).join("\n");
 
-  try {
-    await navigator.clipboard.writeText(text);
-    status("ログをコピーしました", "connected");
-  } catch {
-    status("コピーできませんでした", "warning");
-  }
+  const result = await copyText(text);
+  status(result.ok ? "ログをコピーしました" : "コピー失敗：" + result.error, result.ok ? "connected" : "error");
 });
 
 $("#copy-bridge").addEventListener("click", async () => {
-  const copied = await copyText(bridgeSnippet);
-  status(copied ? "連携コードをコピーしました" : "コピーできません。コードを長押しして選択してください", copied ? "connected" : "warning");
+  const result = await copyText(bridgeSnippet);
+  status(result.ok ? "連携コードをコピーしました" : "コピー失敗：" + result.error, result.ok ? "connected" : "error");
 });
 
 $("#copy-bookmarklet").addEventListener("click", async () => {
-  const copied = await copyText(bookmarklet);
-  status(copied ? "ブックマークレットをコピーしました" : "コードを選択しました。長押ししてコピーしてください", copied ? "connected" : "warning");
+  if (!bookmarklet.startsWith("javascript:") || bookmarklet.length < 1000) {
+    status("コピー失敗：ブックマークレットの生成結果が不正です（" + bookmarklet.length + "文字）", "error");
+    return;
+  }
+  const result = await copyText(bookmarklet);
+  status(result.ok
+    ? "ブックマークレットをコピーしました（" + bookmarklet.length.toLocaleString("ja-JP") + "文字）"
+    : "コピー失敗：" + result.error, result.ok ? "connected" : "error");
 });
 
 
