@@ -92,3 +92,9 @@ input[type=checkbox]{width:16px;height:16px}
 .mobile-attach-content{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--md-sys-color-outline-variant);background:var(--md-sys-color-surface-container-low)}
 .mobile-attach-content p{margin:0;font-size:12px}
 @media(max-width:520px){.preview-panel{border-radius:0}.mobile-attach-content{gap:6px;padding:8px}.filter-tabs button{padding:0 8px;font-size:10px}}
+
+.command-form{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--md-sys-color-outline-variant);background:var(--md-sys-color-surface-container)}
+.command-form input{min-width:0;flex:1;height:42px;padding:0 12px;border:1px solid var(--md-sys-color-outline);border-radius:4px;background:transparent;color:var(--md-sys-color-on-surface);font:12px ui-monospace,SFMono-Regular,monospace}
+.command-form input:focus{outline:2px solid var(--md-sys-color-primary);outline-offset:1px}
+.command-form .primary-button{min-width:64px;height:36px;padding:0 16px;font-size:12px}
+@media(max-width:520px){.command-form{padding:8px}.command-form input{height:42px;font-size:12px}}

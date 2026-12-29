@@ -26,3 +26,8 @@ iframeのSame-Origin Policyを回避してDOMを読み取るのではなく、�
 CSPがjavascript: URLを禁止する場合、COOPがopenerを分離する場合、ポップアップが拒否される場合にはbookmarklet接続できない。完全なページ遷移では実行状態が失われるため、次のページで再実行が必要。Resource Timingのクロスオリジン詳細はTiming-Allow-Originなどブラウザ規則の範囲内でしか取得できない。
 
 完全なNetwork / Elements / Storage / Performanceパネルの代替ではなく、スマートフォン上で特に不足するConsole・通信診断を補う初期実装とする。
+
+
+## Consoleコマンド実行（追記）
+
+Console入力を追加し、同一オリジンではiframeのWindow内で直接実行、bookmarklet / 手動bridgeではtoken付きpostMessageで対象ページに実行要求を送信する。結果と例外を通常ログとして返す。CSPがevalを禁止する場合は実行できない。ユーザーが対象ページに対して明示的に実行する機能であり、通信payloadや認証情報を自動取得しない。

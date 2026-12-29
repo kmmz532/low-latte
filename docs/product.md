@@ -88,3 +88,8 @@ console各レベル、未捕捉例外、未処理Promise拒否、リソース読
 - bookmarkletはポップアップが必要。CSPがJavaScript URLを禁止するページ、COOP等でopenerが切断されるページは接続できない。
 - fetch/XHRは対象ページ側で計測できるが、ブラウザがクロスオリジンの詳細を公開しないResource Timingの応答ステータス・転送量は不明の場合がある。
 - ページ全体のDOM編集、Storage編集、任意スクリプトコンソール、完全なNetworkパネルはまだ未実装。
+
+
+### Console実行
+
+Console入力から対象ページのJavaScriptを実行し、値・Promiseの結果・例外を表示する。bookmarkletおよび手動bridge接続では、セッションtoken・送信元Window・originを検証したpostMessage経由で実行する。対象ページCSPがevalを禁止する場合は実行できない。実行コードは最大10000文字。

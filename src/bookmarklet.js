@@ -27,6 +27,11 @@ export function createBookmarklet(pageportholeUrl, installer) {
 
     const stringify = value => {
       if (value instanceof Error) return value.name + ": " + value.message + (value.stack ? "\\n" + value.stack : "");
+      if (value && typeof value === "object" && typeof value.nodeType === "number") {
+        const tag = String(value.tagName || value.nodeName || "node").toLowerCase();
+        return typeof value.outerHTML === "string" ? value.outerHTML.slice(0, 12000) : "<" + tag + ">";
+      }
+      if (typeof value === "function") return value.toString();
       try {
         const result = typeof value === "string" ? value : JSON.stringify(value);
         return result === undefined ? String(value) : result;
@@ -46,14 +51,26 @@ export function createBookmarklet(pageportholeUrl, installer) {
     };
 
     const onMessage = event => {
-      if (
-        event.source !== dashboard ||
-        event.origin !== appOrigin ||
-        !event.data ||
-        event.data.type !== "web-debugger:connect" ||
-        event.data.token !== session
-      ) return;
+      if (event.source !== dashboard || event.origin !== appOrigin || !event.data || event.data.token !== session) return;
 
+      if (event.data.type === "web-debugger:execute") {
+        const code = typeof event.data.code === "string" ? event.data.code : "";
+        if (!code || code.length > 10000) {
+          post({ level: "error", message: "実行コードが空か、長すぎます（最大10000文字）", source: "command:error", time: Date.now() });
+          return;
+        }
+        try {
+          Promise.resolve(window.eval(code)).then(
+            value => post({ level: "log", message: stringify(value), source: "command:result", time: Date.now() }),
+            error => post({ level: "error", message: stringify(error), source: "command:error", time: Date.now() })
+          );
+        } catch (error) {
+          post({ level: "error", message: stringify(error), source: "command:error", time: Date.now() });
+        }
+        return;
+      }
+
+      if (event.data.type !== "web-debugger:connect") return;
       connected = true;
       dashboard.postMessage({
         type: "web-debugger:ready",

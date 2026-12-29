@@ -102,3 +102,10 @@ test("pins the actual HTTP origin after a redirected target handshakes", () => {
   assert.equal(isValidBridgeEvent(log, win, "https://login.example", "secret"), true);
   assert.equal(isValidBridgeEvent({ ...log, origin: "https://attacker.example" }, win, "https://login.example", "secret"), false);
 });
+
+
+test("serializes DOM nodes and functions for the mobile command console", () => {
+  const node = { nodeType: 1, tagName: "DIV", outerHTML: '<div id="sample">ok</div>' };
+  assert.equal(serializeConsoleArgs([node]), '<div id="sample">ok</div>');
+  assert.match(serializeConsoleArgs([function sample() {}]), /function sample/);
+});

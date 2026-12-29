@@ -11,6 +11,11 @@ export function installInstrumentation(win, emit) {
     if (value instanceof Error) {
       return value.name + ": " + value.message + (value.stack ? "\n" + value.stack : "");
     }
+    if (value && typeof value === "object" && typeof value.nodeType === "number") {
+      const tag = String(value.tagName || value.nodeName || "node").toLowerCase();
+      return typeof value.outerHTML === "string" ? value.outerHTML.slice(0, 12000) : "<" + tag + ">";
+    }
+    if (typeof value === "function") return value.toString();
     if (typeof value === "string") return value;
     try {
       const result = JSON.stringify(value);

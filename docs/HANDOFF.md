@@ -103,3 +103,10 @@
 - UIにNetworkフィルターとブックマークレットコピー操作を追加。プレビュー領域は角丸クリップを禁止し、iframe内のページ四隅を欠けさせない。
 - 通信payload・ヘッダー・Cookieは収集しない。fetch / XHRのメソッド・URL・ステータス・所要時間、Resource Timingの情報を表示する。
 - bookmarkletはポップアップ許可が必要。CSPのjavascript:禁止、COOPによるopener切断、ページ遷移後の再注入は未対応。実機Android/iOS確認は次段階。Network APIのステータス・タイミングはブラウザやCORS/Timing-Allow-Originで一部非公開となる。
+
+
+## 2026-12-29 / モバイルConsole実行
+
+- Console下部にJavaScript入力欄を追加。同一オリジンiframeでは対象Window内で実行し、bookmarklet / 手動bridge接続時はtoken・送信元・originを検証したpostMessageで対象ページへ実行要求を送る。
+- 戻り値と例外をConsoleへ返す。DOM Nodeは外側HTMLの先頭12000文字、関数はソース文字列として表示する。
+- 実行コードは10000文字に制限。対象ページ側のCSPでevalが禁止される場合は実行不可。ページ上で動作するコードであるため、利用者が対象ページの権限内で任意JavaScriptを実行する機能である。

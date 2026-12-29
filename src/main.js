@@ -122,9 +122,9 @@ const bookmarklet = "javascript:(" + bookmarkletBootstrap.toString() + ")(" +
 const bridgeSnippet = [
   "(()=>{",
   'const P="web-debugger:";let token=null,origin=null,dropped=0;const queue=[];',
-  'const stringify=value=>{if(value instanceof Error)return value.name+": "+value.message+(value.stack?"\\n"+value.stack:"");try{const result=typeof value==="string"?value:JSON.stringify(value);return result===undefined?String(value):result}catch{return Object.prototype.toString.call(value)}};',
+  'const stringify=value=>{if(value instanceof Error)return value.name+": "+value.message+(value.stack?"\\n"+value.stack:"");if(value&&typeof value==="object"&&typeof value.nodeType==="number")return typeof value.outerHTML==="string"?value.outerHTML.slice(0,12000):"<"+String(value.tagName||value.nodeName||"node").toLowerCase()+">";if(typeof value==="function")return value.toString();try{const result=typeof value==="string"?value:JSON.stringify(value);return result===undefined?String(value):result}catch{return Object.prototype.toString.call(value)}};',
   'const emit=(level,args,source,time)=>{const payload={level,message:Array.from(args||[],stringify).join(" "),source:source||"console",time:Number.isFinite(time)?time:Date.now()};if(!token){if(queue.length<500)queue.push(payload);else dropped++;return}parent.postMessage({type:P+"log",token,payload},origin)};',
-  'addEventListener("message",event=>{if(event.source!==parent||!event.data||event.data.type!==P+"connect"||typeof event.data.token!=="string")return;token=event.data.token;origin=event.origin;parent.postMessage({type:P+"ready",token},origin);queue.splice(0).forEach(payload=>parent.postMessage({type:P+"log",token,payload},origin));if(dropped)parent.postMessage({type:P+"log",token,payload:{level:"warn",message:"連携開始前に"+dropped+"件のログを破棄しました（待機上限500件）",source:"bridge",time:Date.now()}},origin);dropped=0});',
+  'addEventListener("message",event=>{if(event.source!==parent||!event.data)return;if(event.data.type===P+"execute"){if(!token||event.data.token!==token||!origin||event.origin!==origin)return;const code=typeof event.data.code==="string"?event.data.code:"";if(!code||code.length>10000){emit("error",["実行コードが空か、長すぎます（最大10000文字）"],"command:error");return}try{Promise.resolve(window.eval(code)).then(value=>emit("log",[value],"command:result"),error=>emit("error",[error],"command:error"))}catch(error){emit("error",[error],"command:error")}return}if(event.data.type!==P+"connect"||typeof event.data.token!=="string")return;token=event.data.token;origin=event.origin;parent.postMessage({type:P+"ready",token},origin);queue.splice(0).forEach(payload=>parent.postMessage({type:P+"log",token,payload},origin));if(dropped)parent.postMessage({type:P+"log",token,payload:{level:"warn",message:"連携開始前に"+dropped+"件のログを破棄しました（待機上限500件）",source:"bridge",time:Date.now()}},origin);dropped=0});',
   "const install=" + installInstrumentation.toString() + ";",
   'install(window,emit);',
   "})();"
@@ -220,6 +220,8 @@ function capture(win) {
     add(level, serializeConsoleArgs(args), source, time);
   });
 
+  bridgeConnected = true;
+  bridgeOrigin = win.location.origin;
   status(paused ? "ログ取得を一時停止中" : "同一オリジン：計測中", paused ? "paused" : "connected");
   $("#connection-help").hidden = true;
   add("info", "同一オリジン接続（ページ読込後）", "debugger");
@@ -363,6 +365,41 @@ $("#url-form").addEventListener("submit", event => {
   $("#target-url").value = url;
   $("#open-external").href = url;
   $("#open-external").hidden = false;
+});
+
+$("#command-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const code = $("#command-input").value.trim();
+  if (!code) return;
+  if (code.length > 10000) {
+    status("実行コードは10000文字以内にしてください", "warning");
+    return;
+  }
+  $("#command-input").value = "";
+  add("log", "> " + code, "command");
+
+  if (!attachMode && activeFrame) {
+    try {
+      Promise.resolve(activeFrame.eval(code)).then(
+        value => add("log", serializeConsoleArgs([value]), "command:result"),
+        error => add("error", serializeConsoleArgs([error]), "command:error")
+      );
+    } catch (error) {
+      add("error", serializeConsoleArgs([error]), "command:error");
+    }
+    return;
+  }
+
+  const targetWindow = attachMode ? window.opener : frame.contentWindow;
+  if (!bridgeConnected || !targetWindow || !bridgeOrigin) {
+    status("対象ページと接続していません", "warning");
+    return;
+  }
+  try {
+    targetWindow.postMessage({ type: "web-debugger:execute", token, code }, bridgeOrigin);
+  } catch {
+    status("対象ページへ送信できませんでした", "warning");
+  }
 });
 
 $("#log-search").addEventListener("input", render);
