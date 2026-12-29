@@ -63,7 +63,7 @@ button{cursor:pointer}
 .filter-tabs{display:flex;align-items:center;gap:0;border:1px solid var(--md-sys-color-outline);border-radius:100px;overflow:hidden}
 .filter-tabs button{min-height:34px;border:0;border-right:1px solid var(--md-sys-color-outline);padding:0 12px;background:transparent;color:var(--md-sys-color-on-surface-variant);font-size:11px;font-weight:500}
 .filter-tabs button:last-child{border-right:0}
-.filter-tabs button[aria-pressed=true]{background:var(--md-sys-color-secondary);color:#332d3c}
+.filter-tabs button[aria-pressed=true]{background:var(--md-sys-color-secondary);color:#332d3c}.filter-tabs button:hover:not([aria-pressed=true]){background:#cac4d014}
 .log-search{width:150px;height:40px;margin-left:auto;padding:0 14px;font-size:12px}
 .log-list{flex:1;min-height:0;overflow:auto;background:var(--md-sys-color-surface-container-low)}
 .log-empty{display:grid;min-height:120px;place-items:center;color:var(--muted);font-size:12px}
