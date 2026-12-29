@@ -84,3 +84,10 @@
 - ブラウザ窓と虫眼鏡内のバグ表示を組み合わせたロゴを採用。生成したWebPマークをヘッダーに使用する。
 - 外部ページが別originへリダイレクトする場合に備え、初回handshakeはiframe window sourceとsession tokenで確認し、ready応答のHTTP(S) originをそのセッションの送信元として固定する。null originや非HTTP(S) originは拒否する。
 - PagePortholeへの名称変更は予備的なWeb検索で同一名の主要なWebデバッグ製品が見つからなかったことに基づく。商標・ドメインの法的/登録可能性調査は未実施。
+
+
+## 2026-12-29 / PagePorthole Material Design 3 UI
+
+- Web Debuggerの汎用ダークパネル表現を見直し、Material Design 3のdark color roles、surface container階層、outlined text field、filled tonal segmented control、pill button、標準角丸へ統一。
+- 既存のVanilla JS/HTML構成と機能は維持。UIライブラリ追加・説明文追加・装飾アニメーション追加は行わない。
+- PCではプレビューとConsoleの2ペイン、狭い画面では縦積み。focus-visibleとreduced-motionを追加。
