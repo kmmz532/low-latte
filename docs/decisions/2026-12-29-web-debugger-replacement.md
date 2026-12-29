@@ -53,3 +53,21 @@ Lumo AI Workspaceをmainの現行製品として継続せず、URLプレビュ�
 ## UIトーンの調整（2026-12-29）
 
 最初のWeb Debugger UIは、暗色の汎用ダッシュボードに寄っており、Material Design 3らしいコンポーネントの一貫性が不足していた。色役割とsurface階層、アウトライン入力欄、セグメント切替、pill形状のアクション、標準フォーカス表現を採用する。ReactやMUIパッケージは追加せず、既存の軽量なネイティブ実装を維持する。
+
+## 2026-12-29 / モバイル向けbookmarklet計測
+
+### 決定
+
+スマートフォンで対象ページを直接開き、ブックマークレットからPagePortholeを別タブで起動して計測する。bookmarkletは対象ページ内でconsole/fetch/XHR/resource/error等のフックを設置し、ランダムtokenを用いたpostMessageで計測結果をPagePortholeへ送る。iframeのCORS回避を試みるのではなく、対象ページ自身のコンテキストで観測する。
+
+### 理由
+
+モバイルブラウザではPCのリモート開発者ツールへ接続できない環境が多い。ユーザー操作でブックマークレットを実行する方式は、ブラウザ拡張・外部プロキシ・サーバーへのページ送信なしに、通常のページコンテキストからconsole・fetch・XHRを観測できる。
+
+### 境界
+
+- ページの通信本文、Cookie、認証ヘッダーは取得しない。
+- 対象ページは計測対象であり、ログ内容は信頼しない。PagePorthole側は送信元Window・origin・tokenを検証する。
+- JavaScript URLを禁止するCSP、COOPによるopener分離、ポップアップ禁止、ページの完全遷移によるbookmarklet状態消失は制約。
+- Resource Timingの詳細はTiming-Allow-Origin等により制限される。利用可能な範囲のみ表示する。
+- iframeプレビューの角丸クリップは禁止し、ページの四隅を表示する。

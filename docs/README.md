@@ -26,3 +26,5 @@
 ## 現行ブランド（2026-12-29）
 
 - PagePorthole — WebページとConsoleを調べるブラウザ向けデバッガー。製品仕様は [PagePorthole / Web Debugger](product.md)、実装判断は [製品転換ADR](decisions/2026-12-29-web-debugger-replacement.md)。
+
+- [モバイル計測設計](decisions/2026-12-29-mobile-inspection.md) — bookmarkletを使い、Android / iOSから対象ページのConsoleと通信を計測する。

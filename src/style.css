@@ -84,3 +84,11 @@ input[type=checkbox]{width:16px;height:16px}
 @media(max-width:900px){.app-main{padding:16px}.workspace{height:auto;grid-template-columns:1fr}.preview-panel{min-height:55vh}.console-panel{min-height:48vh}.preview-stage{min-height:40vh}}
 @media(max-width:520px){.app-header{height:56px;padding:0 16px}.brand{font-size:16px;gap:9px}.brand-mark{width:32px;height:32px;flex-basis:32px}.header-status{max-width:52%;padding:5px 10px;font-size:10px}.app-main{padding:12px}.url-bar{gap:8px}.url-bar input{height:48px;padding:0 12px;font-size:12px}.primary-button{min-width:72px;padding:0 18px}.text-button{padding:0 10px;font-size:11px}.workspace{gap:12px}.preview-panel,.console-panel{border-radius:12px}.panel-heading{height:48px;padding:0 14px}.console-toolbar{flex-wrap:wrap;padding:10px}.filter-tabs{max-width:100%}.filter-tabs button{padding:0 10px;font-size:10px}.log-search{flex:1;width:100px}.log-entry{grid-template-columns:56px 42px minmax(0,1fr);gap:6px;padding:9px 10px;font-size:10px}.console-footer{gap:10px;padding:8px 10px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+
+/* The preview is a viewport: never clip page corners. */
+.preview-panel{border-radius:0}
+.mobile-attach{margin:-4px 0 16px;color:var(--md-sys-color-on-surface-variant);font-size:12px}
+.mobile-attach summary{width:max-content;cursor:pointer;color:var(--md-sys-color-primary);font-weight:500;padding:6px 0}
+.mobile-attach-content{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--md-sys-color-outline-variant);background:var(--md-sys-color-surface-container-low)}
+.mobile-attach-content p{margin:0;font-size:12px}
+@media(max-width:520px){.preview-panel{border-radius:0}.mobile-attach-content{gap:6px;padding:8px}.filter-tabs button{padding:0 8px;font-size:10px}}

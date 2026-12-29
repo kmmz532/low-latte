@@ -1,0 +1,28 @@
+# 2026-12-29: モバイル向けページ計測
+
+## 目的
+
+Android / iOSのブラウザで、PC向け開発者ツールを使わずに対象ページのConsoleと通信状況を確認する。
+
+## 採用方式
+
+対象ページをトップレベルで開き、bookmarkletを実行する。bookmarkletは対象ページの実行コンテキスト内で必要なAPIをラップし、PagePortholeを別タブで開いてtoken付きpostMessageで情報を転送する。
+
+iframeのSame-Origin Policyを回避してDOMを読み取るのではなく、ページ自身へユーザー操作でinstrumentationを設置するため、クロスオリジンのCORS制限とは独立してconsole/fetch/XHRの観測が可能。
+
+## 計測範囲
+
+- console.log / info / warn / error / debug / trace
+- window error、unhandledrejection、リソース読込失敗、CSP違反
+- fetch / XMLHttpRequestのメソッド、URL、HTTPステータス、所要時間
+- Resource Timingのリソース種別、URL、利用可能なステータス・サイズ・時間
+- WebSocketの接続・open・error・closeイベント
+- History API / hash navigation
+
+通信本文、Cookie、認証ヘッダーは取得しない。
+
+## 制約と代替
+
+CSPがjavascript: URLを禁止する場合、COOPがopenerを分離する場合、ポップアップが拒否される場合にはbookmarklet接続できない。完全なページ遷移では実行状態が失われるため、次のページで再実行が必要。Resource Timingのクロスオリジン詳細はTiming-Allow-Originなどブラウザ規則の範囲内でしか取得できない。
+
+完全なNetwork / Elements / Storage / Performanceパネルの代替ではなく、スマートフォン上で特に不足するConsole・通信診断を補う初期実装とする。

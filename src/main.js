@@ -4,34 +4,133 @@ import {
   normalizeTargetUrl,
   serializeConsoleArgs
 } from "./debug-core.js";
+import { installInstrumentation } from "./instrumentation.js";
 
 const $ = selector => document.querySelector(selector);
 const frame = $("#preview-frame");
+const previewMessage = $("#preview-empty p");
 const logs = [];
 const consoleLevels = ["log", "info", "warn", "error", "debug", "trace"];
+const appUrl = new URL("./", location.href).href;
+const attachToken = new URL(location.href).searchParams.get("attach");
 
-let token = "";
+let token = attachToken || "";
 let bridgeOrigin = "";
 let paused = false;
 let filter = "all";
 let activeFrame = null;
 let bridgeTimer = 0;
+let attachTimer = 0;
+let attachAttempts = 0;
 let bridgeConnected = false;
+let attachMode = Boolean(attachToken);
 let renderPending = false;
 
-const snippet = [
+function bookmarkletBootstrap(pageportholeUrl, installer) {
+  if (window.__pagePortholeBookmarkletActive) {
+    alert("PagePortholeはこのページですでに起動しています。");
+    return;
+  }
+
+  const appOrigin = new URL(pageportholeUrl).origin;
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  const session = typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+
+  let dashboard = null;
+  let connected = false;
+  let dropped = 0;
+  const queue = [];
+
+  const stringify = value => {
+    if (value instanceof Error) return value.name + ": " + value.message + (value.stack ? "\\n" + value.stack : "");
+    try {
+      const result = typeof value === "string" ? value : JSON.stringify(value);
+      return result === undefined ? String(value) : result;
+    } catch {
+      try { return Object.prototype.toString.call(value); }
+      catch { return "[Unserializable]"; }
+    }
+  };
+
+  const post = payload => {
+    if (connected && dashboard && !dashboard.closed) {
+      dashboard.postMessage({ type: "web-debugger:log", token: session, payload }, appOrigin);
+      return;
+    }
+    if (queue.length < 1000) queue.push(payload);
+    else dropped++;
+  };
+
+  const onMessage = event => {
+    if (
+      event.source !== dashboard ||
+      event.origin !== appOrigin ||
+      !event.data ||
+      event.data.type !== "web-debugger:connect" ||
+      event.data.token !== session
+    ) return;
+
+    connected = true;
+    dashboard.postMessage({
+      type: "web-debugger:ready",
+      token: session,
+      meta: { url: location.href, title: document.title }
+    }, appOrigin);
+
+    queue.splice(0).forEach(post);
+    if (dropped) {
+      post({
+        level: "warn",
+        message: "接続待ちの間に" + dropped + "件のログを破棄しました（上限1000件）",
+        source: "bridge",
+        time: Date.now()
+      });
+      dropped = 0;
+    }
+  };
+
+  addEventListener("message", onMessage);
+  dashboard = window.open(pageportholeUrl + "?attach=" + encodeURIComponent(session), "_blank");
+
+  if (!dashboard) {
+    removeEventListener("message", onMessage);
+    alert("新しいタブを開けませんでした。ポップアップを許可してから、もう一度実行してください。");
+    return;
+  }
+
+  window.__pagePortholeBookmarkletActive = true;
+  const installed = installer(window, (level, args, source, time) => {
+    post({
+      level,
+      message: Array.from(args || [], stringify).join(" "),
+      source: source || "console",
+      time: Number.isFinite(time) ? time : Date.now()
+    });
+  });
+
+  if (!installed) {
+    alert("このページにはすでに計測コードが入っています。既存のPagePortholeタブを確認してください。");
+  }
+}
+
+const bookmarklet = "javascript:(" + bookmarkletBootstrap.toString() + ")(" +
+  JSON.stringify(appUrl) + "," + installInstrumentation.toString() + ")";
+
+const bridgeSnippet = [
   "(()=>{",
   'const P="web-debugger:";let token=null,origin=null,dropped=0;const queue=[];',
   'const stringify=value=>{if(value instanceof Error)return value.name+": "+value.message+(value.stack?"\\n"+value.stack:"");try{const result=typeof value==="string"?value:JSON.stringify(value);return result===undefined?String(value):result}catch{return Object.prototype.toString.call(value)}};',
-  'const emit=(level,args,source)=>{const payload={level,message:Array.from(args||[],stringify).join(" "),source:source||"console",time:Date.now()};if(!token){if(queue.length<100)queue.push(payload);else dropped++;return}parent.postMessage({type:P+"log",token,payload},origin)};',
-  'addEventListener("message",event=>{if(event.source!==parent||!event.data||event.data.type!==P+"connect"||typeof event.data.token!=="string")return;token=event.data.token;origin=event.origin;parent.postMessage({type:P+"ready",token},origin);queue.splice(0).forEach(payload=>parent.postMessage({type:P+"log",token,payload},origin));if(dropped)parent.postMessage({type:P+"log",token,payload:{level:"warn",message:"連携開始前に"+dropped+"件のログを破棄しました（待機上限100件）",source:"bridge",time:Date.now()}},origin);dropped=0});',
-  '["log","info","warn","error","debug","trace"].forEach(level=>{const old=console[level];if(typeof old!=="function")return;console[level]=function(...args){try{return old.apply(this,args)}finally{emit(level,args)}}});',
-  'addEventListener("error",event=>{const target=event.target;const resource=target&&target!==window;const detail=resource?(target.currentSrc||target.src||target.href||target.tagName||"Resource load failed"):(event.error||event.message||"Uncaught error");emit("error",[detail],resource?"resource":"window")},true);',
-  'addEventListener("unhandledrejection",event=>emit("error",[event.reason],"promise"));',
+  'const emit=(level,args,source,time)=>{const payload={level,message:Array.from(args||[],stringify).join(" "),source:source||"console",time:Number.isFinite(time)?time:Date.now()};if(!token){if(queue.length<500)queue.push(payload);else dropped++;return}parent.postMessage({type:P+"log",token,payload},origin)};',
+  'addEventListener("message",event=>{if(event.source!==parent||!event.data||event.data.type!==P+"connect"||typeof event.data.token!=="string")return;token=event.data.token;origin=event.origin;parent.postMessage({type:P+"ready",token},origin);queue.splice(0).forEach(payload=>parent.postMessage({type:P+"log",token,payload},origin));if(dropped)parent.postMessage({type:P+"log",token,payload:{level:"warn",message:"連携開始前に"+dropped+"件のログを破棄しました（待機上限500件）",source:"bridge",time:Date.now()}},origin);dropped=0});',
+  "const install=" + installInstrumentation.toString() + ";",
+  'install(window,emit);',
   "})();"
 ].join("\n");
 
-$("#bridge-code").textContent = snippet;
+$("#bridge-code").textContent = bridgeSnippet;
 
 function status(message, state = "idle") {
   $("#connection-status").textContent = message;
@@ -42,8 +141,9 @@ function render() {
   const query = $("#log-search").value.toLowerCase();
   const rows = logs.filter(entry => {
     const levelMatches = filter === "all" ||
-      (filter === "errors" ? entry.level === "error" :
-        filter === "warnings" ? entry.level === "warn" : entry.level === filter);
+      (filter === "network" ? entry.source.startsWith("network:") :
+        filter === "errors" ? entry.level === "error" :
+          filter === "warnings" ? entry.level === "warn" : entry.level === filter);
     return levelMatches &&
       (!query || (entry.message + " " + entry.source).toLowerCase().includes(query));
   });
@@ -103,7 +203,7 @@ function add(level, message, source = "console", time = Date.now()) {
     source: String(source ?? "console").slice(0, 120),
     time: Number.isFinite(time) ? time : Date.now()
   });
-  if (logs.length > 1200) logs.shift();
+  if (logs.length > 2000) logs.shift();
   scheduleRender();
 }
 
@@ -116,47 +216,48 @@ function capture(win) {
   if (activeFrame === win) return;
   activeFrame = win;
 
-  consoleLevels.forEach(level => {
-    const original = win.console[level];
-    if (typeof original !== "function" || original.__webDebuggerWrapped) return;
-
-    const wrapped = function (...args) {
-      try {
-        return original.apply(this, args);
-      } finally {
-        add(level, serializeConsoleArgs(args));
-      }
-    };
-    wrapped.__webDebuggerWrapped = true;
-
-    try {
-      win.console[level] = wrapped;
-    } catch {
-      // Some browser consoles expose non-writable methods.
-    }
+  installInstrumentation(win, (level, args, source, time) => {
+    add(level, serializeConsoleArgs(args), source, time);
   });
 
-  win.addEventListener("error", event => {
-    if (event.target && event.target !== win) {
-      const target = event.target;
-      add("error", target.currentSrc || target.src || target.href || target.tagName || "Resource load failed", "resource");
-      return;
-    }
-    add("error", event.error
-      ? serializeConsoleArgs([event.error])
-      : String(event.message || "Uncaught error"), "window");
-  }, true);
-
-  win.addEventListener("unhandledrejection", event => {
-    add("error", serializeConsoleArgs([event.reason]), "promise");
-  });
-
-  status(paused ? "ログ取得を一時停止中" : "同一オリジン：読込後から取得", paused ? "paused" : "connected");
+  status(paused ? "ログ取得を一時停止中" : "同一オリジン：計測中", paused ? "paused" : "connected");
   $("#connection-help").hidden = true;
   add("info", "同一オリジン接続（ページ読込後）", "debugger");
 }
 
+function startAttachSession() {
+  frame.hidden = true;
+  $("#preview-empty").hidden = false;
+  previewMessage.textContent = "接続先のページで計測中";
+  $("#connection-help").hidden = true;
+
+  if (!window.opener) {
+    status("接続元がありません。ブックマークレットを対象ページ上で実行してください", "warning");
+    return;
+  }
+
+  status("対象ページからの接続待ち", "waiting");
+  attachAttempts = 0;
+  attachTimer = setInterval(() => {
+    if (bridgeConnected || attachAttempts >= 40 || !window.opener) {
+      clearInterval(attachTimer);
+      attachTimer = 0;
+      if (!bridgeConnected) status("接続できません（ポップアップ・COOP等の可能性）", "warning");
+      return;
+    }
+    try {
+      window.opener.postMessage({ type: "web-debugger:connect", token }, "*");
+      attachAttempts++;
+    } catch {
+      clearInterval(attachTimer);
+      attachTimer = 0;
+      status("接続元にアクセスできません", "warning");
+    }
+  }, 250);
+}
+
 frame.addEventListener("load", () => {
+  if (attachMode) return;
   clearBridgeTimer();
   bridgeConnected = false;
   bridgeOrigin = "";
@@ -195,14 +296,29 @@ frame.addEventListener("load", () => {
 });
 
 window.addEventListener("message", event => {
-  if (!isValidBridgeEvent(event, frame.contentWindow, bridgeOrigin || null, token)) return;
+  const expectedWindow = attachMode ? window.opener : frame.contentWindow;
+  if (!isValidBridgeEvent(event, expectedWindow, bridgeOrigin || null, token)) return;
 
   if (event.data.type === "web-debugger:ready") {
     bridgeOrigin = event.origin;
     bridgeConnected = true;
     clearBridgeTimer();
-    status("外部サイトと接続済み", "connected");
-    add("info", "外部サイトの連携コードに接続", "debugger");
+    if (attachTimer) clearInterval(attachTimer);
+    attachTimer = 0;
+
+    const meta = event.data.meta;
+    if (attachMode && meta && typeof meta.url === "string") {
+      try {
+        const target = new URL(meta.url);
+        if (["http:", "https:"].includes(target.protocol)) {
+          status("接続中：" + target.hostname, "connected");
+          previewMessage.textContent = (typeof meta.title === "string" && meta.title ? meta.title + " — " : "") + target.href;
+        }
+      } catch {}
+    } else {
+      status("外部サイトと接続済み", "connected");
+    }
+    add("info", attachMode ? "ブックマークレット接続" : "外部サイトの連携コードに接続", "debugger");
     return;
   }
 
@@ -220,6 +336,15 @@ $("#url-form").addEventListener("submit", event => {
     status(error.message, "error");
     $("#target-url").focus();
     return;
+  }
+
+  attachMode = false;
+  if (attachTimer) clearInterval(attachTimer);
+  attachTimer = 0;
+  if (attachToken) {
+    const cleanUrl = new URL(location.href);
+    cleanUrl.searchParams.delete("attach");
+    history.replaceState(null, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
   }
 
   clearBridgeTimer();
@@ -280,8 +405,17 @@ $("#copy-logs").addEventListener("click", async () => {
 
 $("#copy-bridge").addEventListener("click", async () => {
   try {
-    await navigator.clipboard.writeText(snippet);
+    await navigator.clipboard.writeText(bridgeSnippet);
     status("連携コードをコピーしました", "connected");
+  } catch {
+    status("コードを選択してコピーしてください", "warning");
+  }
+});
+
+$("#copy-bookmarklet").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(bookmarklet);
+    status("ブックマークレットをコピーしました", "connected");
   } catch {
     status("コードを選択してコピーしてください", "warning");
   }
@@ -289,3 +423,4 @@ $("#copy-bridge").addEventListener("click", async () => {
 
 $("#open-external").hidden = true;
 render();
+if (attachMode) startAttachSession();

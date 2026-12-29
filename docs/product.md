@@ -63,3 +63,28 @@
 ## 2026-12-29 / 現行製品名
 
 現在のmainの製品名は **PagePorthole**。Webページを表示し、Consoleログとエラーを調べるブラウザ向けデバッガー。技術的な制約と仕様は [Web Debuggerへの製品転換](decisions/2026-12-29-web-debugger-replacement.md) と [README](../README.md) を参照。
+
+
+---
+
+# 現行製品: PagePorthole（2026-12-29）
+
+## 目的
+
+Android / iOSを含むブラウザ上で、対象WebページのConsoleと通信状況を調べるWeb開発者ツール。端末にPC向け開発者ツールがなくても、別タブのPagePortholeで対象ページのログを確認できることを目指す。
+
+## 計測方法
+
+- 同一オリジン: iframeのload後に親ページから計測コードを導入。
+- クロスオリジン iframe: 対象ページ側に連携コードを配置し、token付きpostMessageで送信。
+- トップレベルページ（モバイル向け）: bookmarkletを対象ページで実行し、PagePortholeを別タブで開く。対象ページ自身のコンテキストで計測するため、iframeのSame-Origin Policyを前提にしない。
+
+## 取得対象
+
+console各レベル、未捕捉例外、未処理Promise拒否、リソース読込失敗、CSP違反、fetch / XMLHttpRequestのメソッド・URL・ステータス・所要時間、Resource Timing、WebSocketの接続状態、SPAの履歴変更。通信本文、Cookie、認証ヘッダーは収集しない。
+
+## 制約
+
+- bookmarkletはポップアップが必要。CSPがJavaScript URLを禁止するページ、COOP等でopenerが切断されるページは接続できない。
+- fetch/XHRは対象ページ側で計測できるが、ブラウザがクロスオリジンの詳細を公開しないResource Timingの応答ステータス・転送量は不明の場合がある。
+- ページ全体のDOM編集、Storage編集、任意スクリプトコンソール、完全なNetworkパネルはまだ未実装。

@@ -91,3 +91,15 @@
 - Web Debuggerの汎用ダークパネル表現を見直し、Material Design 3のdark color roles、surface container階層、outlined text field、filled tonal segmented control、pill button、標準角丸へ統一。
 - 既存のVanilla JS/HTML構成と機能は維持。UIライブラリ追加・説明文追加・装飾アニメーション追加は行わない。
 - PCではプレビューとConsoleの2ペイン、狭い画面では縦積み。focus-visibleとreduced-motionを追加。
+
+
+---
+
+## 2026-12-29 / モバイル計測
+
+- PagePortholeの目的を、Android / iOSでも対象ページのConsole・通信・読込エラーを確認できるWeb開発者ツールとして拡張。
+- 同一オリジンiframeの計測を共通instrumentationへ移し、console、window error、未処理Promise拒否、resource error、CSP violation、fetch、XHR、Resource Timing、WebSocketの接続状態、SPA履歴変更を取得。
+- 外部ページをスマートフォンから計測するbookmarklet方式を追加。対象ページ上で実行するとPagePortholeを別タブで開き、token付きpostMessageでログを転送する。CORSではなく対象ページ自身の実行コンテキストで計測する。
+- UIにNetworkフィルターとブックマークレットコピー操作を追加。プレビュー領域は角丸クリップを禁止し、iframe内のページ四隅を欠けさせない。
+- 通信payload・ヘッダー・Cookieは収集しない。fetch / XHRのメソッド・URL・ステータス・所要時間、Resource Timingの情報を表示する。
+- bookmarkletはポップアップ許可が必要。CSPのjavascript:禁止、COOPによるopener切断、ページ遷移後の再注入は未対応。実機Android/iOS確認は次段階。Network APIのステータス・タイミングはブラウザやCORS/Timing-Allow-Originで一部非公開となる。
