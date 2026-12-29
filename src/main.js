@@ -58,19 +58,32 @@ async function copyText(value) {
     // Continue with the legacy clipboard command.
   }
 
+  // Mobile browsers often refuse to copy from off-screen or display:none fields.
+  // Keep the temporary selection inside the visible viewport for the synchronous
+  // execCommand fallback, then remove it immediately.
   const temporary = document.createElement("textarea");
   temporary.value = value;
   temporary.setAttribute("readonly", "");
-  temporary.style.position = "fixed";
-  temporary.style.left = "-9999px";
-  temporary.style.top = "0";
+  Object.assign(temporary.style, {
+    position: "fixed",
+    inset: "0 auto auto 0",
+    width: "100vw",
+    height: "40vh",
+    padding: "12px",
+    opacity: "0.01",
+    zIndex: "2147483647",
+    fontSize: "16px",
+    border: "0",
+    background: "transparent",
+    color: "transparent"
+  });
   document.body.append(temporary);
-  temporary.focus();
-  temporary.select();
-  temporary.setSelectionRange(0, temporary.value.length);
 
   let copied = false;
   try {
+    temporary.focus({ preventScroll: true });
+    temporary.select();
+    temporary.setSelectionRange(0, temporary.value.length);
     copied = document.execCommand("copy");
   } catch {
     copied = false;
