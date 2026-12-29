@@ -48,3 +48,8 @@ Lumo AI Workspaceをmainの現行製品として継続せず、URLプレビュ�
 - 外部ページではURL入力時のoriginと、リダイレクト完了後に実際に応答するoriginが異なる場合がある。初回接続メッセージはiframeに送信し、受信側は `event.source` とセッショントークンを確認してからready応答のHTTP(S) originを固定する。以後のログは固定originとtokenが両方一致した場合のみ受け付ける。
 - 初回ハンドシェイクで `targetOrigin: "*"` を使うのは、リダイレクト後の最終originが親側から読めないため。メッセージ送信先のbrowsing context、token、ready後のorigin固定でセッションを束縛する。opaque origin（`null`）や非HTTP(S) originは拒否する。
 - PagePortholeの名称は予備的なWeb検索で同名の主要製品が見つからなかったことを根拠に選定した。商標・ドメインの正式なクリアランスを行ったものではない。
+
+
+## UIトーンの調整（2026-12-29）
+
+最初のWeb Debugger UIは、暗色の汎用ダッシュボードに寄っており、Material Design 3らしいコンポーネントの一貫性が不足していた。色役割とsurface階層、アウトライン入力欄、セグメント切替、pill形状のアクション、標準フォーカス表現を採用する。ReactやMUIパッケージは追加せず、既存の軽量なネイティブ実装を維持する。
