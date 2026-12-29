@@ -21,3 +21,8 @@
 ## 2026-12-29
 
 - [Web Debuggerへの製品転換](decisions/2026-12-29-web-debugger-replacement.md) — Lumoからの置き換え、iframe計測方式、Same-Origin Policy、検証方針。
+
+
+## 現行ブランド（2026-12-29）
+
+- PagePorthole — WebページとConsoleを調べるブラウザ向けデバッガー。製品仕様は [PagePorthole / Web Debugger](product.md)、実装判断は [製品転換ADR](decisions/2026-12-29-web-debugger-replacement.md)。
