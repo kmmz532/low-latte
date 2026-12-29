@@ -58,3 +58,8 @@
 ## 2026-12-29: Web Debuggerへの転換
 
 現在のmainの製品はWeb Debugger。Lumo AI Workspaceの仕様・調査・実験記録は履歴資料として保持し、現行製品の要件とは区別する。現行製品の決定は [Web Debuggerへの製品転換](decisions/2026-12-29-web-debugger-replacement.md) を参照。
+
+
+## 2026-12-29 / 現行製品名
+
+現在のmainの製品名は **PagePorthole**。Webページを表示し、Consoleログとエラーを調べるブラウザ向けデバッガー。技術的な制約と仕様は [Web Debuggerへの製品転換](decisions/2026-12-29-web-debugger-replacement.md) と [README](../README.md) を参照。
