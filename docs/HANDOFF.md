@@ -110,3 +110,12 @@
 - Console下部にJavaScript入力欄を追加。同一オリジンiframeでは対象Window内で実行し、bookmarklet / 手動bridge接続時はtoken・送信元・originを検証したpostMessageで対象ページへ実行要求を送る。
 - 戻り値と例外をConsoleへ返す。DOM Nodeは外側HTMLの先頭12000文字、関数はソース文字列として表示する。
 - 実行コードは10000文字に制限。対象ページ側のCSPでevalが禁止される場合は実行不可。ページ上で動作するコードであるため、利用者が対象ページの権限内で任意JavaScriptを実行する機能である。
+
+
+## 2026-12-29 / Eruda mobile DevTools統合
+
+- Eruda 3.4.3（MIT）を固定URL https://cdn.jsdelivr.net/npm/eruda@3.4.3 から必要時に読み込む。npm依存やPagePorthole本体のバンドルには含めない。
+- bookmarkletと手動bridgeではErudaを初期化して対象ページ上に開く。同一オリジンiframeではフローティング起動ボタンを表示する。
+- Console / Elements / Network / Resources / Sources / Info / Snippetsを利用できる。ErudaのResourcesはページのStorageやCookieなどを表示する。
+- Erudaスクリプト読み込み失敗や初期化エラーはPagePortholeログに警告として出す。CSPによる拒否を回避しない。独自instrumentationは利用できる限り継続する。
+- CDNの初回取得は約100KB gzip。PagePortholeは通信内容をサーバーへ送らず、Erudaも対象ページ内で動作する。

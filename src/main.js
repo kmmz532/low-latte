@@ -36,7 +36,7 @@ const bridgeSnippet = [
   'const emit=(level,args,source,time)=>{const payload={level,message:Array.from(args||[],stringify).join(" "),source:source||"console",time:Number.isFinite(time)?time:Date.now()};if(!token){if(queue.length<500)queue.push(payload);else dropped++;return}parent.postMessage({type:P+"log",token,payload},origin)};',
   'addEventListener("message",event=>{if(event.source!==parent||!event.data)return;if(event.data.type===P+"execute"){if(!token||event.data.token!==token||!origin||event.origin!==origin)return;const code=typeof event.data.code==="string"?event.data.code:"";if(!code||code.length>10000){emit("error",["実行コードが空か、長すぎます（最大10000文字）"],"command:error");return}try{Promise.resolve(window.eval(code)).then(value=>emit("log",[value],"command:result"),error=>emit("error",[error],"command:error"))}catch(error){emit("error",[error],"command:error")}return}if(event.data.type!==P+"connect"||typeof event.data.token!=="string")return;token=event.data.token;origin=event.origin;parent.postMessage({type:P+"ready",token},origin);queue.splice(0).forEach(payload=>parent.postMessage({type:P+"log",token,payload},origin));if(dropped)parent.postMessage({type:P+"log",token,payload:{level:"warn",message:"連携開始前に"+dropped+"件のログを破棄しました（待機上限500件）",source:"bridge",time:Date.now()}},origin);dropped=0});',
   "const install=" + installInstrumentation.toString() + ";",
-  'install(window,emit);',
+  'install(window,emit,{showDevtools:true});',
   "})();"
 ].join("\n");
 

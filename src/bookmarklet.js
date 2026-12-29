@@ -107,7 +107,7 @@ export function createBookmarklet(pageportholeUrl, installer) {
         source: source || "console",
         time: Number.isFinite(time) ? time : Date.now()
       });
-    });
+    }, { showDevtools: true });
 
     if (!installed) {
       alert("このページにはすでに計測コードが入っています。既存のPagePortholeタブを確認してください。");

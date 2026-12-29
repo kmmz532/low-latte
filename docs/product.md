@@ -93,3 +93,10 @@ console各レベル、未捕捉例外、未処理Promise拒否、リソース読
 ### Console実行
 
 Console入力から対象ページのJavaScriptを実行し、値・Promiseの結果・例外を表示する。bookmarkletおよび手動bridge接続では、セッションtoken・送信元Window・originを検証したpostMessage経由で実行する。対象ページCSPがevalを禁止する場合は実行できない。実行コードは最大10000文字。
+
+
+## モバイルDevToolsライブラリ
+
+- Eruda 3.4.3（MIT）を対象ページへ動的導入する。公式機能はConsole / Elements / Network / Resources / Sources / Info / Snippets。ResourcesはLocalStorage・SessionStorage・Cookie・scripts・stylesheets・imagesを表示する。
+- bookmarklet / manual bridgeではパネルを表示し、同一オリジンiframeではフローティング起動ボタンを表示する。Shadow DOMでページCSSとの衝突を抑える。
+- 固定版をjsDelivrから読み込み、約100KB gzipの追加通信はDevToolsを起動した時だけ発生する。CSPがscript-srcでCDNを禁止する場合は読み込めず、警告をPagePortholeへ返す。ページCSPを回避しない。

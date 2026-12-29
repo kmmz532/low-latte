@@ -33,8 +33,14 @@ X-Frame-OptionsまたはCSPのframe-ancestorsで埋め込み禁止のページ�
 
 ## スマートフォンから計測
 
-Android / iOSのブラウザに開発者ツールがない場合は、次の手順で接続します。\n\n1. PagePortholeの「スマホで計測」からブックマークレットをコピーする。\n2. ブラウザでブックマークを新規作成し、URL欄をコピーしたコードに置き換えて保存する。名前は「PagePorthole」などにする。\n3. 計測したいページを開き、保存したブックマークを実行する。**Android Chrome**ではアドレスバーにブックマーク名を入力し、検索候補ではなく星アイコンのブックマーク候補を選ぶ。通常のブックマーク一覧からは実行できない。**iPhone/iPad Safari**ではブックマーク一覧から選ぶ。PagePortholeが別タブで開き、Console・fetch・XMLHttpRequest・リソース読込・WebSocketの接続状態・CSP違反などを受信する。
+Android / iOSのブラウザに開発者ツールがない場合は、次の手順で接続します。
 
-ブックマークレットは対象ページ内で直接計測するため、iframeのCORS制限には依存しません。通信本文やリクエストヘッダーは取得せず、URL・メソッド・HTTPステータス・所要時間などを表示します。ログはブラウザのタブ間メッセージで渡し、サーバーへ送信しません。
+1. PagePortholeの「スマホで計測」からブックマークレットをコピーする。
+2. ブラウザでブックマークを新規作成し、URL欄をコピーしたコードに置き換えて保存する。名前は「PagePorthole」などにする。
+3. 計測したいページを開き、保存したブックマークを実行する。**Android Chrome**ではアドレスバーにブックマーク名を入力し、検索候補ではなく星アイコンのブックマーク候補を選ぶ。通常のブックマーク一覧からは実行できない。**iPhone/iPad Safari**ではブックマーク一覧から選ぶ。
 
-ブックマークレットの実行にはポップアップ許可が必要です。対象ページのCSPがJavaScript URLを禁止している場合や、COOPなどでタブ間の opener 接続が切断される場合は接続できません。その場合はサイト側に連携コードを追加する方法を使います。
+PagePortholeが別タブで開き、対象ページにはErudaの開発パネルも追加されます。ErudaではConsole / Elements / Network / Resources（Storage・Cookie・スクリプト・画像）/ Sources / Info / Snippetsを利用できます。固定版3.4.3をjsDelivrから読み込みます（約100KB gzip）。
+
+PagePortholeのログはタブ間メッセージで渡し、サーバーへ送信しません。通信本文・ヘッダーをPagePorthole側では収集しません。ErudaのResourcesパネルは対象ページ内のStorageやCookieを表示するため、画面を共有する際は内容に注意してください。
+
+ErudaのCDN読み込みがCSPまたはネットワーク制限で拒否されても、ブックマークレット自体が許可されていればPagePorthole独自の計測は利用できます。CSPがJavaScript URL自体を禁止する場合やCOOPでopenerが切断される場合はbookmarklet方式そのものが利用できません。ポップアップ許可も必要です。

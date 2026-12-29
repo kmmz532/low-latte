@@ -61,3 +61,50 @@ test("captures console, fetch and XHR without reading request bodies", async () 
   assert.ok(!JSON.stringify(records).includes("must-not-be-captured"));
   assert.equal(installInstrumentation(win, (...args) => records.push(args)), false);
 });
+
+
+test("loads pinned Eruda and opens its panels when requested", () => {
+  const records = [];
+  let script;
+  let initializedOptions;
+  let shown = false;
+
+  const win = {
+    location: { href: "https://example.test/page" },
+    performance: { now: () => 100 },
+    console: {},
+    addEventListener() {},
+    document: {
+      createElement(tag) {
+        assert.equal(tag, "script");
+        return {};
+      },
+      head: {
+        appendChild(element) {
+          script = element;
+        }
+      }
+    }
+  };
+
+  assert.equal(
+    installInstrumentation(win, (...args) => records.push(args), { showDevtools: true }),
+    true
+  );
+  assert.equal(script.src, "https://cdn.jsdelivr.net/npm/eruda@3.4.3");
+  assert.equal(script.referrerPolicy, "no-referrer");
+  assert.equal(script.async, true);
+
+  win.eruda = {
+    get: () => null,
+    init(options) { initializedOptions = options; },
+    show() { shown = true; }
+  };
+  script.onload();
+
+  assert.equal(initializedOptions.useShadowDom, true);
+  assert.equal(initializedOptions.autoScale, true);
+  assert.equal(initializedOptions.defaults.displaySize, 50);
+  assert.equal(shown, true);
+  assert.ok(records.some(([, , source]) => source === "devtools:eruda"));
+});

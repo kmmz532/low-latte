@@ -1,4 +1,5 @@
-export function installInstrumentation(win, emit) {
+export function installInstrumentation(win, emit, options = {}) {
+  const { showDevtools = false } = options;
   const marker = "__pagePortholeInstrumentationV1";
   try {
     if (win[marker]) return false;
@@ -49,6 +50,87 @@ export function installInstrumentation(win, emit) {
   };
 
   const elapsed = started => Math.max(0, (win.performance?.now?.() ?? Date.now()) - started).toFixed(1) + " ms";
+
+  // Eruda provides the in-page mobile DevTools panels.
+  const erudaStateKey = "__pagePortholeErudaState";
+  const erudaUrl = "https://cdn.jsdelivr.net/npm/eruda@3.4.3";
+
+  const initializeEruda = () => {
+    const eruda = win.eruda;
+    if (!eruda || typeof eruda.init !== "function") {
+      throw new Error("Eruda global is unavailable");
+    }
+
+    let initialized = false;
+    try {
+      initialized = Boolean(typeof eruda.get === "function" && eruda.get("console"));
+    } catch {}
+
+    if (!initialized) {
+      eruda.init({
+        autoScale: true,
+        useShadowDom: true,
+        defaults: {
+          displaySize: 50,
+          transparency: 1
+        }
+      });
+    }
+
+    if (showDevtools && typeof eruda.show === "function") eruda.show();
+    win[erudaStateKey] = "ready";
+    send("info", [
+      "Eruda 3.4.3 ready",
+      "Console / Elements / Network / Resources / Sources / Info / Snippets"
+    ], "devtools:eruda");
+  };
+
+  if (win[erudaStateKey] === "ready") {
+    if (showDevtools && typeof win.eruda?.show === "function") {
+      try { win.eruda.show(); } catch (error) {
+        send("warn", ["Could not show Eruda", error], "devtools:eruda");
+      }
+    }
+  } else if (!win[erudaStateKey]) {
+    try {
+      win[erudaStateKey] = "loading";
+      if (win.eruda) {
+        initializeEruda();
+      } else {
+        const doc = win.document;
+        if (!doc || typeof doc.createElement !== "function") {
+          win[erudaStateKey] = "unavailable";
+        } else {
+          const script = doc.createElement("script");
+          script.src = erudaUrl;
+          script.async = true;
+          script.referrerPolicy = "no-referrer";
+          script.onload = () => {
+            try {
+              initializeEruda();
+            } catch (error) {
+              win[erudaStateKey] = "failed";
+              send("warn", ["Eruda initialization failed", error], "devtools:eruda");
+            }
+          };
+          script.onerror = () => {
+            win[erudaStateKey] = "failed";
+            send("warn", [
+              "Eruda 3.4.3 could not load (CSP or network restriction)",
+              erudaUrl
+            ], "devtools:eruda");
+          };
+          const parent = doc.head || doc.documentElement;
+          if (!parent) throw new Error("Document head is unavailable");
+          parent.appendChild(script);
+        }
+      }
+    } catch (error) {
+      win[erudaStateKey] = "failed";
+      send("warn", ["Eruda injection failed", error], "devtools:eruda");
+    }
+  }
+
 
   // Console
   ["log", "info", "warn", "error", "debug", "trace"].forEach(level => {

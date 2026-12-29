@@ -31,3 +31,10 @@ CSPがjavascript: URLを禁止する場合、COOPがopenerを分離する場合�
 ## Consoleコマンド実行（追記）
 
 Console入力を追加し、同一オリジンではiframeのWindow内で直接実行、bookmarklet / 手動bridgeではtoken付きpostMessageで対象ページに実行要求を送信する。結果と例外を通常ログとして返す。CSPがevalを禁止する場合は実行できない。ユーザーが対象ページに対して明示的に実行する機能であり、通信payloadや認証情報を自動取得しない。
+
+
+## Eruda導入（2026-12-29）
+
+Console・Elements・Network・Resources・SourcesなどのモバイルDevTools部分は、同用途の既存OSS Erudaを採用する。vConsoleはConsole / Network / Elements / Storageを提供するが、ErudaはSources・Info・Snippets等も揃い、公式の更新履歴で3.4.3（2025-06-15）を確認できたため選定。Eruda 3.4.3はMIT。公式ドキュメントも他サイトへのブックマークレット導入を案内している。
+
+Erudaは固定したjsDelivr URLから動的ロードし、Shadow DOMとautoScaleを有効にする。bookmarklet / manual bridgeはパネルを表示、同一オリジンiframeは起動ボタンだけ表示。CSPでCDN scriptが拒否された場合は警告を出し、ブラウザのCSPを無理に回避しない。初回ロードは公式文書記載で約100KB gzip。
