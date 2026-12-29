@@ -76,3 +76,29 @@ test("validates bridge source, origin, token and message shape", () => {
     data: { ...logEvent.data, payload: { level: "error", message: { unsafe: true } } }
   }, win, "https://example.com", "secret"), false);
 });
+
+
+test("pins the actual HTTP origin after a redirected target handshakes", () => {
+  const win = {};
+  const ready = {
+    source: win,
+    origin: "https://login.example",
+    data: { type: "web-debugger:ready", token: "secret" }
+  };
+  assert.equal(isValidBridgeEvent(ready, win, null, "secret"), true);
+  assert.equal(isValidBridgeEvent({ ...ready, origin: "null" }, win, null, "secret"), false);
+  assert.equal(isValidBridgeEvent({ ...ready, origin: "javascript:alert(1)" }, win, null, "secret"), false);
+
+  const log = {
+    source: win,
+    origin: "https://login.example",
+    data: {
+      type: "web-debugger:log",
+      token: "secret",
+      payload: { level: "error", message: "failed", source: "window", time: 1 }
+    }
+  };
+  assert.equal(isValidBridgeEvent(log, win, null, "secret"), false);
+  assert.equal(isValidBridgeEvent(log, win, "https://login.example", "secret"), true);
+  assert.equal(isValidBridgeEvent({ ...log, origin: "https://attacker.example" }, win, "https://login.example", "secret"), false);
+});
