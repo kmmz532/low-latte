@@ -99,7 +99,3 @@ input[type=checkbox]{width:16px;height:16px}
 .command-form .primary-button{min-width:64px;height:36px;padding:0 16px;font-size:12px}
 @media(max-width:520px){.command-form{padding:8px}.command-form input{height:42px;font-size:12px}}
 
-.manual-bookmarklet{flex-basis:100%;font-size:12px}
-.manual-bookmarklet summary{width:max-content;cursor:pointer;color:var(--md-sys-color-primary);padding:6px 0}
-#bookmarklet-code{display:block;width:100%;min-height:96px;margin:8px 0;padding:8px;border:1px solid var(--md-sys-color-outline);border-radius:4px;background:var(--md-sys-color-surface-container-low);color:var(--md-sys-color-on-surface);font:11px/1.5 ui-monospace,SFMono-Regular,monospace;overflow-wrap:anywhere}
-#bookmarklet-code[hidden]{display:none}

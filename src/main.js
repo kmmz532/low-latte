@@ -29,10 +29,6 @@ let renderPending = false;
 
 const bookmarklet = createBookmarklet(appUrl, installInstrumentation);
 
-// Populate the manual-copy field immediately, before the rest of the UI initializes.
-const bookmarkletField = document.querySelector("#bookmarklet-code");
-if (bookmarkletField) bookmarkletField.value = bookmarklet;
-
 
 const bridgeSnippet = [
   "(()=>{",
@@ -52,7 +48,7 @@ function status(message, state = "idle") {
   $("#status-dot").dataset.state = state;
 }
 
-async function copyText(value, fallbackField) {
+async function copyText(value) {
   try {
     if (navigator.clipboard?.writeText && window.isSecureContext) {
       await navigator.clipboard.writeText(value);
@@ -81,14 +77,6 @@ async function copyText(value, fallbackField) {
   }
   temporary.remove();
 
-  if (!copied && fallbackField) {
-    fallbackField.hidden = false;
-    const details = fallbackField.closest("details");
-    if (details) details.open = true;
-    fallbackField.focus();
-    fallbackField.select();
-    fallbackField.setSelectionRange(0, fallbackField.value.length);
-  }
   return copied;
 }
 
@@ -401,19 +389,8 @@ $("#copy-bridge").addEventListener("click", async () => {
 });
 
 $("#copy-bookmarklet").addEventListener("click", async () => {
-  const copied = await copyText(bookmarklet, $("#bookmarklet-code"));
+  const copied = await copyText(bookmarklet);
   status(copied ? "ブックマークレットをコピーしました" : "コードを選択しました。長押ししてコピーしてください", copied ? "connected" : "warning");
-});
-
-$("#select-bookmarklet").addEventListener("click", () => {
-  const field = $("#bookmarklet-code");
-  field.hidden = false;
-  const details = field.closest("details");
-  if (details) details.open = true;
-  field.focus();
-  field.select();
-  field.setSelectionRange(0, field.value.length);
-  status("全コードを選択しました。長押ししてコピーしてください", "warning");
 });
 
 
