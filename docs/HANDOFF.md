@@ -74,3 +74,13 @@
 - 同一オリジンの自動計測はiframeのload後から開始する。初期化中のログは取り逃がす場合があり、全件取得が必要な場合はページ側の連携コードを先行実行する。
 - テストにbridge payloadの不正値・サイズ制限、循環参照、URL境界条件を追加。
 - 実ブラウザでのPC/Android動作、iframe拒否、外部ブリッジ設置は未確認。公開版を開ける接続ブラウザが使えないため、Actionsの結果と実機検証を区別する。
+
+
+---
+
+## 2026-12-29 / PagePorthole ブランド・接続修正
+
+- 現行製品名を **PagePorthole** に統一。画面タイトル・ヘッダー・README・package名・製品資料に反映。
+- ブラウザ窓と虫眼鏡内のバグ表示を組み合わせたロゴを採用。生成したWebPマークをヘッダーに使用する。
+- 外部ページが別originへリダイレクトする場合に備え、初回handshakeはiframe window sourceとsession tokenで確認し、ready応答のHTTP(S) originをそのセッションの送信元として固定する。null originや非HTTP(S) originは拒否する。
+- PagePortholeへの名称変更は予備的なWeb検索で同一名の主要なWebデバッグ製品が見つからなかったことに基づく。商標・ドメインの法的/登録可能性調査は未実施。
