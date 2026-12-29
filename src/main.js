@@ -29,6 +29,11 @@ let renderPending = false;
 
 const bookmarklet = createBookmarklet(appUrl, installInstrumentation);
 
+// Populate the manual-copy field immediately, before the rest of the UI initializes.
+const bookmarkletField = document.querySelector("#bookmarklet-code");
+if (bookmarkletField) bookmarkletField.value = bookmarklet;
+
+
 const bridgeSnippet = [
   "(()=>{",
   'const P="web-debugger:";let token=null,origin=null,dropped=0;const queue=[];',
@@ -411,7 +416,6 @@ $("#select-bookmarklet").addEventListener("click", () => {
   status("全コードを選択しました。長押ししてコピーしてください", "warning");
 });
 
-$("#bookmarklet-code").value = bookmarklet;
 
 $("#open-external").hidden = true;
 render();
