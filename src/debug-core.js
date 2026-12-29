@@ -59,14 +59,25 @@ export function isValidBridgeEvent(event, expectedWindow, expectedOrigin, expect
   if (
     !event ||
     event.source !== expectedWindow ||
-    event.origin !== expectedOrigin ||
+    typeof event.origin !== "string" ||
+    event.origin === "null" ||
     !event.data ||
     event.data.token !== expectedToken
   ) {
     return false;
   }
 
+  let senderUrl;
+  try {
+    senderUrl = new URL(event.origin);
+  } catch {
+    return false;
+  }
+  if (!["http:", "https:"].includes(senderUrl.protocol)) return false;
+  if (expectedOrigin && event.origin !== expectedOrigin) return false;
+
   if (event.data.type === "web-debugger:ready") return true;
-  return event.data.type === "web-debugger:log" &&
+  return Boolean(expectedOrigin) &&
+    event.data.type === "web-debugger:log" &&
     normalizeBridgePayload(event.data.payload) !== null;
 }
