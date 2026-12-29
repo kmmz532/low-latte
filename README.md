@@ -33,7 +33,7 @@ X-Frame-OptionsまたはCSPのframe-ancestorsで埋め込み禁止のページ�
 
 ## スマートフォンから計測
 
-Android / iOSのブラウザに開発者ツールがない場合は、画面内の「スマホで計測」からブックマークレットをコピーし、ブックマークのURLとして登録します。対象ページを開いてそのブックマークを実行すると、PagePortholeが別タブで開き、Console・fetch・XMLHttpRequest・リソース読込・WebSocketの接続状態・CSP違反などを受信します。
+Android / iOSのブラウザに開発者ツールがない場合は、次の手順で接続します。\n\n1. PagePortholeの「スマホで計測」からブックマークレットをコピーする。\n2. ブラウザでブックマークを新規作成し、URL欄をコピーしたコードに置き換えて保存する。名前は「PagePorthole」などにする。\n3. 計測したいページを開き、保存したブックマークを実行する。PagePortholeが別タブで開き、Console・fetch・XMLHttpRequest・リソース読込・WebSocketの接続状態・CSP違反などを受信する。
 
 ブックマークレットは対象ページ内で直接計測するため、iframeのCORS制限には依存しません。通信本文やリクエストヘッダーは取得せず、URL・メソッド・HTTPステータス・所要時間などを表示します。ログはブラウザのタブ間メッセージで渡し、サーバーへ送信しません。
 
