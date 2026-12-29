@@ -44,3 +44,8 @@ PagePortholeが別タブで開き、対象ページにはErudaの開発パネル
 PagePortholeのログはタブ間メッセージで渡し、サーバーへ送信しません。通信本文・ヘッダーをPagePorthole側では収集しません。ErudaのResourcesパネルは対象ページ内のStorageやCookieを表示するため、画面を共有する際は内容に注意してください。
 
 ErudaのCDN読み込みがCSPまたはネットワーク制限で拒否されても、ブックマークレット自体が許可されていればPagePorthole独自の計測は利用できます。CSPがJavaScript URL自体を禁止する場合やCOOPでopenerが切断される場合はbookmarklet方式そのものが利用できません。ポップアップ許可も必要です。
+
+
+### コピーできない場合
+
+「コピー」を押してもクリップボードへ書き込めないブラウザでは、「コピーできない場合」を開き、「全選択」を押してテキスト欄を長押しし、コピーする。PagePorthole側もClipboard APIに加えて旧式のコピー処理を試す。

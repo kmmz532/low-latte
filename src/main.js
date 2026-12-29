@@ -47,6 +47,46 @@ function status(message, state = "idle") {
   $("#status-dot").dataset.state = state;
 }
 
+async function copyText(value, fallbackField) {
+  try {
+    if (navigator.clipboard?.writeText && window.isSecureContext) {
+      await navigator.clipboard.writeText(value);
+      return true;
+    }
+  } catch {
+    // Continue with the legacy clipboard command.
+  }
+
+  const temporary = document.createElement("textarea");
+  temporary.value = value;
+  temporary.setAttribute("readonly", "");
+  temporary.style.position = "fixed";
+  temporary.style.left = "-9999px";
+  temporary.style.top = "0";
+  document.body.append(temporary);
+  temporary.focus();
+  temporary.select();
+  temporary.setSelectionRange(0, temporary.value.length);
+
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch {
+    copied = false;
+  }
+  temporary.remove();
+
+  if (!copied && fallbackField) {
+    fallbackField.hidden = false;
+    const details = fallbackField.closest("details");
+    if (details) details.open = true;
+    fallbackField.focus();
+    fallbackField.select();
+    fallbackField.setSelectionRange(0, fallbackField.value.length);
+  }
+  return copied;
+}
+
 function render() {
   const query = $("#log-search").value.toLowerCase();
   const rows = logs.filter(entry => {
@@ -351,22 +391,27 @@ $("#copy-logs").addEventListener("click", async () => {
 });
 
 $("#copy-bridge").addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(bridgeSnippet);
-    status("連携コードをコピーしました", "connected");
-  } catch {
-    status("コードを選択してコピーしてください", "warning");
-  }
+  const copied = await copyText(bridgeSnippet);
+  status(copied ? "連携コードをコピーしました" : "コピーできません。コードを長押しして選択してください", copied ? "connected" : "warning");
 });
 
 $("#copy-bookmarklet").addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(bookmarklet);
-    status("ブックマークレットをコピーしました", "connected");
-  } catch {
-    status("コードを選択してコピーしてください", "warning");
-  }
+  const copied = await copyText(bookmarklet, $("#bookmarklet-code"));
+  status(copied ? "ブックマークレットをコピーしました" : "コードを選択しました。長押ししてコピーしてください", copied ? "connected" : "warning");
 });
+
+$("#select-bookmarklet").addEventListener("click", () => {
+  const field = $("#bookmarklet-code");
+  field.hidden = false;
+  const details = field.closest("details");
+  if (details) details.open = true;
+  field.focus();
+  field.select();
+  field.setSelectionRange(0, field.value.length);
+  status("全コードを選択しました。長押ししてコピーしてください", "warning");
+});
+
+$("#bookmarklet-code").value = bookmarklet;
 
 $("#open-external").hidden = true;
 render();

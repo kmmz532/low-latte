@@ -18,3 +18,9 @@ test("rejects unsafe PagePorthole URLs and missing installers", () => {
   assert.throws(() => createBookmarklet("javascript:alert(1)", installInstrumentation), /HTTP/);
   assert.throws(() => createBookmarklet("https://example.com/", null), /instrumentation/);
 });
+
+test("bookmarklet copy fallback displays a long selectable script", () => {
+  const code = createBookmarklet("https://kmmz.jp/low-latte/", installInstrumentation);
+  assert.ok(code.length > 5000);
+  assert.match(code, /^javascript:/);
+});
