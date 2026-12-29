@@ -11,7 +11,7 @@ const logs = [];
 const consoleLevels = ["log", "info", "warn", "error", "debug", "trace"];
 
 let token = "";
-let origin = "";
+let bridgeOrigin = "";
 let paused = false;
 let filter = "all";
 let activeFrame = null;
@@ -159,6 +159,7 @@ function capture(win) {
 frame.addEventListener("load", () => {
   clearBridgeTimer();
   bridgeConnected = false;
+  bridgeOrigin = "";
   $("#preview-empty").hidden = true;
   frame.hidden = false;
 
@@ -181,7 +182,7 @@ frame.addEventListener("load", () => {
   status("外部サイト：連携待ち", "waiting");
   $("#connection-help").hidden = false;
   try {
-    frame.contentWindow.postMessage({ type: "web-debugger:connect", token }, origin);
+    frame.contentWindow.postMessage({ type: "web-debugger:connect", token }, "*");
   } catch {
     status("外部サイトへ接続できません", "warning");
   }
@@ -194,9 +195,10 @@ frame.addEventListener("load", () => {
 });
 
 window.addEventListener("message", event => {
-  if (!isValidBridgeEvent(event, frame.contentWindow, origin, token)) return;
+  if (!isValidBridgeEvent(event, frame.contentWindow, bridgeOrigin || null, token)) return;
 
   if (event.data.type === "web-debugger:ready") {
+    bridgeOrigin = event.origin;
     bridgeConnected = true;
     clearBridgeTimer();
     status("外部サイトと接続済み", "connected");
@@ -222,7 +224,7 @@ $("#url-form").addEventListener("submit", event => {
 
   clearBridgeTimer();
   bridgeConnected = false;
-  origin = new URL(url).origin;
+  bridgeOrigin = "";
   token = "";
   activeFrame = null;
 
