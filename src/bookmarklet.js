@@ -92,14 +92,15 @@ export function createBookmarklet(pageportholeUrl, installer) {
 
     addEventListener("message", onMessage);
     dashboard = window.open(pageportholeUrl + "?attach=" + encodeURIComponent(session), "_blank");
+    window.__pagePortholeBookmarkletActive = true;
 
     if (!dashboard) {
       removeEventListener("message", onMessage);
-      alert("新しいタブを開けませんでした。ポップアップを許可してから、もう一度実行してください。");
+      installer(window, () => {}, { showDevtools: true });
+      alert("PagePortholeの別タブはブロックされました。対象ページにはErudaを追加しました。ページ内の開発ツールから利用できます。");
       return;
     }
 
-    window.__pagePortholeBookmarkletActive = true;
     const installed = installer(window, (level, args, source, time) => {
       post({
         level,

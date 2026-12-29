@@ -10,6 +10,7 @@ test("creates a self-contained bookmarklet with parseable serialized functions",
   assert.match(code, /web-debugger:execute/);
   assert.match(code, /eruda@3\.4\.3/);
   assert.match(code, /showDevtools: true/);
+  assert.match(code, /PagePortholeの別タブはブロックされました/);
   assert.doesNotThrow(() => new Function(code.slice("javascript:".length)));
 });
 
